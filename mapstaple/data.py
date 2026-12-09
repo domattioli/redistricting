@@ -68,8 +68,11 @@ def load(st, data_root, solver_json=None):
     for scheme, v in SCI.items():
         p = root / "sci" / "districts" / f"{st}.{v}.json"
         if p.exists():
-            raters.append(Rater(scheme, "social ties", "social ties",
-                                np.asarray(json.loads(p.read_text(encoding="utf-8"))["labels"], np.int64)))
+            m = json.loads(p.read_text(encoding="utf-8"))
+            cap = m.get("cut_cap", m.get("params", {}).get("max_cut_edges"))
+            if cap is not None and m.get("cut_edges", 0) > cap:
+                continue   # optimiser never got under its own compactness cap: the file is its random start map
+            raters.append(Rater(scheme, "social ties", "social ties", np.asarray(m["labels"], np.int64)))
     sp = Path(solver_json) if solver_json else REPO / "data" / "staple" / f"{st}.solver.json"
     if sp.exists():
         s = json.loads(sp.read_text(encoding="utf-8"))

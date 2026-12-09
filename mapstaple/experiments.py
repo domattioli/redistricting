@@ -47,6 +47,12 @@ def relabel(W, ref_lab, pop):
     return out
 
 
+def conf(f, kind):
+    """Confidence matrix of a fit: ``"vote"`` = weighted share of methods per district (calibrated, see
+    ``calibrate``), ``"staple"`` = STAPLE posterior (overconfident on real maps)."""
+    return f.vote if kind == "vote" else f.res.W
+
+
 def core_mask(W, thr=CORE):
     return W.max(1) >= thr
 
@@ -85,70 +91,77 @@ def split_units(lab, W, pop, thr=CORE):
     return out
 
 
-def held_out(S, raters, full):
-    """Score the enacted map against the full fit, and each neutral/other map against a fit without its scheme."""
+def held_out(S, raters, full, kind="vote"):
+    """Score the enacted map against the full fit, and each method's map against a fit without its whole family
+    (leaving out only its scheme would keep near-twins in, e.g. solver compact vs solver balance).
+    ``support`` = expected agreement = population share of the confidence matrix the map's labels pick."""
     pop = S.pop
-    W = full.res.W
-    ref = W.argmax(1)
+    W = conf(full, kind)
+    ref = full.res.labels
     off = align(S.official, ref, pop, S.k)
     so = score_rater(off, W, pop)
     rows = [{"name": "enacted map", "scheme": "enacted", "family": "enacted",
              "expected_accuracy": so["expected_accuracy"], "core_split": core_split(off, W, pop),
              "sensitivity": so["sensitivity"].tolist()}]
-    by_scheme = {}
+    by_fam = {}
     for r in raters:
-        by_scheme.setdefault(r.scheme, []).append(r)
-    for scheme, rs in by_scheme.items():
-        others = [r for r in raters if r.scheme != scheme]
-        f = fit(S, others)
-        Wo = relabel(f.res.W, ref, pop)
+        by_fam.setdefault(r.family, []).append(r)
+    for fam, rs in by_fam.items():
+        if kind == "vote":   # cheap: same alignment, drop the family from the vote
+            keep = np.array([r.family != fam for r in raters])
+            Wo = majority(full.D[keep], S.k, weights(raters)[keep])
+        else:
+            others = [r for r in raters if r.family != fam]
+            Wo = relabel(fit(S, others).res.W, ref, pop)
         for r in rs:
-            a = align(r.labels, Wo.argmax(1), pop, S.k)
+            a = align(r.labels, ref, pop, S.k)
             sc = score_rater(a, Wo, pop)
-            rows.append({"name": r.name, "scheme": scheme, "family": r.family,
+            rows.append({"name": r.name, "scheme": r.scheme, "family": r.family,
                          "expected_accuracy": sc["expected_accuracy"], "core_split": core_split(a, Wo, pop),
                          "sensitivity": sc["sensitivity"].tolist()})
     return rows
 
 
-def stability(S, raters, full, starts=5, seed=0):
+def stability(S, raters, full, starts=5, seed=0, kind="vote"):
     """Core stability: (a) other random starts (reference map + order), (b) leave one family out,
     (c) each family alone (only families with >= 2 maps). Returns dict of lists + family x family matrix."""
     pop = S.pop
-    W = full.res.W
-    ref = W.argmax(1)
+    W = conf(full, kind)
+    ref = full.res.labels
     rng = np.random.default_rng(seed)
+    rl = (lambda f: relabel(conf(f, kind), ref, pop))
     out = {"starts": [], "lofo": {}, "family_alone": {}}
     for s in range(starts):
         idx = rng.permutation(len(raters))
         rs = [raters[i] for i in idx]
         f = fit(S, rs, ref=int(rng.integers(len(rs))))
-        Wo = relabel(f.res.W, ref, pop)
+        Wo = rl(f)
         out["starts"].append({"core_stability": core_stability(W, Wo, pop), "core_pop": core_pop_share(Wo, pop),
                               "label_agreement": float(pop[Wo.argmax(1) == ref].sum() / pop.sum())})
     fams = [f for f in dict.fromkeys(r.family for r in raters)]
     alone = {}
     for fam in fams:
         rest = [r for r in raters if r.family != fam]
-        f = fit(S, rest)
-        Wo = relabel(f.res.W, ref, pop)
+        Wo = rl(fit(S, rest))
         out["lofo"][fam] = {"core_stability": core_stability(W, Wo, pop), "core_pop": core_pop_share(Wo, pop)}
         own = [r for r in raters if r.family == fam]
         if len(own) >= 2:
-            fa = fit(S, own)
-            Wa = relabel(fa.res.W, ref, pop)
+            Wa = rl(fit(S, own))
             alone[fam] = Wa
             out["family_alone"][fam] = {"core_pop": core_pop_share(Wa, pop),
                                         "core_stability_vs_all": core_stability(W, Wa, pop)}
     names = list(alone)
     M = np.zeros((len(names), len(names)))
+    Sh = np.zeros_like(M)
     for i, a in enumerate(names):
         for j, b in enumerate(names):
             # of the population that is core in both families' own fits, share assigned to the same district
             ca, cb = core_mask(alone[a]), core_mask(alone[b])
             both = ca & cb
-            M[i, j] = pop[both & (alone[a].argmax(1) == alone[b].argmax(1))].sum() / max(pop[both].sum(), 1)
-    out["family_matrix"] = {"names": names, "same_district_on_shared_cores": M.tolist()}
+            sb = pop[both].sum()
+            M[i, j] = pop[both & (alone[a].argmax(1) == alone[b].argmax(1))].sum() / sb if sb > 0 else np.nan
+            Sh[i, j] = sb / pop.sum()
+    out["family_matrix"] = {"names": names, "same_district_on_shared_cores": M.tolist(), "shared_core_pop": Sh.tolist()}
     out["_alone_W"] = alone
     return out
 
@@ -178,23 +191,24 @@ def _holdout_scores(P, lab, pop, floor=1e-3):
     return float((pop * np.log(p)).sum() / wsum), float((pop * brier).sum() / wsum), P[np.arange(n), lab]
 
 
-def calibrate(S, raters, full, taus=(1.0, 0.5, 0.3, 0.2, 0.12, 0.07, 0.04)):
-    """Leave one scheme out; fit STAPLE with exponents ``tau * w`` (and the weighted vote) on the rest of the
+def calibrate(S, raters, full, taus=(1.0, 0.5, 0.3, 0.2, 0.12)):
+    """Leave one method family out; fit STAPLE with exponents ``tau * w`` (and the weighted vote) on the rest of the
     already-aligned maps; ask how much probability each fit gives to what the held-out scheme's maps actually say.
     Returns per-tau held-out log-likelihood / Brier, the vote's, the best tau, and reliability-curve data."""
     from .core import staple
     pop = S.pop
     D = full.D
     w = weights(raters)
-    schemes = list(dict.fromkeys(r.scheme for r in raters))
-    res = {"taus": list(taus), "staple_ll": [], "staple_brier": [], "vote_ll": 0.0, "vote_brier": 0.0}
+    schemes = list(dict.fromkeys(r.family for r in raters))   # held-out unit = a whole method family
+    res = {"taus": list(taus), "staple_ll": [], "staple_brier": [], "vote_ll": 0.0, "vote_brier": 0.0,
+           "pred_ll": 0.0, "pred_brier": 0.0}
     conf = {t: ([], [], []) for t in taus}
     vconf = ([], [], [])
     W0 = full.res.W
     for t in taus:
         ll = br = 0.0
         for s in schemes:
-            keep = np.array([r.scheme != s for r in raters])
+            keep = np.array([r.family != s for r in raters])
             out = ~keep
             fs = staple(D[keep], S.k, pop, w=w[keep] * t, init=W0, iters=150, tol=1e-6)
             for j in np.flatnonzero(out):
@@ -206,6 +220,12 @@ def calibrate(S, raters, full, taus=(1.0, 0.5, 0.3, 0.2, 0.12, 0.07, 0.04)):
                 conf[t][2].append(pop * w[j])
             if t == taus[0]:
                 V = majority(D[keep], S.k, w[keep])
+                tb = np.tensordot(w[keep] / w[keep].sum(), fs.theta, 1)   # average rater's confusion matrix
+                Pp = fs.W @ tb      # STAPLE posterior predictive: what a typical new method would say
+                for j in np.flatnonzero(out):
+                    a, b, _ = _holdout_scores(Pp, D[j], pop)
+                    res["pred_ll"] += a * w[j]
+                    res["pred_brier"] += b * w[j]
                 for j in np.flatnonzero(out):
                     a, b, _ = _holdout_scores(V, D[j], pop)
                     res["vote_ll"] += a * w[j]
@@ -217,6 +237,8 @@ def calibrate(S, raters, full, taus=(1.0, 0.5, 0.3, 0.2, 0.12, 0.07, 0.04)):
         res["staple_brier"].append(br / w.sum())
     res["vote_ll"] /= w.sum()
     res["vote_brier"] /= w.sum()
+    res["pred_ll"] /= w.sum()
+    res["pred_brier"] /= w.sum()
     best = int(np.argmax(res["staple_ll"]))
     res["tau"] = taus[best]
 
