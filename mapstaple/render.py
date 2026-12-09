@@ -26,10 +26,12 @@ def cells(x, y, outline):
     nn = cKDTree(P).query(P, 2)[0][:, 1]
     reach = float(np.median(nn)) * 4
     clip = unary_union(polys).buffer(1.5) if polys else None
+    have_outline = clip is not None
     if clip is None or np.mean([clip.contains(Point(p)) for p in P[:: max(1, len(P) // 400)]]) < 0.95:
         # outline missing or partial: clip to the union of discs around the centres (a rough land mask)
         rr = np.maximum(3.0 * nn, 1.5 * np.median(nn))
         clip = unary_union([Point(p).buffer(r, 12) for p, r in zip(P, rr)])
+        have_outline = False
     out = []
     for i in range(len(P)):
         reg = vor.regions[vor.point_region[i]]
@@ -37,10 +39,11 @@ def cells(x, y, outline):
             out.append(np.zeros((0, 2)))
             continue
         cell = Polygon(vor.vertices[reg])
-        disc = Point(P[i]).buffer(max(reach, 6 * nn[i]), 16)
-        cell = cell.intersection(clip).intersection(disc)
+        cell = cell.intersection(clip)
+        if not have_outline:
+            cell = cell.intersection(Point(P[i]).buffer(max(reach, 6 * nn[i]), 16))
         if cell.is_empty:
-            cell = Polygon(vor.vertices[reg]).intersection(disc)
+            cell = Polygon(vor.vertices[reg]).intersection(Point(P[i]).buffer(max(reach, 6 * nn[i]), 16))
         if isinstance(cell, MultiPolygon) or cell.geom_type == "GeometryCollection":
             geoms = [g for g in getattr(cell, "geoms", []) if g.geom_type == "Polygon"]
             cell = max(geoms, key=lambda g: g.area) if geoms else Polygon(vor.vertices[reg])

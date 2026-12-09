@@ -253,7 +253,7 @@ def fig_reliability(states, cache):
                      f"better than {rank:.0%} of method maps", loc="left")
     handles = [matplotlib.patches.Patch(color=c, label=f) for f, c in FAM_COL.items()]
     fig.legend(handles=handles, loc="upper center", ncol=6, frameon=False, fontsize=8)
-    fig.suptitle("\nHow well each map agrees with the consensus of the OTHER methods (its own scheme left out; "
+    fig.suptitle("\nHow well each map agrees with the consensus of the OTHER methods (its whole method family left out; "
                  "the enacted map is never in the fit)", fontsize=10, y=0.985, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(OUT / "reliability.png", dpi=110)
@@ -266,11 +266,11 @@ def fig_calibration(states, cache):
         c = load_cache(cache, st)["calib"]
         ax.plot([0, 1], [0, 1], color="#bbbbbb", lw=1, ls="--")
         for key, lab, colr in (("curve_raw", "STAPLE posterior", "#ec4647"),
-                               ("curve_tau", f"STAPLE tempered (tau={c['tau']})", "#f2a600"),
+                               ("curve_tau", "STAPLE tempered (best tau)", "#f2a600"),
                                ("curve_vote", "weighted vote share", "#257de0")):
             cv = np.array(c[key])
-            ax.plot(cv[:, 0], cv[:, 1], marker="o", ms=3 + 14 * np.sqrt(cv[:, 2]) / 3, color=colr, lw=2,
-                    label=lab)
+            ax.plot(cv[:, 0], cv[:, 1], color=colr, lw=2, label=lab)
+            ax.scatter(cv[:, 0], cv[:, 1], s=8 + 220 * cv[:, 2], color=colr, edgecolor="white", lw=0.8, zorder=3)
         ax.set_xlim(0.2, 1.02)
         ax.set_ylim(0.0, 1.02)
         ax.set_xlabel("confidence the fit gives")
@@ -288,7 +288,8 @@ def fig_calibration(states, cache):
 
 
 def fig_stability(states, cache):
-    fig, axs = plt.subplots(2, len(states), figsize=(3.6 * len(states), 7.2))
+    fig, axs = plt.subplots(2, len(states), figsize=(4.4 * len(states), 10),
+                            gridspec_kw={"height_ratios": [1, 1.5]})
     for j, st in enumerate(states):
         o = load_cache(cache, st)
         stb = o["stability"]
@@ -298,7 +299,8 @@ def fig_stability(states, cache):
         starts = np.mean([s["core_stability"] for s in stb["starts"]])
         ax.barh(np.arange(len(fams)), vals, color=[FAM_COL[f] for f in fams], height=0.7)
         ax.barh([len(fams)], [starts], color="#999999", height=0.7)
-        ax.set_yticks(np.arange(len(fams) + 1), [f"without {f}" for f in fams] + ["5 random starts"], fontsize=7)
+        ax.set_yticks(np.arange(len(fams) + 1), [f"without {f}".replace("communities & admin units", "communities\n& admin units")
+                                                  for f in fams] + ["5 random starts"], fontsize=7)
         ax.set_xlim(0, 1)
         ax.invert_yaxis()
         for i, v in enumerate(vals + [starts]):
@@ -315,13 +317,14 @@ def fig_stability(states, cache):
         for a in range(len(names)):
             for b in range(len(names)):
                 t = "-" if np.isnan(M[a, b]) else f"{M[a, b]:.0%}\n({Sh[a, b]:.0%})"
-                ax.text(b, a, t, ha="center", va="center", fontsize=6.5,
+                ax.text(b, a, t, ha="center", va="center", fontsize=7,
                         color="white" if (not np.isnan(M[a, b]) and M[a, b] > 0.6) else INK)
         ab = [n.replace("communities & admin units", "communities\n& admin").replace("physical geography",
               "geography").replace("mesh solver", "solver") for n in names]
         ax.set_xticks(range(len(names)), ab, fontsize=6.5, rotation=45, ha="right")
         ax.set_yticks(range(len(names)), ab, fontsize=6.5)
-        ax.set_title("each family alone: same district on cores\nboth families have (share of people)", fontsize=8)
+        ax.set_title("each family voting alone: of the people in\ncores of both families, share given the same\n"
+                     "district (in brackets: share of all people)", fontsize=8)
     fig.suptitle("Are the cores real or an artefact of who was asked? Leave a family out, restart, or let each "
                  "family vote alone", fontsize=10, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
@@ -434,8 +437,9 @@ def fig_national(cache):
                   ha="right", fontsize=7.5)
     a1.set_yticks(range(len(sts)), [f"{s} ({nat[s]['k']})" for s in sts], fontsize=6.5)
     a1.get_xticklabels()[-1].set_color("#ec4647")
-    fig.colorbar(im, ax=a1, fraction=0.03, pad=0.01, label="held-out agreement minus the state's median method")
-    a1.set_title("Each method's map vs the consensus of the other methods, by state (k = districts)")
+    fig.colorbar(im, ax=a1, orientation="horizontal", fraction=0.025, pad=0.09, aspect=40,
+                 label="held-out agreement minus the state's median method (blank = no usable map)")
+    a1.set_title("Each method's map vs the consensus of the other method families, by state (k = districts)")
     med = np.nanmedian(rel, axis=0)
     order = np.argsort(med)
     y = np.arange(len(methods))

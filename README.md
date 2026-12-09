@@ -51,4 +51,5 @@ Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium;
 ## Links
 
 - Write-up: [TBD]
+- STAPLE consensus of map-drawing methods (cores, contested band, enacted map as a held-out rater): [docs/STAPLE.md](docs/STAPLE.md); review of PRs #3/#4: [docs/reviews/PR3_PR4.md](docs/reviews/PR3_PR4.md)
 - Origin: research in the SegmentAnyMesh repo (`research/redistricting_*`, `redistricting/`)

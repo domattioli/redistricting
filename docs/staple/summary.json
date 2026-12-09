@@ -1,0 +1,2506 @@
+{
+ "synthetic": {
+  "quality": {
+   "1.5": {
+    "vote": 0.021571180555555552,
+    "staple": 0.022135416666666664,
+    "mean_rater": 0.058287519290123456,
+    "best_rater": 0.038498263888888884
+   },
+   "3": {
+    "vote": 0.033637152777777776,
+    "staple": 0.034374999999999996,
+    "mean_rater": 0.09914882330246913,
+    "best_rater": 0.04600694444444445
+   },
+   "5": {
+    "vote": 0.045355902777777776,
+    "staple": 0.0435329861111111,
+    "mean_rater": 0.15628616898148148,
+    "best_rater": 0.04613715277777778
+   },
+   "7": {
+    "vote": 0.05638020833333333,
+    "staple": 0.047135416666666666,
+    "mean_rater": 0.2097873263888889,
+    "best_rater": 0.04613715277777778
+   },
+   "9": {
+    "vote": 0.061783854166666666,
+    "staple": 0.04626736111111111,
+    "mean_rater": 0.24546199845679015,
+    "best_rater": 0.04613715277777778
+   },
+   "12": {
+    "vote": 0.07530381944444443,
+    "staple": 0.04659288194444444,
+    "mean_rater": 0.2820987654320987,
+    "best_rater": 0.04613715277777778
+   },
+   "15": {
+    "vote": 0.09507378472222222,
+    "staple": 0.04652777777777777,
+    "mean_rater": 0.3074363425925926,
+    "best_rater": 0.04613715277777778
+   }
+  },
+  "correlated": {
+   "0": {
+    "vote": 0.05394965277777778,
+    "staple": 0.0560763888888889,
+    "mean_rater": 0.12139033564814813,
+    "best_rater": 0.08263888888888889,
+    "vote_grouped": 0.05394965277777778,
+    "staple_grouped": 0.0560763888888889
+   },
+   "1": {
+    "vote": 0.056076388888888884,
+    "staple": 0.058463541666666674,
+    "mean_rater": 0.1325713734567901,
+    "best_rater": 0.08263888888888889,
+    "vote_grouped": 0.056076388888888884,
+    "staple_grouped": 0.058463541666666674
+   },
+   "2": {
+    "vote": 0.06263020833333335,
+    "staple": 0.06330295138888889,
+    "mean_rater": 0.14508825231481481,
+    "best_rater": 0.08433159722222222,
+    "vote_grouped": 0.06078559027777778,
+    "staple_grouped": 0.06204427083333334
+   },
+   "3": {
+    "vote": 0.08036024305555556,
+    "staple": 0.07975260416666667,
+    "mean_rater": 0.15717351466049384,
+    "best_rater": 0.08565538194444444,
+    "vote_grouped": 0.06421440972222223,
+    "staple_grouped": 0.06746961805555556
+   },
+   "4": {
+    "vote": 0.11963975694444447,
+    "staple": 0.12647569444444443,
+    "mean_rater": 0.16885609567901233,
+    "best_rater": 0.08969184027777777,
+    "vote_grouped": 0.07306857638888889,
+    "staple_grouped": 0.07220052083333332
+   },
+   "5": {
+    "vote": 0.18207465277777776,
+    "staple": 0.20227864583333335,
+    "mean_rater": 0.1799093364197531,
+    "best_rater": 0.08969184027777777,
+    "vote_grouped": 0.07387152777777775,
+    "staple_grouped": 0.07819010416666665
+   },
+   "6": {
+    "vote": 0.1976779513888889,
+    "staple": 0.20544704861111113,
+    "mean_rater": 0.19079378858024693,
+    "best_rater": 0.09092881944444443,
+    "vote_grouped": 0.09140625,
+    "staple_grouped": 0.0869140625
+   },
+   "7": {
+    "vote": 0.20870225694444441,
+    "staple": 0.21321614583333331,
+    "mean_rater": 0.20159384645061734,
+    "best_rater": 0.09635416666666667,
+    "vote_grouped": 0.10217013888888889,
+    "staple_grouped": 0.10477430555555556
+   }
+  },
+  "calibration": {
+   "staple": [
+    [
+     0.5536013730875335,
+     0.48,
+     25
+    ],
+    [
+     0.6520554498395513,
+     0.49056603773584906,
+     53
+    ],
+    [
+     0.7533617630216254,
+     0.3783783783783784,
+     74
+    ],
+    [
+     0.8661808478635536,
+     0.601063829787234,
+     188
+    ],
+    [
+     0.999345131902501,
+     0.9512243113248797,
+     45740
+    ]
+   ],
+   "vote": [
+    [
+     0.3333333333333333,
+     0.35918367346938773,
+     245
+    ],
+    [
+     0.44444444444444464,
+     0.6145038167938931,
+     1834
+    ],
+    [
+     0.5555555555555555,
+     0.7569528415961306,
+     4962
+    ],
+    [
+     0.6666666666666665,
+     0.9349203895501623,
+     6469
+    ],
+    [
+     0.777777777777778,
+     0.98856416772554,
+     7870
+    ],
+    [
+     0.8888888888888892,
+     0.9986122675548155,
+     10809
+    ],
+    [
+     1.0,
+     1.0,
+     13891
+    ]
+   ]
+  }
+ },
+ "national": {
+  "states": [
+   "CA",
+   "TX",
+   "FL",
+   "NY",
+   "IL",
+   "PA",
+   "OH",
+   "GA",
+   "NC",
+   "MI",
+   "NJ",
+   "VA",
+   "WA",
+   "AZ",
+   "IN",
+   "MA",
+   "TN",
+   "CO",
+   "MD",
+   "MN",
+   "MO",
+   "WI",
+   "AL",
+   "SC",
+   "KY",
+   "LA",
+   "OR",
+   "CT",
+   "OK",
+   "AR",
+   "IA",
+   "KS",
+   "MS",
+   "NV",
+   "UT",
+   "NE",
+   "NM",
+   "HI",
+   "ID",
+   "ME",
+   "MT",
+   "NH",
+   "RI",
+   "WV"
+  ],
+  "methods": [
+   "plain ReCom",
+   "counties whole",
+   "ZIP areas whole",
+   "towns whole",
+   "school districts whole",
+   "rivers & ridges",
+   "watersheds",
+   "social ties",
+   "mesh solver (compact)",
+   "mesh solver (balance)",
+   "enacted"
+  ],
+  "median_rel_support": {
+   "plain ReCom": -0.009317165571817443,
+   "counties whole": 0.0,
+   "ZIP areas whole": 0.002660062001580643,
+   "towns whole": -0.0022580577110417055,
+   "school districts whole": -0.00022834263071735972,
+   "rivers & ridges": -0.00892273407510985,
+   "watersheds": -0.012958401287416987,
+   "social ties": -0.03650159539009379,
+   "mesh solver (compact)": 0.026683067623542445,
+   "mesh solver (balance)": 0.026858578411145195,
+   "enacted": -0.06649723480641193
+  },
+  "support": {
+   "CA": {
+    "plain ReCom": 0.56,
+    "counties whole": 0.595,
+    "ZIP areas whole": 0.601,
+    "towns whole": 0.59,
+    "school districts whole": 0.62,
+    "rivers & ridges": 0.579,
+    "watersheds": 0.598,
+    "social ties": null,
+    "mesh solver (compact)": 0.642,
+    "mesh solver (balance)": 0.642,
+    "enacted": 0.504
+   },
+   "TX": {
+    "plain ReCom": 0.507,
+    "counties whole": 0.549,
+    "ZIP areas whole": 0.543,
+    "towns whole": 0.517,
+    "school districts whole": 0.514,
+    "rivers & ridges": 0.526,
+    "watersheds": 0.537,
+    "social ties": null,
+    "mesh solver (compact)": 0.58,
+    "mesh solver (balance)": 0.58,
+    "enacted": 0.406
+   },
+   "FL": {
+    "plain ReCom": 0.656,
+    "counties whole": 0.656,
+    "ZIP areas whole": 0.66,
+    "towns whole": 0.658,
+    "school districts whole": 0.656,
+    "rivers & ridges": 0.626,
+    "watersheds": 0.617,
+    "social ties": null,
+    "mesh solver (compact)": 0.709,
+    "mesh solver (balance)": 0.709,
+    "enacted": 0.561
+   },
+   "NY": {
+    "plain ReCom": 0.618,
+    "counties whole": 0.659,
+    "ZIP areas whole": 0.644,
+    "towns whole": 0.629,
+    "school districts whole": 0.621,
+    "rivers & ridges": 0.607,
+    "watersheds": 0.617,
+    "social ties": null,
+    "mesh solver (compact)": 0.69,
+    "mesh solver (balance)": 0.69,
+    "enacted": 0.529
+   },
+   "IL": {
+    "plain ReCom": 0.521,
+    "counties whole": 0.564,
+    "ZIP areas whole": 0.495,
+    "towns whole": 0.518,
+    "school districts whole": 0.521,
+    "rivers & ridges": 0.478,
+    "watersheds": 0.485,
+    "social ties": null,
+    "mesh solver (compact)": 0.577,
+    "mesh solver (balance)": 0.577,
+    "enacted": 0.422
+   },
+   "PA": {
+    "plain ReCom": 0.57,
+    "counties whole": 0.568,
+    "ZIP areas whole": 0.594,
+    "towns whole": 0.55,
+    "school districts whole": 0.519,
+    "rivers & ridges": 0.586,
+    "watersheds": 0.551,
+    "social ties": null,
+    "mesh solver (compact)": 0.592,
+    "mesh solver (balance)": 0.592,
+    "enacted": 0.507
+   },
+   "OH": {
+    "plain ReCom": 0.551,
+    "counties whole": 0.565,
+    "ZIP areas whole": 0.592,
+    "towns whole": 0.555,
+    "school districts whole": 0.544,
+    "rivers & ridges": 0.546,
+    "watersheds": 0.594,
+    "social ties": null,
+    "mesh solver (compact)": 0.598,
+    "mesh solver (balance)": 0.597,
+    "enacted": 0.529
+   },
+   "GA": {
+    "plain ReCom": 0.535,
+    "counties whole": 0.585,
+    "ZIP areas whole": 0.513,
+    "towns whole": 0.491,
+    "school districts whole": 0.559,
+    "rivers & ridges": 0.53,
+    "watersheds": 0.514,
+    "social ties": null,
+    "mesh solver (compact)": 0.596,
+    "mesh solver (balance)": 0.596,
+    "enacted": 0.475
+   },
+   "NC": {
+    "plain ReCom": 0.567,
+    "counties whole": 0.635,
+    "ZIP areas whole": 0.638,
+    "towns whole": 0.643,
+    "school districts whole": 0.631,
+    "rivers & ridges": 0.621,
+    "watersheds": 0.609,
+    "social ties": null,
+    "mesh solver (compact)": 0.674,
+    "mesh solver (balance)": 0.674,
+    "enacted": 0.469
+   },
+   "MI": {
+    "plain ReCom": 0.59,
+    "counties whole": 0.603,
+    "ZIP areas whole": 0.561,
+    "towns whole": 0.586,
+    "school districts whole": 0.594,
+    "rivers & ridges": 0.584,
+    "watersheds": 0.569,
+    "social ties": null,
+    "mesh solver (compact)": 0.623,
+    "mesh solver (balance)": 0.623,
+    "enacted": 0.474
+   },
+   "NJ": {
+    "plain ReCom": 0.577,
+    "counties whole": 0.646,
+    "ZIP areas whole": 0.63,
+    "towns whole": 0.656,
+    "school districts whole": 0.556,
+    "rivers & ridges": 0.595,
+    "watersheds": 0.574,
+    "social ties": null,
+    "mesh solver (compact)": 0.659,
+    "mesh solver (balance)": 0.66,
+    "enacted": 0.522
+   },
+   "VA": {
+    "plain ReCom": 0.673,
+    "counties whole": 0.702,
+    "ZIP areas whole": 0.683,
+    "towns whole": 0.713,
+    "school districts whole": 0.639,
+    "rivers & ridges": 0.658,
+    "watersheds": 0.703,
+    "social ties": null,
+    "mesh solver (compact)": 0.685,
+    "mesh solver (balance)": 0.683,
+    "enacted": 0.573
+   },
+   "WA": {
+    "plain ReCom": 0.768,
+    "counties whole": 0.738,
+    "ZIP areas whole": 0.744,
+    "towns whole": 0.773,
+    "school districts whole": 0.758,
+    "rivers & ridges": 0.778,
+    "watersheds": 0.765,
+    "social ties": 0.677,
+    "mesh solver (compact)": 0.756,
+    "mesh solver (balance)": 0.756,
+    "enacted": 0.664
+   },
+   "AZ": {
+    "plain ReCom": 0.505,
+    "counties whole": 0.563,
+    "ZIP areas whole": 0.567,
+    "towns whole": 0.541,
+    "school districts whole": 0.537,
+    "rivers & ridges": 0.532,
+    "watersheds": 0.514,
+    "social ties": 0.536,
+    "mesh solver (compact)": 0.615,
+    "mesh solver (balance)": 0.615,
+    "enacted": 0.575
+   },
+   "IN": {
+    "plain ReCom": 0.611,
+    "counties whole": 0.668,
+    "ZIP areas whole": 0.652,
+    "towns whole": 0.606,
+    "school districts whole": 0.662,
+    "rivers & ridges": 0.67,
+    "watersheds": 0.65,
+    "social ties": null,
+    "mesh solver (compact)": 0.676,
+    "mesh solver (balance)": 0.676,
+    "enacted": 0.637
+   },
+   "MA": {
+    "plain ReCom": 0.636,
+    "counties whole": 0.562,
+    "ZIP areas whole": 0.66,
+    "towns whole": 0.644,
+    "school districts whole": 0.703,
+    "rivers & ridges": 0.684,
+    "watersheds": 0.641,
+    "social ties": 0.644,
+    "mesh solver (compact)": 0.676,
+    "mesh solver (balance)": 0.676,
+    "enacted": 0.558
+   },
+   "TN": {
+    "plain ReCom": 0.683,
+    "counties whole": 0.69,
+    "ZIP areas whole": 0.691,
+    "towns whole": 0.646,
+    "school districts whole": 0.69,
+    "rivers & ridges": 0.658,
+    "watersheds": 0.694,
+    "social ties": 0.681,
+    "mesh solver (compact)": 0.719,
+    "mesh solver (balance)": 0.719,
+    "enacted": 0.551
+   },
+   "CO": {
+    "plain ReCom": 0.555,
+    "counties whole": 0.584,
+    "ZIP areas whole": 0.615,
+    "towns whole": 0.561,
+    "school districts whole": 0.589,
+    "rivers & ridges": 0.548,
+    "watersheds": 0.554,
+    "social ties": null,
+    "mesh solver (compact)": 0.622,
+    "mesh solver (balance)": 0.623,
+    "enacted": 0.486
+   },
+   "MD": {
+    "plain ReCom": 0.684,
+    "counties whole": 0.702,
+    "ZIP areas whole": 0.764,
+    "towns whole": 0.714,
+    "school districts whole": 0.639,
+    "rivers & ridges": 0.673,
+    "watersheds": 0.63,
+    "social ties": 0.695,
+    "mesh solver (compact)": 0.753,
+    "mesh solver (balance)": 0.753,
+    "enacted": 0.69
+   },
+   "MN": {
+    "plain ReCom": 0.562,
+    "counties whole": 0.566,
+    "ZIP areas whole": 0.549,
+    "towns whole": 0.558,
+    "school districts whole": 0.496,
+    "rivers & ridges": 0.485,
+    "watersheds": 0.489,
+    "social ties": 0.525,
+    "mesh solver (compact)": 0.6,
+    "mesh solver (balance)": 0.6,
+    "enacted": 0.483
+   },
+   "MO": {
+    "plain ReCom": 0.617,
+    "counties whole": 0.615,
+    "ZIP areas whole": 0.632,
+    "towns whole": 0.642,
+    "school districts whole": 0.654,
+    "rivers & ridges": 0.638,
+    "watersheds": 0.627,
+    "social ties": null,
+    "mesh solver (compact)": 0.674,
+    "mesh solver (balance)": 0.673,
+    "enacted": 0.617
+   },
+   "WI": {
+    "plain ReCom": 0.548,
+    "counties whole": 0.568,
+    "ZIP areas whole": 0.595,
+    "towns whole": 0.647,
+    "school districts whole": 0.561,
+    "rivers & ridges": 0.591,
+    "watersheds": 0.652,
+    "social ties": 0.552,
+    "mesh solver (compact)": 0.615,
+    "mesh solver (balance)": 0.615,
+    "enacted": 0.597
+   },
+   "AL": {
+    "plain ReCom": 0.647,
+    "counties whole": 0.622,
+    "ZIP areas whole": 0.635,
+    "towns whole": 0.638,
+    "school districts whole": 0.645,
+    "rivers & ridges": 0.597,
+    "watersheds": 0.577,
+    "social ties": 0.595,
+    "mesh solver (compact)": 0.671,
+    "mesh solver (balance)": 0.671,
+    "enacted": 0.583
+   },
+   "SC": {
+    "plain ReCom": 0.744,
+    "counties whole": 0.705,
+    "ZIP areas whole": 0.758,
+    "towns whole": 0.714,
+    "school districts whole": 0.74,
+    "rivers & ridges": 0.76,
+    "watersheds": 0.725,
+    "social ties": 0.647,
+    "mesh solver (compact)": 0.741,
+    "mesh solver (balance)": 0.741,
+    "enacted": 0.647
+   },
+   "KY": {
+    "plain ReCom": 0.715,
+    "counties whole": 0.731,
+    "ZIP areas whole": 0.67,
+    "towns whole": 0.723,
+    "school districts whole": 0.744,
+    "rivers & ridges": 0.732,
+    "watersheds": 0.711,
+    "social ties": 0.656,
+    "mesh solver (compact)": 0.736,
+    "mesh solver (balance)": 0.735,
+    "enacted": 0.709
+   },
+   "LA": {
+    "plain ReCom": 0.683,
+    "counties whole": 0.727,
+    "ZIP areas whole": 0.746,
+    "towns whole": 0.708,
+    "school districts whole": 0.656,
+    "rivers & ridges": 0.669,
+    "watersheds": 0.665,
+    "social ties": 0.72,
+    "mesh solver (compact)": 0.711,
+    "mesh solver (balance)": 0.711,
+    "enacted": 0.549
+   },
+   "OR": {
+    "plain ReCom": 0.608,
+    "counties whole": 0.669,
+    "ZIP areas whole": 0.622,
+    "towns whole": 0.577,
+    "school districts whole": 0.577,
+    "rivers & ridges": 0.62,
+    "watersheds": 0.549,
+    "social ties": 0.617,
+    "mesh solver (compact)": 0.556,
+    "mesh solver (balance)": 0.557,
+    "enacted": 0.554
+   },
+   "CT": {
+    "plain ReCom": 0.647,
+    "counties whole": 0.679,
+    "ZIP areas whole": 0.649,
+    "towns whole": 0.622,
+    "school districts whole": 0.665,
+    "rivers & ridges": 0.664,
+    "watersheds": 0.687,
+    "social ties": 0.692,
+    "mesh solver (compact)": 0.695,
+    "mesh solver (balance)": 0.694,
+    "enacted": 0.704
+   },
+   "OK": {
+    "plain ReCom": 0.561,
+    "counties whole": 0.513,
+    "ZIP areas whole": 0.563,
+    "towns whole": 0.561,
+    "school districts whole": 0.593,
+    "rivers & ridges": 0.61,
+    "watersheds": 0.582,
+    "social ties": 0.468,
+    "mesh solver (compact)": 0.568,
+    "mesh solver (balance)": 0.568,
+    "enacted": 0.526
+   },
+   "AR": {
+    "plain ReCom": 0.706,
+    "counties whole": 0.722,
+    "ZIP areas whole": 0.749,
+    "towns whole": 0.728,
+    "school districts whole": 0.769,
+    "rivers & ridges": 0.782,
+    "watersheds": 0.727,
+    "social ties": 0.702,
+    "mesh solver (compact)": 0.782,
+    "mesh solver (balance)": 0.785,
+    "enacted": 0.753
+   },
+   "IA": {
+    "plain ReCom": 0.716,
+    "counties whole": 0.686,
+    "ZIP areas whole": 0.719,
+    "towns whole": 0.72,
+    "school districts whole": 0.685,
+    "rivers & ridges": 0.629,
+    "watersheds": 0.689,
+    "social ties": 0.655,
+    "mesh solver (compact)": 0.736,
+    "mesh solver (balance)": 0.736,
+    "enacted": 0.736
+   },
+   "KS": {
+    "plain ReCom": 0.725,
+    "counties whole": 0.73,
+    "ZIP areas whole": 0.701,
+    "towns whole": 0.646,
+    "school districts whole": 0.646,
+    "rivers & ridges": 0.679,
+    "watersheds": 0.665,
+    "social ties": 0.672,
+    "mesh solver (compact)": 0.699,
+    "mesh solver (balance)": 0.699,
+    "enacted": 0.711
+   },
+   "MS": {
+    "plain ReCom": 0.589,
+    "counties whole": 0.742,
+    "ZIP areas whole": 0.709,
+    "towns whole": 0.731,
+    "school districts whole": 0.697,
+    "rivers & ridges": 0.739,
+    "watersheds": 0.687,
+    "social ties": 0.645,
+    "mesh solver (compact)": 0.77,
+    "mesh solver (balance)": 0.77,
+    "enacted": 0.644
+   },
+   "NV": {
+    "plain ReCom": 0.692,
+    "counties whole": 0.7,
+    "ZIP areas whole": 0.743,
+    "towns whole": 0.714,
+    "school districts whole": 0.7,
+    "rivers & ridges": 0.721,
+    "watersheds": 0.699,
+    "social ties": 0.645,
+    "mesh solver (compact)": 0.73,
+    "mesh solver (balance)": 0.729,
+    "enacted": 0.737
+   },
+   "UT": {
+    "plain ReCom": 0.647,
+    "counties whole": 0.694,
+    "ZIP areas whole": 0.759,
+    "towns whole": 0.763,
+    "school districts whole": 0.746,
+    "rivers & ridges": 0.709,
+    "watersheds": 0.699,
+    "social ties": 0.633,
+    "mesh solver (compact)": 0.772,
+    "mesh solver (balance)": 0.772,
+    "enacted": 0.78
+   },
+   "NE": {
+    "plain ReCom": 0.828,
+    "counties whole": 0.823,
+    "ZIP areas whole": 0.819,
+    "towns whole": 0.811,
+    "school districts whole": 0.828,
+    "rivers & ridges": 0.795,
+    "watersheds": 0.761,
+    "social ties": 0.766,
+    "mesh solver (compact)": 0.82,
+    "mesh solver (balance)": 0.817,
+    "enacted": 0.761
+   },
+   "NM": {
+    "plain ReCom": 0.72,
+    "counties whole": 0.749,
+    "ZIP areas whole": 0.793,
+    "towns whole": 0.781,
+    "school districts whole": 0.724,
+    "rivers & ridges": 0.66,
+    "watersheds": 0.758,
+    "social ties": 0.737,
+    "mesh solver (compact)": 0.807,
+    "mesh solver (balance)": 0.806,
+    "enacted": 0.63
+   },
+   "HI": {
+    "plain ReCom": 0.96,
+    "counties whole": 0.957,
+    "ZIP areas whole": 0.95,
+    "towns whole": 0.957,
+    "school districts whole": 0.957,
+    "rivers & ridges": 0.909,
+    "watersheds": 0.966,
+    "social ties": 0.952,
+    "mesh solver (compact)": 0.957,
+    "mesh solver (balance)": 0.957,
+    "enacted": 0.62
+   },
+   "ID": {
+    "plain ReCom": 0.699,
+    "counties whole": 0.719,
+    "ZIP areas whole": 0.648,
+    "towns whole": 0.664,
+    "school districts whole": 0.69,
+    "rivers & ridges": 0.689,
+    "watersheds": 0.71,
+    "social ties": 0.688,
+    "mesh solver (compact)": 0.683,
+    "mesh solver (balance)": 0.683,
+    "enacted": 0.721
+   },
+   "ME": {
+    "plain ReCom": 0.941,
+    "counties whole": 0.919,
+    "ZIP areas whole": 0.934,
+    "towns whole": 0.945,
+    "school districts whole": 0.934,
+    "rivers & ridges": 0.946,
+    "watersheds": 0.943,
+    "social ties": 0.905,
+    "mesh solver (compact)": 0.947,
+    "mesh solver (balance)": 0.945,
+    "enacted": 0.779
+   },
+   "MT": {
+    "plain ReCom": 0.885,
+    "counties whole": 0.772,
+    "ZIP areas whole": 0.863,
+    "towns whole": 0.905,
+    "school districts whole": 0.893,
+    "rivers & ridges": 0.902,
+    "watersheds": 0.831,
+    "social ties": 0.72,
+    "mesh solver (compact)": 0.886,
+    "mesh solver (balance)": 0.887,
+    "enacted": 0.772
+   },
+   "NH": {
+    "plain ReCom": 0.709,
+    "counties whole": 0.552,
+    "ZIP areas whole": 0.732,
+    "towns whole": 0.639,
+    "school districts whole": 0.715,
+    "rivers & ridges": 0.62,
+    "watersheds": 0.722,
+    "social ties": 0.7,
+    "mesh solver (compact)": 0.665,
+    "mesh solver (balance)": 0.663,
+    "enacted": 0.609
+   },
+   "RI": {
+    "plain ReCom": 0.792,
+    "counties whole": 0.771,
+    "ZIP areas whole": 0.784,
+    "towns whole": 0.773,
+    "school districts whole": 0.776,
+    "rivers & ridges": 0.801,
+    "watersheds": 0.779,
+    "social ties": 0.687,
+    "mesh solver (compact)": 0.678,
+    "mesh solver (balance)": 0.683,
+    "enacted": 0.817
+   },
+   "WV": {
+    "plain ReCom": 0.935,
+    "counties whole": 0.933,
+    "ZIP areas whole": 0.953,
+    "towns whole": 0.934,
+    "school districts whole": 0.933,
+    "rivers & ridges": 0.948,
+    "watersheds": 0.929,
+    "social ties": 0.939,
+    "mesh solver (compact)": 0.942,
+    "mesh solver (balance)": 0.943,
+    "enacted": 0.951
+   }
+  },
+  "core_split": {
+   "CA": {
+    "plain ReCom": 0.091,
+    "counties whole": 0.123,
+    "ZIP areas whole": 0.093,
+    "towns whole": 0.103,
+    "school districts whole": 0.075,
+    "rivers & ridges": 0.129,
+    "watersheds": 0.091,
+    "social ties": null,
+    "mesh solver (compact)": 0.036,
+    "mesh solver (balance)": 0.036,
+    "enacted": 0.167
+   },
+   "TX": {
+    "plain ReCom": 0.094,
+    "counties whole": 0.091,
+    "ZIP areas whole": 0.114,
+    "towns whole": 0.111,
+    "school districts whole": 0.144,
+    "rivers & ridges": 0.05,
+    "watersheds": 0.062,
+    "social ties": null,
+    "mesh solver (compact)": 0.042,
+    "mesh solver (balance)": 0.042,
+    "enacted": 0.152
+   },
+   "FL": {
+    "plain ReCom": 0.063,
+    "counties whole": 0.09,
+    "ZIP areas whole": 0.096,
+    "towns whole": 0.102,
+    "school districts whole": 0.09,
+    "rivers & ridges": 0.145,
+    "watersheds": 0.148,
+    "social ties": null,
+    "mesh solver (compact)": 0.003,
+    "mesh solver (balance)": 0.003,
+    "enacted": 0.169
+   },
+   "NY": {
+    "plain ReCom": 0.083,
+    "counties whole": 0.091,
+    "ZIP areas whole": 0.068,
+    "towns whole": 0.106,
+    "school districts whole": 0.103,
+    "rivers & ridges": 0.126,
+    "watersheds": 0.123,
+    "social ties": null,
+    "mesh solver (compact)": 0.007,
+    "mesh solver (balance)": 0.007,
+    "enacted": 0.164
+   },
+   "IL": {
+    "plain ReCom": 0.121,
+    "counties whole": 0.085,
+    "ZIP areas whole": 0.234,
+    "towns whole": 0.163,
+    "school districts whole": 0.167,
+    "rivers & ridges": 0.217,
+    "watersheds": 0.215,
+    "social ties": null,
+    "mesh solver (compact)": 0.024,
+    "mesh solver (balance)": 0.024,
+    "enacted": 0.173
+   },
+   "PA": {
+    "plain ReCom": 0.074,
+    "counties whole": 0.105,
+    "ZIP areas whole": 0.107,
+    "towns whole": 0.143,
+    "school districts whole": 0.159,
+    "rivers & ridges": 0.092,
+    "watersheds": 0.148,
+    "social ties": null,
+    "mesh solver (compact)": 0.055,
+    "mesh solver (balance)": 0.053,
+    "enacted": 0.058
+   },
+   "OH": {
+    "plain ReCom": 0.108,
+    "counties whole": 0.162,
+    "ZIP areas whole": 0.091,
+    "towns whole": 0.184,
+    "school districts whole": 0.206,
+    "rivers & ridges": 0.181,
+    "watersheds": 0.076,
+    "social ties": null,
+    "mesh solver (compact)": 0.001,
+    "mesh solver (balance)": 0.001,
+    "enacted": 0.081
+   },
+   "GA": {
+    "plain ReCom": 0.072,
+    "counties whole": 0.086,
+    "ZIP areas whole": 0.148,
+    "towns whole": 0.197,
+    "school districts whole": 0.135,
+    "rivers & ridges": 0.08,
+    "watersheds": 0.097,
+    "social ties": null,
+    "mesh solver (compact)": 0.002,
+    "mesh solver (balance)": 0.002,
+    "enacted": 0.06
+   },
+   "NC": {
+    "plain ReCom": 0.162,
+    "counties whole": 0.092,
+    "ZIP areas whole": 0.092,
+    "towns whole": 0.119,
+    "school districts whole": 0.139,
+    "rivers & ridges": 0.105,
+    "watersheds": 0.114,
+    "social ties": null,
+    "mesh solver (compact)": 0.004,
+    "mesh solver (balance)": 0.005,
+    "enacted": 0.169
+   },
+   "MI": {
+    "plain ReCom": 0.084,
+    "counties whole": 0.12,
+    "ZIP areas whole": 0.149,
+    "towns whole": 0.116,
+    "school districts whole": 0.131,
+    "rivers & ridges": 0.107,
+    "watersheds": 0.12,
+    "social ties": null,
+    "mesh solver (compact)": 0.017,
+    "mesh solver (balance)": 0.017,
+    "enacted": 0.088
+   },
+   "NJ": {
+    "plain ReCom": 0.134,
+    "counties whole": 0.022,
+    "ZIP areas whole": 0.109,
+    "towns whole": 0.127,
+    "school districts whole": 0.194,
+    "rivers & ridges": 0.154,
+    "watersheds": 0.177,
+    "social ties": null,
+    "mesh solver (compact)": 0.076,
+    "mesh solver (balance)": 0.075,
+    "enacted": 0.193
+   },
+   "VA": {
+    "plain ReCom": 0.058,
+    "counties whole": 0.036,
+    "ZIP areas whole": 0.072,
+    "towns whole": 0.048,
+    "school districts whole": 0.083,
+    "rivers & ridges": 0.103,
+    "watersheds": 0.035,
+    "social ties": null,
+    "mesh solver (compact)": 0.073,
+    "mesh solver (balance)": 0.073,
+    "enacted": 0.162
+   },
+   "WA": {
+    "plain ReCom": 0.018,
+    "counties whole": 0.045,
+    "ZIP areas whole": 0.057,
+    "towns whole": 0.045,
+    "school districts whole": 0.059,
+    "rivers & ridges": 0.014,
+    "watersheds": 0.012,
+    "social ties": 0.131,
+    "mesh solver (compact)": 0.053,
+    "mesh solver (balance)": 0.052,
+    "enacted": 0.117
+   },
+   "AZ": {
+    "plain ReCom": 0.11,
+    "counties whole": 0.063,
+    "ZIP areas whole": 0.133,
+    "towns whole": 0.155,
+    "school districts whole": 0.075,
+    "rivers & ridges": 0.112,
+    "watersheds": 0.18,
+    "social ties": 0.125,
+    "mesh solver (compact)": 0.013,
+    "mesh solver (balance)": 0.013,
+    "enacted": 0.028
+   },
+   "IN": {
+    "plain ReCom": 0.12,
+    "counties whole": 0.057,
+    "ZIP areas whole": 0.094,
+    "towns whole": 0.156,
+    "school districts whole": 0.091,
+    "rivers & ridges": 0.018,
+    "watersheds": 0.077,
+    "social ties": null,
+    "mesh solver (compact)": 0.005,
+    "mesh solver (balance)": 0.005,
+    "enacted": 0.001
+   },
+   "MA": {
+    "plain ReCom": 0.059,
+    "counties whole": 0.123,
+    "ZIP areas whole": 0.065,
+    "towns whole": 0.064,
+    "school districts whole": 0.042,
+    "rivers & ridges": 0.023,
+    "watersheds": 0.019,
+    "social ties": 0.056,
+    "mesh solver (compact)": 0.03,
+    "mesh solver (balance)": 0.031,
+    "enacted": 0.177
+   },
+   "TN": {
+    "plain ReCom": 0.059,
+    "counties whole": 0.066,
+    "ZIP areas whole": 0.035,
+    "towns whole": 0.098,
+    "school districts whole": 0.047,
+    "rivers & ridges": 0.066,
+    "watersheds": 0.033,
+    "social ties": 0.082,
+    "mesh solver (compact)": 0.001,
+    "mesh solver (balance)": 0.001,
+    "enacted": 0.184
+   },
+   "CO": {
+    "plain ReCom": 0.129,
+    "counties whole": 0.045,
+    "ZIP areas whole": 0.049,
+    "towns whole": 0.135,
+    "school districts whole": 0.093,
+    "rivers & ridges": 0.145,
+    "watersheds": 0.08,
+    "social ties": null,
+    "mesh solver (compact)": 0.001,
+    "mesh solver (balance)": 0.001,
+    "enacted": 0.191
+   },
+   "MD": {
+    "plain ReCom": 0.055,
+    "counties whole": 0.073,
+    "ZIP areas whole": 0.011,
+    "towns whole": 0.05,
+    "school districts whole": 0.083,
+    "rivers & ridges": 0.099,
+    "watersheds": 0.118,
+    "social ties": 0.03,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.01
+   },
+   "MN": {
+    "plain ReCom": 0.004,
+    "counties whole": 0.106,
+    "ZIP areas whole": 0.063,
+    "towns whole": 0.084,
+    "school districts whole": 0.104,
+    "rivers & ridges": 0.2,
+    "watersheds": 0.175,
+    "social ties": 0.11,
+    "mesh solver (compact)": 0.061,
+    "mesh solver (balance)": 0.058,
+    "enacted": 0.176
+   },
+   "MO": {
+    "plain ReCom": 0.145,
+    "counties whole": 0.115,
+    "ZIP areas whole": 0.082,
+    "towns whole": 0.091,
+    "school districts whole": 0.107,
+    "rivers & ridges": 0.033,
+    "watersheds": 0.076,
+    "social ties": null,
+    "mesh solver (compact)": 0.021,
+    "mesh solver (balance)": 0.022,
+    "enacted": 0.058
+   },
+   "WI": {
+    "plain ReCom": 0.08,
+    "counties whole": 0.093,
+    "ZIP areas whole": 0.135,
+    "towns whole": 0.019,
+    "school districts whole": 0.16,
+    "rivers & ridges": 0.036,
+    "watersheds": 0.0,
+    "social ties": 0.111,
+    "mesh solver (compact)": 0.068,
+    "mesh solver (balance)": 0.072,
+    "enacted": 0.241
+   },
+   "AL": {
+    "plain ReCom": 0.04,
+    "counties whole": 0.091,
+    "ZIP areas whole": 0.06,
+    "towns whole": 0.061,
+    "school districts whole": 0.036,
+    "rivers & ridges": 0.062,
+    "watersheds": 0.067,
+    "social ties": 0.116,
+    "mesh solver (compact)": 0.007,
+    "mesh solver (balance)": 0.008,
+    "enacted": 0.104
+   },
+   "SC": {
+    "plain ReCom": 0.044,
+    "counties whole": 0.082,
+    "ZIP areas whole": 0.035,
+    "towns whole": 0.068,
+    "school districts whole": 0.084,
+    "rivers & ridges": 0.037,
+    "watersheds": 0.06,
+    "social ties": 0.122,
+    "mesh solver (compact)": 0.06,
+    "mesh solver (balance)": 0.059,
+    "enacted": 0.194
+   },
+   "KY": {
+    "plain ReCom": 0.04,
+    "counties whole": 0.026,
+    "ZIP areas whole": 0.084,
+    "towns whole": 0.024,
+    "school districts whole": 0.045,
+    "rivers & ridges": 0.054,
+    "watersheds": 0.067,
+    "social ties": 0.069,
+    "mesh solver (compact)": 0.017,
+    "mesh solver (balance)": 0.018,
+    "enacted": 0.051
+   },
+   "LA": {
+    "plain ReCom": 0.104,
+    "counties whole": 0.064,
+    "ZIP areas whole": 0.025,
+    "towns whole": 0.088,
+    "school districts whole": 0.103,
+    "rivers & ridges": 0.16,
+    "watersheds": 0.135,
+    "social ties": 0.076,
+    "mesh solver (compact)": 0.068,
+    "mesh solver (balance)": 0.07,
+    "enacted": 0.223
+   },
+   "OR": {
+    "plain ReCom": 0.086,
+    "counties whole": 0.009,
+    "ZIP areas whole": 0.058,
+    "towns whole": 0.147,
+    "school districts whole": 0.142,
+    "rivers & ridges": 0.07,
+    "watersheds": 0.165,
+    "social ties": 0.071,
+    "mesh solver (compact)": 0.079,
+    "mesh solver (balance)": 0.08,
+    "enacted": 0.085
+   },
+   "CT": {
+    "plain ReCom": 0.059,
+    "counties whole": 0.086,
+    "ZIP areas whole": 0.157,
+    "towns whole": 0.15,
+    "school districts whole": 0.14,
+    "rivers & ridges": 0.028,
+    "watersheds": 0.005,
+    "social ties": 0.0,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.0
+   },
+   "OK": {
+    "plain ReCom": 0.039,
+    "counties whole": 0.127,
+    "ZIP areas whole": 0.162,
+    "towns whole": 0.186,
+    "school districts whole": 0.105,
+    "rivers & ridges": 0.052,
+    "watersheds": 0.144,
+    "social ties": 0.127,
+    "mesh solver (compact)": 0.02,
+    "mesh solver (balance)": 0.02,
+    "enacted": 0.039
+   },
+   "AR": {
+    "plain ReCom": 0.118,
+    "counties whole": 0.051,
+    "ZIP areas whole": 0.048,
+    "towns whole": 0.046,
+    "school districts whole": 0.035,
+    "rivers & ridges": 0.008,
+    "watersheds": 0.055,
+    "social ties": 0.067,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.016
+   },
+   "IA": {
+    "plain ReCom": 0.018,
+    "counties whole": 0.087,
+    "ZIP areas whole": 0.078,
+    "towns whole": 0.059,
+    "school districts whole": 0.094,
+    "rivers & ridges": 0.189,
+    "watersheds": 0.086,
+    "social ties": 0.157,
+    "mesh solver (compact)": 0.002,
+    "mesh solver (balance)": 0.001,
+    "enacted": 0.021
+   },
+   "KS": {
+    "plain ReCom": 0.007,
+    "counties whole": 0.052,
+    "ZIP areas whole": 0.074,
+    "towns whole": 0.143,
+    "school districts whole": 0.122,
+    "rivers & ridges": 0.072,
+    "watersheds": 0.111,
+    "social ties": 0.109,
+    "mesh solver (compact)": 0.044,
+    "mesh solver (balance)": 0.045,
+    "enacted": 0.099
+   },
+   "MS": {
+    "plain ReCom": 0.19,
+    "counties whole": 0.013,
+    "ZIP areas whole": 0.048,
+    "towns whole": 0.02,
+    "school districts whole": 0.052,
+    "rivers & ridges": 0.066,
+    "watersheds": 0.08,
+    "social ties": 0.165,
+    "mesh solver (compact)": 0.003,
+    "mesh solver (balance)": 0.004,
+    "enacted": 0.091
+   },
+   "NV": {
+    "plain ReCom": 0.057,
+    "counties whole": 0.031,
+    "ZIP areas whole": 0.006,
+    "towns whole": 0.01,
+    "school districts whole": 0.031,
+    "rivers & ridges": 0.017,
+    "watersheds": 0.029,
+    "social ties": 0.075,
+    "mesh solver (compact)": 0.029,
+    "mesh solver (balance)": 0.03,
+    "enacted": 0.009
+   },
+   "UT": {
+    "plain ReCom": 0.117,
+    "counties whole": 0.055,
+    "ZIP areas whole": 0.011,
+    "towns whole": 0.014,
+    "school districts whole": 0.022,
+    "rivers & ridges": 0.049,
+    "watersheds": 0.077,
+    "social ties": 0.169,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.052
+   },
+   "NE": {
+    "plain ReCom": 0.036,
+    "counties whole": 0.005,
+    "ZIP areas whole": 0.013,
+    "towns whole": 0.02,
+    "school districts whole": 0.01,
+    "rivers & ridges": 0.071,
+    "watersheds": 0.111,
+    "social ties": 0.093,
+    "mesh solver (compact)": 0.031,
+    "mesh solver (balance)": 0.032,
+    "enacted": 0.106
+   },
+   "NM": {
+    "plain ReCom": 0.074,
+    "counties whole": 0.101,
+    "ZIP areas whole": 0.016,
+    "towns whole": 0.002,
+    "school districts whole": 0.102,
+    "rivers & ridges": 0.186,
+    "watersheds": 0.081,
+    "social ties": 0.027,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.177
+   },
+   "HI": {
+    "plain ReCom": 0.0,
+    "counties whole": 0.0,
+    "ZIP areas whole": 0.004,
+    "towns whole": 0.0,
+    "school districts whole": 0.0,
+    "rivers & ridges": 0.046,
+    "watersheds": 0.0,
+    "social ties": 0.008,
+    "mesh solver (compact)": 0.004,
+    "mesh solver (balance)": 0.003,
+    "enacted": 0.375
+   },
+   "ID": {
+    "plain ReCom": 0.024,
+    "counties whole": 0.007,
+    "ZIP areas whole": 0.035,
+    "towns whole": 0.03,
+    "school districts whole": 0.001,
+    "rivers & ridges": 0.1,
+    "watersheds": 0.06,
+    "social ties": 0.032,
+    "mesh solver (compact)": 0.004,
+    "mesh solver (balance)": 0.004,
+    "enacted": 0.063
+   },
+   "ME": {
+    "plain ReCom": 0.005,
+    "counties whole": 0.046,
+    "ZIP areas whole": 0.029,
+    "towns whole": 0.016,
+    "school districts whole": 0.025,
+    "rivers & ridges": 0.0,
+    "watersheds": 0.0,
+    "social ties": 0.042,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.172
+   },
+   "MT": {
+    "plain ReCom": 0.0,
+    "counties whole": 0.102,
+    "ZIP areas whole": 0.01,
+    "towns whole": 0.001,
+    "school districts whole": 0.013,
+    "rivers & ridges": 0.0,
+    "watersheds": 0.021,
+    "social ties": 0.198,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.002
+   },
+   "NH": {
+    "plain ReCom": 0.028,
+    "counties whole": 0.358,
+    "ZIP areas whole": 0.034,
+    "towns whole": 0.212,
+    "school districts whole": 0.066,
+    "rivers & ridges": 0.128,
+    "watersheds": 0.069,
+    "social ties": 0.0,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.263
+   },
+   "RI": {
+    "plain ReCom": 0.018,
+    "counties whole": 0.016,
+    "ZIP areas whole": 0.015,
+    "towns whole": 0.009,
+    "school districts whole": 0.015,
+    "rivers & ridges": 0.002,
+    "watersheds": 0.03,
+    "social ties": 0.122,
+    "mesh solver (compact)": 0.249,
+    "mesh solver (balance)": 0.242,
+    "enacted": 0.0
+   },
+   "WV": {
+    "plain ReCom": 0.01,
+    "counties whole": 0.012,
+    "ZIP areas whole": 0.001,
+    "towns whole": 0.009,
+    "school districts whole": 0.012,
+    "rivers & ridges": 0.005,
+    "watersheds": 0.014,
+    "social ties": 0.016,
+    "mesh solver (compact)": 0.0,
+    "mesh solver (balance)": 0.0,
+    "enacted": 0.004
+   }
+  },
+  "core_vote": {
+   "CA": 0.208,
+   "TX": 0.129,
+   "FL": 0.305,
+   "NY": 0.261,
+   "IL": 0.042,
+   "PA": 0.128,
+   "OH": 0.157,
+   "GA": 0.145,
+   "NC": 0.255,
+   "MI": 0.224,
+   "NJ": 0.178,
+   "VA": 0.366,
+   "WA": 0.49,
+   "AZ": 0.086,
+   "IN": 0.289,
+   "MA": 0.27,
+   "TN": 0.4,
+   "CO": 0.232,
+   "MD": 0.36,
+   "MN": 0.108,
+   "MO": 0.298,
+   "WI": 0.152,
+   "AL": 0.242,
+   "SC": 0.384,
+   "KY": 0.4,
+   "LA": 0.328,
+   "OR": 0.195,
+   "CT": 0.288,
+   "OK": 0.061,
+   "AR": 0.46,
+   "IA": 0.349,
+   "KS": 0.33,
+   "MS": 0.286,
+   "NV": 0.364,
+   "UT": 0.432,
+   "NE": 0.636,
+   "NM": 0.425,
+   "HI": 0.904,
+   "ID": 0.288,
+   "ME": 0.855,
+   "MT": 0.601,
+   "NH": 0.132,
+   "RI": 0.46,
+   "WV": 0.846
+  },
+  "core_staple": {
+   "CA": 0.987,
+   "TX": 0.982,
+   "FL": 0.988,
+   "NY": 0.987,
+   "IL": 0.98,
+   "PA": 0.986,
+   "OH": 0.981,
+   "GA": 0.98,
+   "NC": 0.987,
+   "MI": 0.976,
+   "NJ": 0.99,
+   "VA": 0.98,
+   "WA": 0.995,
+   "AZ": 0.98,
+   "IN": 0.993,
+   "MA": 0.984,
+   "TN": 0.989,
+   "CO": 0.986,
+   "MD": 0.997,
+   "MN": 0.977,
+   "MO": 0.983,
+   "WI": 0.985,
+   "AL": 0.982,
+   "SC": 0.997,
+   "KY": 0.99,
+   "LA": 0.985,
+   "OR": 0.988,
+   "CT": 0.988,
+   "OK": 0.973,
+   "AR": 0.992,
+   "IA": 0.976,
+   "KS": 0.981,
+   "MS": 0.993,
+   "NV": 0.986,
+   "UT": 0.997,
+   "NE": 0.979,
+   "NM": 0.995,
+   "HI": 0.999,
+   "ID": 0.999,
+   "ME": 0.997,
+   "MT": 0.999,
+   "NH": 0.97,
+   "RI": 0.974,
+   "WV": 0.999
+  },
+  "lofo": {
+   "CA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9269875127868926,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "TX": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9780752123894864,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "FL": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8993126725307115,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "NY": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9552655897640276,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "IL": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9715758407738374,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "PA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.971784578708277,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "OH": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9403636914520065,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "GA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9362852897473997,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "NC": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9109376636471442,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "MI": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9019560072547602,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "NJ": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8318714406090191,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "VA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9271950493140179,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "WA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9886592879341366,
+    "physical geography": 0.9188538808748822,
+    "social ties": 1.0,
+    "mesh solver": 0.9178245672727504
+   },
+   "AZ": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8403659006249373,
+    "physical geography": 0.8346019786984087,
+    "social ties": 1.0,
+    "mesh solver": 0.7868594878167973
+   },
+   "IN": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9808810529567763,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "MA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9675271922975471,
+    "physical geography": 0.946215085953406,
+    "social ties": 1.0,
+    "mesh solver": 0.9455316917481466
+   },
+   "TN": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.976594327633781,
+    "physical geography": 0.973955268177622,
+    "social ties": 1.0,
+    "mesh solver": 0.9724530287616556
+   },
+   "CO": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.7714203500966859,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "MD": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9465942572863851,
+    "physical geography": 0.9929165519239872,
+    "social ties": 1.0,
+    "mesh solver": 0.9929165519239872
+   },
+   "MN": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9044144514293416,
+    "physical geography": 0.9972538581587695,
+    "social ties": 1.0,
+    "mesh solver": 0.9539635547515074
+   },
+   "MO": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.817585736873671,
+    "physical geography": 1.0,
+    "mesh solver": 1.0
+   },
+   "WI": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.6554119081047867,
+    "physical geography": 0.9250889634076302,
+    "social ties": 1.0,
+    "mesh solver": 0.9285973166562026
+   },
+   "AL": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9693504462745846,
+    "physical geography": 0.993843808822998,
+    "social ties": 1.0,
+    "mesh solver": 0.9924665499377482
+   },
+   "SC": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8415200588772404,
+    "physical geography": 0.9288011905743483,
+    "social ties": 1.0,
+    "mesh solver": 0.9117182402382777
+   },
+   "KY": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.963125732485986,
+    "physical geography": 0.9492807410939975,
+    "social ties": 1.0,
+    "mesh solver": 0.9380611793392178
+   },
+   "LA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.883695193066438,
+    "physical geography": 0.9621476492487222,
+    "social ties": 1.0,
+    "mesh solver": 0.9543136670672172
+   },
+   "OR": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8792066603618848,
+    "physical geography": 0.9220067081912644,
+    "social ties": 1.0,
+    "mesh solver": 0.9140605089963922
+   },
+   "CT": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9944176852052747,
+    "physical geography": 1.0,
+    "social ties": 1.0,
+    "mesh solver": 1.0
+   },
+   "OK": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9866858493474463,
+    "physical geography": 0.9006720789230295,
+    "social ties": 1.0,
+    "mesh solver": 0.9006720789230295
+   },
+   "AR": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9528319337324761,
+    "physical geography": 0.9634550270743646,
+    "social ties": 1.0,
+    "mesh solver": 0.9504272503804284
+   },
+   "IA": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8143099608938498,
+    "physical geography": 0.9916187002253742,
+    "social ties": 1.0,
+    "mesh solver": 0.8552533911593353
+   },
+   "KS": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8898080314851867,
+    "physical geography": 0.9400787748155616,
+    "social ties": 1.0,
+    "mesh solver": 0.9333413736835215
+   },
+   "MS": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8878379988369172,
+    "physical geography": 0.9960754800665764,
+    "social ties": 1.0,
+    "mesh solver": 0.9960754800665764
+   },
+   "NV": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8700621905636469,
+    "physical geography": 0.9960682599659426,
+    "social ties": 1.0,
+    "mesh solver": 0.9749032783096352
+   },
+   "UT": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.850568578232788,
+    "physical geography": 0.8762671692106069,
+    "social ties": 1.0,
+    "mesh solver": 0.8593572065267564
+   },
+   "NE": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8655416993925017,
+    "physical geography": 0.9910686521230384,
+    "social ties": 1.0,
+    "mesh solver": 0.8899850930482313
+   },
+   "NM": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.8014880565634757,
+    "physical geography": 1.0,
+    "social ties": 1.0,
+    "mesh solver": 0.9994324549157068
+   },
+   "HI": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9742295359689283,
+    "physical geography": 0.9990373714309178,
+    "social ties": 1.0,
+    "mesh solver": 0.9965889796517353
+   },
+   "ID": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9667002188762339,
+    "physical geography": 1.0,
+    "social ties": 1.0,
+    "mesh solver": 1.0
+   },
+   "ME": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9957878064555473,
+    "physical geography": 0.9949177101952434,
+    "social ties": 1.0,
+    "mesh solver": 0.9949177101952434
+   },
+   "MT": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 1.0,
+    "physical geography": 0.9984807049529019,
+    "social ties": 1.0,
+    "mesh solver": 0.9984807049529019
+   },
+   "NH": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9771501897266724,
+    "physical geography": 1.0,
+    "social ties": 1.0,
+    "mesh solver": 1.0
+   },
+   "RI": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9536854326153456,
+    "physical geography": 0.9634884218534544,
+    "social ties": 1.0,
+    "mesh solver": 0.9285598243862235
+   },
+   "WV": {
+    "plain ReCom": 1.0,
+    "communities & admin units": 0.9887309470799794,
+    "physical geography": 0.9942534944076304,
+    "social ties": 1.0,
+    "mesh solver": 0.9942534944076304
+   }
+  }
+ },
+ "featured": {
+  "PA": {
+   "k": 17,
+   "n_maps": 27,
+   "official": "Court-adopted plan (Carter v. Chapman)",
+   "core_pop_vote": 0.128,
+   "core_pop_staple_raw": 0.986,
+   "calibration": {
+    "taus": [
+     1.0,
+     0.5,
+     0.3,
+     0.2,
+     0.12
+    ],
+    "staple_ll": [
+     -2.0897095114270248,
+     -1.8487328041230984,
+     -1.2839141081552126,
+     -1.8416630385459247,
+     -2.878137153113915
+    ],
+    "staple_brier": [
+     0.6260348661961433,
+     0.6236238592942206,
+     0.565948017527254,
+     0.7303532372169868,
+     0.9468382202244808
+    ],
+    "vote_ll": -1.104,
+    "vote_brier": 0.484,
+    "pred_ll": -1.077,
+    "pred_brier": 0.505,
+    "tau": 0.3
+   },
+   "enacted": {
+    "support": 0.507,
+    "core_split": 0.058
+   },
+   "methods_support_median": 0.571,
+   "methods_core_split_median": 0.105,
+   "methods_core_split_max": 0.209,
+   "enacted_support_rank": 0.074,
+   "enacted_split_rank": 0.778,
+   "stability": {
+    "starts": [
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.1280730156044514,
+      "label_agreement": 0.9595759342290447
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.1280730156044514,
+      "label_agreement": 0.9595759342290447
+     },
+     {
+      "core_stability": 0.9029811534893217,
+      "core_pop": 0.13152699054811692,
+      "label_agreement": 0.9237151514685411
+     },
+     {
+      "core_stability": 0.9029811534893217,
+      "core_pop": 0.13152699054811692,
+      "label_agreement": 0.9237151514685411
+     },
+     {
+      "core_stability": 0.9029811534893217,
+      "core_pop": 0.13152699054811692,
+      "label_agreement": 0.9237151514685411
+     }
+    ],
+    "lofo": {
+     "plain ReCom": {
+      "core_stability": 0.9719965531632534,
+      "core_pop": 0.1509516485037723
+     },
+     "communities & admin units": {
+      "core_stability": 0.9144373819653575,
+      "core_pop": 0.2661514147061764
+     },
+     "physical geography": {
+      "core_stability": 1.0,
+      "core_pop": 0.20412368200450676
+     },
+     "mesh solver": {
+      "core_stability": 0.9286594867576015,
+      "core_pop": 0.18134056772824106
+     }
+    },
+    "family_alone": {
+     "plain ReCom": {
+      "core_pop": 0.005249986541256816,
+      "core_stability_vs_all": 0.01051165108884612
+     },
+     "communities & admin units": {
+      "core_pop": 0.24173410137894438,
+      "core_stability_vs_all": 0.8001531260227167
+     },
+     "physical geography": {
+      "core_pop": 0.26184592430802833,
+      "core_stability_vs_all": 0.5710964123473619
+     },
+     "mesh solver": {
+      "core_pop": 0.6039528713267245,
+      "core_stability_vs_all": 0.9909469493393063
+     }
+    },
+    "family_matrix": {
+     "names": [
+      "plain ReCom",
+      "communities & admin units",
+      "physical geography",
+      "mesh solver"
+     ],
+     "same_district_on_shared_cores": [
+      [
+       1.0,
+       1.0,
+       1.0,
+       0.9708770329837362
+      ],
+      [
+       1.0,
+       1.0,
+       1.0,
+       0.9895461926194062
+      ],
+      [
+       1.0,
+       1.0,
+       1.0,
+       0.8691950046610649
+      ],
+      [
+       0.9708770329837362,
+       0.9895461926194062,
+       0.8691950046610649,
+       1.0
+      ]
+     ],
+     "shared_core_pop": [
+      [
+       0.005249986541256816,
+       0.0029550785606066434,
+       0.0016954171056780514,
+       0.005059718366185484
+      ],
+      [
+       0.0029550785606066434,
+       0.24173410137894438,
+       0.08760165196459196,
+       0.17268736493189876
+      ],
+      [
+       0.0016954171056780514,
+       0.08760165196459196,
+       0.26184592430802833,
+       0.15815153775754268
+      ],
+      [
+       0.005059718366185484,
+       0.17268736493189876,
+       0.15815153775754268,
+       0.6039528713267245
+      ]
+     ]
+    }
+   },
+   "edge_staple_vs_vote_corr": 0.735,
+   "seconds": 326
+  },
+  "NC": {
+   "k": 14,
+   "n_maps": 27,
+   "official": "2025 enacted plan (SB 249 / S.L. 2025-95)",
+   "core_pop_vote": 0.255,
+   "core_pop_staple_raw": 0.987,
+   "calibration": {
+    "taus": [
+     1.0,
+     0.5,
+     0.3,
+     0.2,
+     0.12
+    ],
+    "staple_ll": [
+     -1.9174127866333563,
+     -1.6579446841066308,
+     -1.2110607724188114,
+     -1.7865046532669244,
+     -2.674702046415951
+    ],
+    "staple_brier": [
+     0.5750931536606266,
+     0.5562442879941316,
+     0.49674045945230993,
+     0.7095665741721044,
+     0.9335929795054
+    ],
+    "vote_ll": -0.867,
+    "vote_brier": 0.404,
+    "pred_ll": -0.958,
+    "pred_brier": 0.457,
+    "tau": 0.3
+   },
+   "enacted": {
+    "support": 0.469,
+    "core_split": 0.169
+   },
+   "methods_support_median": 0.638,
+   "methods_core_split_median": 0.102,
+   "methods_core_split_max": 0.173,
+   "enacted_support_rank": 0.0,
+   "enacted_split_rank": 0.074,
+   "stability": {
+    "starts": [
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.25517654866358064,
+      "label_agreement": 0.9557514291067637
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.25517654866358064,
+      "label_agreement": 0.9557514291067637
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.25517654866358064,
+      "label_agreement": 0.9557514291067637
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.25517654866358064,
+      "label_agreement": 0.9557514291067637
+     },
+     {
+      "core_stability": 0.9537048681118981,
+      "core_pop": 0.2450660900811427,
+      "label_agreement": 0.9070156219885687
+     }
+    ],
+    "lofo": {
+     "plain ReCom": {
+      "core_stability": 1.0,
+      "core_pop": 0.32750425599661587
+     },
+     "communities & admin units": {
+      "core_stability": 0.7701002332306137,
+      "core_pop": 0.29120519325462374
+     },
+     "physical geography": {
+      "core_stability": 0.8645261604565059,
+      "core_pop": 0.3170204038780817
+     },
+     "mesh solver": {
+      "core_stability": 0.9762632574129458,
+      "core_pop": 0.25751595783201087
+     }
+    },
+    "family_alone": {
+     "plain ReCom": {
+      "core_pop": 0.007771432578231597,
+      "core_stability_vs_all": 0.0
+     },
+     "communities & admin units": {
+      "core_pop": 0.3511793986390773,
+      "core_stability_vs_all": 0.9173031738958898
+     },
+     "physical geography": {
+      "core_pop": 0.4081768969598601,
+      "core_stability_vs_all": 0.8369547957552254
+     },
+     "mesh solver": {
+      "core_pop": 0.7530304458460592,
+      "core_stability_vs_all": 0.9059761168548065
+     }
+    },
+    "family_matrix": {
+     "names": [
+      "plain ReCom",
+      "communities & admin units",
+      "physical geography",
+      "mesh solver"
+     ],
+     "same_district_on_shared_cores": [
+      [
+       1.0,
+       NaN,
+       1.0,
+       1.0
+      ],
+      [
+       NaN,
+       1.0,
+       0.9384944298376385,
+       1.0
+      ],
+      [
+       1.0,
+       0.9384944298376385,
+       1.0,
+       0.844645474094774
+      ],
+      [
+       1.0,
+       1.0,
+       0.844645474094774,
+       1.0
+      ]
+     ],
+     "shared_core_pop": [
+      [
+       0.007771432578231597,
+       0.0,
+       0.0003615154451582794,
+       0.00531946891905924
+      ],
+      [
+       0.0,
+       0.3511793986390773,
+       0.2261772433403184,
+       0.3224315448376859
+      ],
+      [
+       0.0003615154451582794,
+       0.2261772433403184,
+       0.4081768969598601,
+       0.3515950360308478
+      ],
+      [
+       0.00531946891905924,
+       0.3224315448376859,
+       0.3515950360308478,
+       0.7530304458460592
+      ]
+     ]
+    }
+   },
+   "edge_staple_vs_vote_corr": 0.655,
+   "seconds": 139
+  },
+  "TX": {
+   "k": 38,
+   "n_maps": 27,
+   "official": "2025 enacted plan (HB 4 / PLANC2333)",
+   "core_pop_vote": 0.129,
+   "core_pop_staple_raw": 0.982,
+   "calibration": {
+    "taus": [
+     1.0,
+     0.5,
+     0.3,
+     0.2,
+     0.12
+    ],
+    "staple_ll": [
+     -2.3682059895911656,
+     -2.1327390967382,
+     -1.571270615246184,
+     -2.298393917425325,
+     -3.6758050667130147
+    ],
+    "staple_brier": [
+     0.7026309464646554,
+     0.7021469800640016,
+     0.6230947920293736,
+     0.7687890494406927,
+     0.9757006365734046
+    ],
+    "vote_ll": -1.271,
+    "vote_brier": 0.507,
+    "pred_ll": -1.303,
+    "pred_brier": 0.553,
+    "tau": 0.3
+   },
+   "enacted": {
+    "support": 0.406,
+    "core_split": 0.152
+   },
+   "methods_support_median": 0.539,
+   "methods_core_split_median": 0.084,
+   "methods_core_split_max": 0.178,
+   "enacted_support_rank": 0.0,
+   "enacted_split_rank": 0.037,
+   "stability": {
+    "starts": [
+     {
+      "core_stability": 0.8289123452344092,
+      "core_pop": 0.1160497304815957,
+      "label_agreement": 0.9013688731761553
+     },
+     {
+      "core_stability": 0.8409549919004291,
+      "core_pop": 0.12237410194127706,
+      "label_agreement": 0.911545571092352
+     },
+     {
+      "core_stability": 0.9201535131141289,
+      "core_pop": 0.1351465002922406,
+      "label_agreement": 0.8817347306214114
+     },
+     {
+      "core_stability": 0.8206009496231939,
+      "core_pop": 0.12689373541477494,
+      "label_agreement": 0.8920928630332533
+     },
+     {
+      "core_stability": 0.8675720821943658,
+      "core_pop": 0.12426818475095902,
+      "label_agreement": 0.8882208079770791
+     }
+    ],
+    "lofo": {
+     "plain ReCom": {
+      "core_stability": 0.9083495346899505,
+      "core_pop": 0.1506048016666721
+     },
+     "communities & admin units": {
+      "core_stability": 0.9739266905777871,
+      "core_pop": 0.2210948480734851
+     },
+     "physical geography": {
+      "core_stability": 0.9506368694593685,
+      "core_pop": 0.16385030899275893
+     },
+     "mesh solver": {
+      "core_stability": 0.7971426255367046,
+      "core_pop": 0.15169756022412376
+     }
+    },
+    "family_alone": {
+     "plain ReCom": {
+      "core_pop": 0.0,
+      "core_stability_vs_all": 0.0
+     },
+     "communities & admin units": {
+      "core_pop": 0.1426397312381446,
+      "core_stability_vs_all": 0.5734211816735747
+     },
+     "physical geography": {
+      "core_pop": 0.28714657714800274,
+      "core_stability_vs_all": 0.8625209798155238
+     },
+     "mesh solver": {
+      "core_pop": 0.6934536560612005,
+      "core_stability_vs_all": 0.8856380455250369
+     }
+    },
+    "family_matrix": {
+     "names": [
+      "plain ReCom",
+      "communities & admin units",
+      "physical geography",
+      "mesh solver"
+     ],
+     "same_district_on_shared_cores": [
+      [
+       NaN,
+       NaN,
+       NaN,
+       NaN
+      ],
+      [
+       NaN,
+       1.0,
+       0.9892764324498599,
+       0.9687678957148793
+      ],
+      [
+       NaN,
+       0.9892764324498599,
+       1.0,
+       0.8817905953328324
+      ],
+      [
+       NaN,
+       0.9687678957148793,
+       0.8817905953328324,
+       1.0
+      ]
+     ],
+     "shared_core_pop": [
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.1426397312381446,
+       0.08726457132926672,
+       0.1100622891934794
+      ],
+      [
+       0.0,
+       0.08726457132926672,
+       0.28714657714800274,
+       0.20518433288426466
+      ],
+      [
+       0.0,
+       0.1100622891934794,
+       0.20518433288426466,
+       0.6934536560612005
+      ]
+     ]
+    }
+   },
+   "edge_staple_vs_vote_corr": 0.761,
+   "seconds": 1913
+  },
+  "WI": {
+   "k": 8,
+   "n_maps": 29,
+   "official": "2022 court-adopted map (Gov. Evers' plan selected in Johnson v. WEC)",
+   "core_pop_vote": 0.152,
+   "core_pop_staple_raw": 0.985,
+   "calibration": {
+    "taus": [
+     1.0,
+     0.5,
+     0.3,
+     0.2,
+     0.12
+    ],
+    "staple_ll": [
+     -1.9822292183406727,
+     -1.7922844383735879,
+     -1.330692089182201,
+     -1.2287346055085002,
+     -2.0935952825546527
+    ],
+    "staple_brier": [
+     0.5958782514565591,
+     0.5900826731543037,
+     0.5339599342338823,
+     0.5897351115335876,
+     0.8799160377301973
+    ],
+    "vote_ll": -0.9,
+    "vote_brier": 0.432,
+    "pred_ll": -0.956,
+    "pred_brier": 0.475,
+    "tau": 0.2
+   },
+   "enacted": {
+    "support": 0.597,
+    "core_split": 0.241
+   },
+   "methods_support_median": 0.603,
+   "methods_core_split_median": 0.037,
+   "methods_core_split_max": 0.224,
+   "enacted_support_rank": 0.483,
+   "enacted_split_rank": 0.0,
+   "stability": {
+    "starts": [
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.15214793106830019,
+      "label_agreement": 0.960070536119984
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.15214793106830019,
+      "label_agreement": 0.960070536119984
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.15214793106830019,
+      "label_agreement": 0.9564244505760201
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.15214793106830019,
+      "label_agreement": 0.960070536119984
+     },
+     {
+      "core_stability": 1.0,
+      "core_pop": 0.15214793106830019,
+      "label_agreement": 0.960070536119984
+     }
+    ],
+    "lofo": {
+     "plain ReCom": {
+      "core_stability": 1.0,
+      "core_pop": 0.17980195184092623
+     },
+     "communities & admin units": {
+      "core_stability": 0.7275651069400937,
+      "core_pop": 0.22488724435067983
+     },
+     "physical geography": {
+      "core_stability": 0.5158149115049676,
+      "core_pop": 0.09045054412172418
+     },
+     "social ties": {
+      "core_stability": 1.0,
+      "core_pop": 0.16429747741578407
+     },
+     "mesh solver": {
+      "core_stability": 0.8498389123881893,
+      "core_pop": 0.14965527702547016
+     }
+    },
+    "family_alone": {
+     "plain ReCom": {
+      "core_pop": 0.010781649206833445,
+      "core_stability_vs_all": 0.0
+     },
+     "communities & admin units": {
+      "core_pop": 0.22745472382628418,
+      "core_stability_vs_all": 0.7980968354564484
+     },
+     "physical geography": {
+      "core_pop": 0.4208192519560658,
+      "core_stability_vs_all": 0.9482055096535473
+     },
+     "social ties": {
+      "core_pop": 0.128496477096461,
+      "core_stability_vs_all": 0.07059083300528483
+     },
+     "mesh solver": {
+      "core_pop": 0.5840141995256645,
+      "core_stability_vs_all": 0.8076461135452991
+     }
+    },
+    "family_matrix": {
+     "names": [
+      "plain ReCom",
+      "communities & admin units",
+      "physical geography",
+      "social ties",
+      "mesh solver"
+     ],
+     "same_district_on_shared_cores": [
+      [
+       1.0,
+       NaN,
+       1.0,
+       NaN,
+       1.0
+      ],
+      [
+       NaN,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.9953882773884577
+      ],
+      [
+       NaN,
+       1.0,
+       1.0,
+       1.0,
+       0.9834365258584719
+      ],
+      [
+       1.0,
+       1.0,
+       0.9953882773884577,
+       0.9834365258584719,
+       1.0
+      ]
+     ],
+     "shared_core_pop": [
+      [
+       0.010781649206833445,
+       0.0,
+       0.0062059297713260115,
+       0.0,
+       0.0006047116607886567
+      ],
+      [
+       0.0,
+       0.22745472382628418,
+       0.18730332873069258,
+       0.0022413695395673834,
+       0.153752181560095
+      ],
+      [
+       0.0062059297713260115,
+       0.18730332873069258,
+       0.4208192519560658,
+       0.03754692708405798,
+       0.2803512146322576
+      ],
+      [
+       0.0,
+       0.0022413695395673834,
+       0.03754692708405798,
+       0.128496477096461,
+       0.11060183062711856
+      ],
+      [
+       0.0006047116607886567,
+       0.153752181560095,
+       0.2803512146322576,
+       0.11060183062711856,
+       0.5840141995256645
+      ]
+     ]
+    }
+   },
+   "edge_staple_vs_vote_corr": 0.767,
+   "seconds": 79
+  }
+ }
+}
