@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os  # added 2026-12-12 (checkpoints)
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -152,7 +153,14 @@ def job(st, variant, steps, seed=0, burn=2000, every=10, tol=0.01, chamber="sena
         attach(g, st, GEO_VARIANTS[base][2])
     from .race import attach as race_attach  # added 2026-12-11: race measured only, never a rule
     race_attach(g, st)
-    res = run(g, g.k, steps, burn, every, tol, ALL_VARIANTS[variant][0], seed, chains=2, log=None, keep_maps=True)
+    # added 2026-12-12: with REDISTRICTING_CHECKPOINTS=1, save every 30 minutes and resume after a restart (same
+    # moves and output as without; the folder is deleted once the result files are written)
+    ck = None
+    if os.environ.get("REDISTRICTING_CHECKPOINTS") == "1":
+        from .cenpop import cache_dir
+        ck = cache_dir() / "checkpoints" / f"{chamber}.{st}.{variant}.{steps}.{seed}.{tol}"
+    res = run(g, g.k, steps, burn, every, tol, ALL_VARIANTS[variant][0], seed, chains=2, log=None, keep_maps=True,
+              **({"checkpoint": ck} if ck else {}))
     maps = res.pop("maps")
     res["chamber"], res["districts"], res["tol"] = chamber, g.k, tol
     MAPS.mkdir(parents=True, exist_ok=True)
@@ -160,6 +168,9 @@ def job(st, variant, steps, seed=0, burn=2000, every=10, tol=0.01, chamber="sena
                                                           "districts": g.k, "tol": tol, **maps}, separators=(",", ":")),
                                               encoding="utf-8")
     (ENS / out_name(st, variant)).write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
+    if ck is not None:  # added 2026-12-12, see above
+        import shutil
+        shutil.rmtree(ck, ignore_errors=True)
     ok, tv, sh = check(res, 0.10, 0.01)
     return st, variant, {"passed": ok, "seats_tv": tv, "share_diff": sh, "moves_per_chain": steps,
                          "seconds": round(time.time() - t0)}
