@@ -1,0 +1,432 @@
+{
+ "house": {
+  "AL": {
+   "districts": 105,
+   "tol": 0.01,
+   "units_per_district": 37.4
+  },
+  "AR": {
+   "districts": 100,
+   "tol": 0.01,
+   "units_per_district": 22.9
+  },
+  "CA": {
+   "districts": 80,
+   "tol": 0.01,
+   "units_per_district": 320.1
+  },
+  "CO": {
+   "districts": 65,
+   "tol": 0.01,
+   "units_per_district": 62.4
+  },
+  "CT": {
+   "districts": 151,
+   "tol": 0.05,
+   "units_per_district": 18.0
+  },
+  "DE": {
+   "districts": 41,
+   "tol": 0.01,
+   "units_per_district": 17.2
+  },
+  "FL": {
+   "districts": 120,
+   "tol": 0.01,
+   "units_per_district": 111.6
+  },
+  "GA": {
+   "districts": 180,
+   "tol": 0.01,
+   "units_per_district": 41.4
+  },
+  "HI": {
+   "districts": 51,
+   "tol": 0.05,
+   "units_per_district": 21.2
+  },
+  "IN": {
+   "districts": 100,
+   "tol": 0.01,
+   "units_per_district": 52.9
+  },
+  "KS": {
+   "districts": 125,
+   "tol": 0.05,
+   "units_per_district": 19.7
+  },
+  "KY": {
+   "districts": 100,
+   "tol": 0.01,
+   "units_per_district": 35.8
+  },
+  "LA": {
+   "districts": 105,
+   "tol": 0.01,
+   "units_per_district": 40.9
+  },
+  "MA": {
+   "districts": 160,
+   "tol": 0.01,
+   "units_per_district": 32.0
+  },
+  "ME": {
+   "districts": 151,
+   "tol": null,
+   "units_per_district": 7.8,
+   "why": "block groups too coarse even at 5%; needs Census blocks"
+  },
+  "MI": {
+   "districts": 110,
+   "tol": 0.01,
+   "units_per_district": 76.2
+  },
+  "MO": {
+   "districts": 163,
+   "tol": 0.01,
+   "units_per_district": 30.9
+  },
+  "MS": {
+   "districts": 122,
+   "tol": 0.05,
+   "units_per_district": 20.0
+  },
+  "NC": {
+   "districts": 120,
+   "tol": 0.01,
+   "units_per_district": 59.3
+  },
+  "NH": {
+   "districts": 400,
+   "tol": null,
+   "units_per_district": 2.5,
+   "why": "block groups too coarse even at 5%; needs Census blocks"
+  },
+  "NM": {
+   "districts": 70,
+   "tol": 0.01,
+   "units_per_district": 23.1
+  },
+  "NV": {
+   "districts": 42,
+   "tol": 0.01,
+   "units_per_district": 46.7
+  },
+  "NY": {
+   "districts": 150,
+   "tol": 0.01,
+   "units_per_district": 107.1
+  },
+  "OK": {
+   "districts": 101,
+   "tol": 0.01,
+   "units_per_district": 33.4
+  },
+  "PA": {
+   "districts": 203,
+   "tol": 0.01,
+   "units_per_district": 50.1
+  },
+  "RI": {
+   "districts": 75,
+   "tol": 0.05,
+   "units_per_district": 10.6
+  },
+  "SC": {
+   "districts": 124,
+   "tol": 0.01,
+   "units_per_district": 27.5
+  },
+  "TN": {
+   "districts": 99,
+   "tol": 0.01,
+   "units_per_district": 46.1
+  },
+  "TX": {
+   "districts": 150,
+   "tol": 0.01,
+   "units_per_district": 124.3
+  },
+  "UT": {
+   "districts": 75,
+   "tol": 0.05,
+   "units_per_district": 26.9
+  },
+  "VA": {
+   "districts": 100,
+   "tol": 0.01,
+   "units_per_district": 59.6
+  },
+  "VT": {
+   "districts": 150,
+   "tol": null,
+   "units_per_district": 3.7,
+   "why": "block groups too coarse even at 5%; needs Census blocks"
+  },
+  "WV": {
+   "districts": 100,
+   "tol": 0.05,
+   "units_per_district": 16.4
+  },
+  "WY": {
+   "districts": 62,
+   "tol": null,
+   "units_per_district": 7.4,
+   "why": "block groups too coarse even at 5%; needs Census blocks"
+  }
+ },
+ "senate": {
+  "AK": {
+   "districts": 20,
+   "tol": 0.05,
+   "units_per_district": 25.2,
+   "note": "2026-12-10: 1% plan found once but chains could not start; 5% (usual legislative allowance)"
+  },
+  "AL": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 112.1
+  },
+  "AR": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 65.5
+  },
+  "AZ": {
+   "districts": 30,
+   "tol": 0.01,
+   "units_per_district": 159.1
+  },
+  "CA": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 640.2
+  },
+  "CO": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 115.9
+  },
+  "CT": {
+   "districts": 36,
+   "tol": 0.01,
+   "units_per_district": 75.4
+  },
+  "DE": {
+   "districts": 21,
+   "tol": 0.01,
+   "units_per_district": 33.6
+  },
+  "FL": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 334.7
+  },
+  "GA": {
+   "districts": 56,
+   "tol": 0.01,
+   "units_per_district": 133.0
+  },
+  "HI": {
+   "districts": 25,
+   "tol": 0.01,
+   "units_per_district": 43.3
+  },
+  "IA": {
+   "districts": 50,
+   "tol": 0.01,
+   "units_per_district": 54.1
+  },
+  "ID": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 36.7
+  },
+  "IL": {
+   "districts": 59,
+   "tol": 0.01,
+   "units_per_district": 167.8
+  },
+  "IN": {
+   "districts": 50,
+   "tol": 0.01,
+   "units_per_district": 105.8
+  },
+  "KS": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 61.5
+  },
+  "KY": {
+   "districts": 38,
+   "tol": 0.01,
+   "units_per_district": 94.2
+  },
+  "LA": {
+   "districts": 39,
+   "tol": 0.01,
+   "units_per_district": 110.1
+  },
+  "MA": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 127.9
+  },
+  "MD": {
+   "districts": 47,
+   "tol": 0.01,
+   "units_per_district": 86.8
+  },
+  "ME": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 33.8
+  },
+  "MI": {
+   "districts": 38,
+   "tol": 0.01,
+   "units_per_district": 220.7
+  },
+  "MN": {
+   "districts": 67,
+   "tol": 0.01,
+   "units_per_district": 70.2
+  },
+  "MO": {
+   "districts": 34,
+   "tol": 0.01,
+   "units_per_district": 148.0
+  },
+  "MS": {
+   "districts": 52,
+   "tol": 0.01,
+   "units_per_district": 47.0
+  },
+  "MT": {
+   "districts": 50,
+   "tol": 0.05,
+   "units_per_district": 18.0
+  },
+  "NC": {
+   "districts": 50,
+   "tol": 0.01,
+   "units_per_district": 142.2
+  },
+  "ND": {
+   "districts": 47,
+   "tol": 0.05,
+   "units_per_district": 13.4,
+   "note": "2026-12-10: 1% plan found once but chains could not start; 5% (usual legislative allowance)"
+  },
+  "NE": {
+   "districts": 49,
+   "tol": 0.01,
+   "units_per_district": 33.6
+  },
+  "NH": {
+   "districts": 24,
+   "tol": 0.01,
+   "units_per_district": 41.5
+  },
+  "NJ": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 165.0
+  },
+  "NM": {
+   "districts": 42,
+   "tol": 0.01,
+   "units_per_district": 38.4
+  },
+  "NV": {
+   "districts": 21,
+   "tol": 0.01,
+   "units_per_district": 93.5
+  },
+  "NY": {
+   "districts": 63,
+   "tol": 0.01,
+   "units_per_district": 255.1
+  },
+  "OH": {
+   "districts": 33,
+   "tol": 0.01,
+   "units_per_district": 287.0
+  },
+  "OK": {
+   "districts": 48,
+   "tol": 0.01,
+   "units_per_district": 70.3
+  },
+  "OR": {
+   "districts": 30,
+   "tol": 0.01,
+   "units_per_district": 99.0
+  },
+  "PA": {
+   "districts": 50,
+   "tol": 0.01,
+   "units_per_district": 203.5
+  },
+  "RI": {
+   "districts": 38,
+   "tol": 0.05,
+   "units_per_district": 20.8
+  },
+  "SC": {
+   "districts": 46,
+   "tol": 0.01,
+   "units_per_district": 74.1
+  },
+  "SD": {
+   "districts": 35,
+   "tol": 0.01,
+   "units_per_district": 19.8
+  },
+  "TN": {
+   "districts": 33,
+   "tol": 0.01,
+   "units_per_district": 138.2
+  },
+  "TX": {
+   "districts": 31,
+   "tol": 0.01,
+   "units_per_district": 601.2
+  },
+  "UT": {
+   "districts": 29,
+   "tol": 0.01,
+   "units_per_district": 69.7
+  },
+  "VA": {
+   "districts": 40,
+   "tol": 0.01,
+   "units_per_district": 149.1
+  },
+  "VT": {
+   "districts": 30,
+   "tol": 0.01,
+   "units_per_district": 18.4
+  },
+  "WA": {
+   "districts": 49,
+   "tol": 0.01,
+   "units_per_district": 108.4
+  },
+  "WI": {
+   "districts": 33,
+   "tol": 0.01,
+   "units_per_district": 142.2
+  },
+  "WV": {
+   "districts": 17,
+   "tol": 0.01,
+   "units_per_district": 96.4
+  },
+  "WY": {
+   "districts": 31,
+   "tol": 0.05,
+   "units_per_district": 14.7
+  }
+ }
+}

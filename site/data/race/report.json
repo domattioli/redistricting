@@ -1,0 +1,1188 @@
+{
+ "AK": {},
+ "AL": {
+  "congress_official": {
+   "districts": 7,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.505,
+   "max_hisp": 0.061
+  },
+  "congress_consensus": {
+   "districts": 7,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.391,
+   "max_hisp": 0.055
+  },
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 4,
+   "mm_hisp": 0,
+   "mm_minority": 6,
+   "max_black": 0.632,
+   "max_hisp": 0.116
+  }
+ },
+ "AR": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.204,
+   "max_hisp": 0.139
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.232,
+   "max_hisp": 0.138
+  },
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.468,
+   "max_hisp": 0.331
+  }
+ },
+ "AZ": {
+  "congress_official": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 2,
+   "mm_minority": 2,
+   "max_black": 0.119,
+   "max_hisp": 0.582
+  },
+  "congress_consensus": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 1,
+   "mm_minority": 2,
+   "max_black": 0.108,
+   "max_hisp": 0.544
+  },
+  "senate_consensus": {
+   "districts": 30,
+   "mm_black": 0,
+   "mm_hisp": 5,
+   "mm_minority": 8,
+   "max_black": 0.162,
+   "max_hisp": 0.701
+  }
+ },
+ "CA": {
+  "congress_official": {
+   "districts": 52,
+   "mm_black": 0,
+   "mm_hisp": 18,
+   "mm_minority": 35,
+   "max_black": 0.273,
+   "max_hisp": 0.696
+  },
+  "congress_consensus": {
+   "districts": 52,
+   "mm_black": 0,
+   "mm_hisp": 13,
+   "mm_minority": 41,
+   "max_black": 0.254,
+   "max_hisp": 0.802
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 0,
+   "mm_hisp": 7,
+   "mm_minority": 32,
+   "max_black": 0.173,
+   "max_hisp": 0.8
+  }
+ },
+ "CO": {
+  "congress_official": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.114,
+   "max_hisp": 0.345
+  },
+  "congress_consensus": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.148,
+   "max_hisp": 0.305
+  },
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.2,
+   "max_hisp": 0.413
+  }
+ },
+ "CT": {
+  "congress_official": {
+   "districts": 5,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.169,
+   "max_hisp": 0.199
+  },
+  "congress_consensus": {
+   "districts": 5,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.178,
+   "max_hisp": 0.205
+  },
+  "senate_consensus": {
+   "districts": 36,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.508,
+   "max_hisp": 0.408
+  }
+ },
+ "DE": {
+  "senate_consensus": {
+   "districts": 21,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.473,
+   "max_hisp": 0.231
+  }
+ },
+ "FL": {
+  "congress_official": {
+   "districts": 28,
+   "mm_black": 0,
+   "mm_hisp": 3,
+   "mm_minority": 9,
+   "max_black": 0.477,
+   "max_hisp": 0.743
+  },
+  "congress_consensus": {
+   "districts": 28,
+   "mm_black": 0,
+   "mm_hisp": 3,
+   "mm_minority": 10,
+   "max_black": 0.418,
+   "max_hisp": 0.856
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 0,
+   "mm_hisp": 5,
+   "mm_minority": 12,
+   "max_black": 0.373,
+   "max_hisp": 0.858
+  }
+ },
+ "GA": {
+  "congress_official": {
+   "districts": 14,
+   "mm_black": 4,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.516,
+   "max_hisp": 0.171
+  },
+  "congress_consensus": {
+   "districts": 14,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 6,
+   "max_black": 0.677,
+   "max_hisp": 0.171
+  },
+  "senate_consensus": {
+   "districts": 56,
+   "mm_black": 10,
+   "mm_hisp": 0,
+   "mm_minority": 22,
+   "max_black": 0.909,
+   "max_hisp": 0.345
+  }
+ },
+ "HI": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.031,
+   "max_hisp": 0.095
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.036,
+   "max_hisp": 0.085
+  },
+  "senate_consensus": {
+   "districts": 25,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 25,
+   "max_black": 0.071,
+   "max_hisp": 0.141
+  }
+ },
+ "IA": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.052,
+   "max_hisp": 0.076
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.053,
+   "max_hisp": 0.069
+  },
+  "senate_consensus": {
+   "districts": 50,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.147,
+   "max_hisp": 0.193
+  }
+ },
+ "ID": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.014,
+   "max_hisp": 0.122
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.015,
+   "max_hisp": 0.121
+  },
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.03,
+   "max_hisp": 0.326
+  }
+ },
+ "IL": {
+  "congress_official": {
+   "districts": 17,
+   "mm_black": 1,
+   "mm_hisp": 1,
+   "mm_minority": 5,
+   "max_black": 0.52,
+   "max_hisp": 0.636
+  },
+  "congress_consensus": {
+   "districts": 17,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.629,
+   "max_hisp": 0.458
+  },
+  "senate_consensus": {
+   "districts": 59,
+   "mm_black": 5,
+   "mm_hisp": 4,
+   "mm_minority": 15,
+   "max_black": 0.831,
+   "max_hisp": 0.714
+  }
+ },
+ "IN": {
+  "congress_official": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.334,
+   "max_hisp": 0.143
+  },
+  "congress_consensus": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.214,
+   "max_hisp": 0.142
+  },
+  "senate_consensus": {
+   "districts": 50,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.509,
+   "max_hisp": 0.351
+  }
+ },
+ "KS": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.099,
+   "max_hisp": 0.131
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.09,
+   "max_hisp": 0.138
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.29,
+   "max_hisp": 0.455
+  }
+ },
+ "KY": {
+  "congress_official": {
+   "districts": 6,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.22,
+   "max_hisp": 0.069
+  },
+  "congress_consensus": {
+   "districts": 6,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.217,
+   "max_hisp": 0.07
+  },
+  "senate_consensus": {
+   "districts": 38,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.567,
+   "max_hisp": 0.116
+  }
+ },
+ "LA": {
+  "congress_official": {
+   "districts": 6,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.583,
+   "max_hisp": 0.104
+  },
+  "congress_consensus": {
+   "districts": 6,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.373,
+   "max_hisp": 0.127
+  },
+  "senate_consensus": {
+   "districts": 39,
+   "mm_black": 5,
+   "mm_hisp": 0,
+   "mm_minority": 9,
+   "max_black": 0.79,
+   "max_hisp": 0.23
+  }
+ },
+ "MA": {
+  "congress_official": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.243,
+   "max_hisp": 0.194
+  },
+  "congress_consensus": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.212,
+   "max_hisp": 0.174
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.334,
+   "max_hisp": 0.484
+  }
+ },
+ "MD": {
+  "congress_official": {
+   "districts": 8,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 4,
+   "max_black": 0.598,
+   "max_hisp": 0.219
+  },
+  "congress_consensus": {
+   "districts": 8,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.568,
+   "max_hisp": 0.241
+  },
+  "senate_consensus": {
+   "districts": 47,
+   "mm_black": 10,
+   "mm_hisp": 0,
+   "mm_minority": 25,
+   "max_black": 0.82,
+   "max_hisp": 0.38
+  }
+ },
+ "ME": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.023,
+   "max_hisp": 0.018
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.029,
+   "max_hisp": 0.018
+  },
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.108,
+   "max_hisp": 0.043
+  }
+ },
+ "MI": {
+  "congress_official": {
+   "districts": 13,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.468,
+   "max_hisp": 0.088
+  },
+  "congress_consensus": {
+   "districts": 13,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.605,
+   "max_hisp": 0.086
+  },
+  "senate_consensus": {
+   "districts": 38,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.71,
+   "max_hisp": 0.132
+  }
+ },
+ "MN": {
+  "congress_official": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.165,
+   "max_hisp": 0.086
+  },
+  "congress_consensus": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.162,
+   "max_hisp": 0.082
+  },
+  "senate_consensus": {
+   "districts": 67,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.354,
+   "max_hisp": 0.123
+  }
+ },
+ "MO": {
+  "congress_official": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.454,
+   "max_hisp": 0.095
+  },
+  "congress_consensus": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.45,
+   "max_hisp": 0.086
+  },
+  "senate_consensus": {
+   "districts": 34,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.76,
+   "max_hisp": 0.16
+  }
+ },
+ "MS": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.621,
+   "max_hisp": 0.045
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.48,
+   "max_hisp": 0.045
+  },
+  "senate_consensus": {
+   "districts": 52,
+   "mm_black": 9,
+   "mm_hisp": 0,
+   "mm_minority": 12,
+   "max_black": 0.831,
+   "max_hisp": 0.082
+  }
+ },
+ "MT": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.01,
+   "max_hisp": 0.036
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.011,
+   "max_hisp": 0.039
+  },
+  "senate_consensus": {
+   "districts": 50,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.032,
+   "max_hisp": 0.113
+  }
+ },
+ "NC": {
+  "congress_official": {
+   "districts": 14,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.383,
+   "max_hisp": 0.151
+  },
+  "congress_consensus": {
+   "districts": 14,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.369,
+   "max_hisp": 0.129
+  },
+  "senate_consensus": {
+   "districts": 50,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 9,
+   "max_black": 0.484,
+   "max_hisp": 0.206
+  }
+ },
+ "ND": {},
+ "NE": {
+  "congress_official": {
+   "districts": 3,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.105,
+   "max_hisp": 0.106
+  },
+  "congress_consensus": {
+   "districts": 3,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.106,
+   "max_hisp": 0.115
+  },
+  "senate_consensus": {
+   "districts": 49,
+   "mm_black": 0,
+   "mm_hisp": 1,
+   "mm_minority": 3,
+   "max_black": 0.436,
+   "max_hisp": 0.567
+  }
+ },
+ "NH": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.021,
+   "max_hisp": 0.036
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.021,
+   "max_hisp": 0.04
+  },
+  "senate_consensus": {
+   "districts": 24,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.053,
+   "max_hisp": 0.129
+  }
+ },
+ "NJ": {
+  "congress_official": {
+   "districts": 12,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.527,
+   "max_hisp": 0.489
+  },
+  "congress_consensus": {
+   "districts": 12,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 4,
+   "max_black": 0.461,
+   "max_hisp": 0.386
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 1,
+   "mm_hisp": 2,
+   "mm_minority": 16,
+   "max_black": 0.688,
+   "max_hisp": 0.627
+  }
+ },
+ "NM": {
+  "congress_official": {
+   "districts": 3,
+   "mm_black": 0,
+   "mm_hisp": 1,
+   "mm_minority": 3,
+   "max_black": 0.037,
+   "max_hisp": 0.562
+  },
+  "congress_consensus": {
+   "districts": 3,
+   "mm_black": 0,
+   "mm_hisp": 1,
+   "mm_minority": 3,
+   "max_black": 0.038,
+   "max_hisp": 0.516
+  },
+  "senate_consensus": {
+   "districts": 42,
+   "mm_black": 0,
+   "mm_hisp": 17,
+   "mm_minority": 32,
+   "max_black": 0.07,
+   "max_hisp": 0.791
+  }
+ },
+ "NV": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.18,
+   "max_hisp": 0.321
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.18,
+   "max_hisp": 0.37
+  },
+  "senate_consensus": {
+   "districts": 21,
+   "mm_black": 0,
+   "mm_hisp": 2,
+   "mm_minority": 10,
+   "max_black": 0.245,
+   "max_hisp": 0.591
+  }
+ },
+ "NY": {
+  "congress_official": {
+   "districts": 26,
+   "mm_black": 0,
+   "mm_hisp": 3,
+   "mm_minority": 10,
+   "max_black": 0.484,
+   "max_hisp": 0.507
+  },
+  "congress_consensus": {
+   "districts": 26,
+   "mm_black": 0,
+   "mm_hisp": 2,
+   "mm_minority": 11,
+   "max_black": 0.445,
+   "max_hisp": 0.608
+  },
+  "senate_consensus": {
+   "districts": 63,
+   "mm_black": 2,
+   "mm_hisp": 4,
+   "mm_minority": 26,
+   "max_black": 0.78,
+   "max_hisp": 0.663
+  }
+ },
+ "OH": {
+  "congress_official": {
+   "districts": 15,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.443,
+   "max_hisp": 0.069
+  },
+  "congress_consensus": {
+   "districts": 15,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.277,
+   "max_hisp": 0.072
+  },
+  "senate_consensus": {
+   "districts": 33,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.534,
+   "max_hisp": 0.105
+  }
+ },
+ "OK": {
+  "congress_official": {
+   "districts": 5,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.131,
+   "max_hisp": 0.17
+  },
+  "congress_consensus": {
+   "districts": 5,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.112,
+   "max_hisp": 0.148
+  },
+  "senate_consensus": {
+   "districts": 48,
+   "mm_black": 0,
+   "mm_hisp": 1,
+   "mm_minority": 5,
+   "max_black": 0.365,
+   "max_hisp": 0.55
+  }
+ },
+ "OR": {
+  "congress_official": {
+   "districts": 6,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.067,
+   "max_hisp": 0.172
+  },
+  "congress_consensus": {
+   "districts": 6,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.07,
+   "max_hisp": 0.145
+  },
+  "senate_consensus": {
+   "districts": 30,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.101,
+   "max_hisp": 0.296
+  }
+ },
+ "PA": {
+  "congress_official": {
+   "districts": 17,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.512,
+   "max_hisp": 0.221
+  },
+  "congress_consensus": {
+   "districts": 17,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.436,
+   "max_hisp": 0.176
+  },
+  "senate_consensus": {
+   "districts": 50,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 4,
+   "max_black": 0.721,
+   "max_hisp": 0.326
+  }
+ },
+ "RI": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.101,
+   "max_hisp": 0.158
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.104,
+   "max_hisp": 0.15
+  },
+  "senate_consensus": {
+   "districts": 38,
+   "mm_black": 0,
+   "mm_hisp": 4,
+   "mm_minority": 8,
+   "max_black": 0.265,
+   "max_hisp": 0.626
+  }
+ },
+ "SC": {
+  "congress_official": {
+   "districts": 7,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.467,
+   "max_hisp": 0.09
+  },
+  "congress_consensus": {
+   "districts": 7,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.337,
+   "max_hisp": 0.069
+  },
+  "senate_consensus": {
+   "districts": 46,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 5,
+   "max_black": 0.607,
+   "max_hisp": 0.138
+  }
+ },
+ "SD": {
+  "senate_consensus": {
+   "districts": 35,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.124,
+   "max_hisp": 0.089
+  }
+ },
+ "TN": {
+  "congress_official": {
+   "districts": 9,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.319,
+   "max_hisp": 0.111
+  },
+  "congress_consensus": {
+   "districts": 9,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.527,
+   "max_hisp": 0.122
+  },
+  "senate_consensus": {
+   "districts": 33,
+   "mm_black": 2,
+   "mm_hisp": 0,
+   "mm_minority": 3,
+   "max_black": 0.76,
+   "max_hisp": 0.198
+  }
+ },
+ "TX": {
+  "congress_official": {
+   "districts": 38,
+   "mm_black": 0,
+   "mm_hisp": 10,
+   "mm_minority": 18,
+   "max_black": 0.464,
+   "max_hisp": 0.895
+  },
+  "congress_consensus": {
+   "districts": 38,
+   "mm_black": 0,
+   "mm_hisp": 9,
+   "mm_minority": 24,
+   "max_black": 0.368,
+   "max_hisp": 0.911
+  },
+  "senate_consensus": {
+   "districts": 31,
+   "mm_black": 0,
+   "mm_hisp": 7,
+   "mm_minority": 18,
+   "max_black": 0.358,
+   "max_hisp": 0.888
+  }
+ },
+ "UT": {
+  "congress_official": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.028,
+   "max_hisp": 0.209
+  },
+  "congress_consensus": {
+   "districts": 4,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.027,
+   "max_hisp": 0.204
+  },
+  "senate_consensus": {
+   "districts": 29,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.049,
+   "max_hisp": 0.35
+  }
+ },
+ "VA": {
+  "congress_official": {
+   "districts": 11,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.454,
+   "max_hisp": 0.184
+  },
+  "congress_consensus": {
+   "districts": 11,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.37,
+   "max_hisp": 0.21
+  },
+  "senate_consensus": {
+   "districts": 40,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 10,
+   "max_black": 0.492,
+   "max_hisp": 0.279
+  }
+ },
+ "VT": {
+  "senate_consensus": {
+   "districts": 30,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.049,
+   "max_hisp": 0.039
+  }
+ },
+ "WA": {
+  "congress_official": {
+   "districts": 10,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.133,
+   "max_hisp": 0.343
+  },
+  "congress_consensus": {
+   "districts": 10,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.108,
+   "max_hisp": 0.335
+  },
+  "senate_consensus": {
+   "districts": 49,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 4,
+   "max_black": 0.176,
+   "max_hisp": 0.365
+  }
+ },
+ "WI": {
+  "congress_official": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 1,
+   "max_black": 0.315,
+   "max_hisp": 0.153
+  },
+  "congress_consensus": {
+   "districts": 8,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.296,
+   "max_hisp": 0.184
+  },
+  "senate_consensus": {
+   "districts": 33,
+   "mm_black": 1,
+   "mm_hisp": 0,
+   "mm_minority": 2,
+   "max_black": 0.535,
+   "max_hisp": 0.435
+  }
+ },
+ "WV": {
+  "congress_official": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.048,
+   "max_hisp": 0.022
+  },
+  "congress_consensus": {
+   "districts": 2,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.047,
+   "max_hisp": 0.022
+  },
+  "senate_consensus": {
+   "districts": 17,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.083,
+   "max_hisp": 0.054
+  }
+ },
+ "WY": {
+  "senate_consensus": {
+   "districts": 31,
+   "mm_black": 0,
+   "mm_hisp": 0,
+   "mm_minority": 0,
+   "max_black": 0.04,
+   "max_hisp": 0.193
+  }
+ }
+}

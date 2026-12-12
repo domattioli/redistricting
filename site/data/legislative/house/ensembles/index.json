@@ -1,0 +1,20 @@
+{
+ "PA": {
+  "county20-census": {
+   "file": "PA.county20.census.json",
+   "passed": false,
+   "seats_tv": 0.101,
+   "share_diff": 0.0078,
+   "moves_per_chain": 609000,
+   "seconds": 4489
+  },
+  "plain-census": {
+   "file": "PA.census.json",
+   "passed": true,
+   "seats_tv": 0.041,
+   "share_diff": 0.0032,
+   "moves_per_chain": 609000,
+   "seconds": 4738
+  }
+ }
+}
