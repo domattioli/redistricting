@@ -1,0 +1,80 @@
+# Redistricting Constitution
+
+**Version**: 1.0.0  
+**Ratification Date**: 2026-12-12  
+**Last Amended**: 2026-12-12  
+**Status**: Ratified
+
+---
+
+## Purpose
+
+Redistricting builds fair-lines toys: equal-population, contiguous, compact districts from Census block groups, shipped as a static site in `site/` plus a Python solver package.
+
+---
+
+## Principle I — Fairness Is Defined and Party-Blind
+
+The solver MUST optimize equal population, contiguity, compactness and county respect only. No party, race or incumbent data MAY enter the solver. Voting Rights Act compliance and communities of interest are out of scope and MUST be stated so.
+
+**Rationale**: README "What fair means here" fixes this definition.
+
+---
+
+## Principle II — Data Provenance Is Documented
+
+Every data source MUST be listed with its vintage and provenance in the toy's `SOURCES.md`. Known limits (block-group resolution, election-data vintage, single-seed results) MUST be recorded in `STATUS.md` and MUST NOT be hidden in headline claims.
+
+**Rationale**: Claims about fairness are only as good as their data, and STATUS.md tracks the limits.
+
+---
+
+## Principle III — Static, Framework-Free, Embeddable Site
+
+`site/` MUST stay self-contained and copyable as a unit under any subpath, with data read from `window.REDISTRICTING_DATA_BASE`, then `?data-base=`, then `../data/`. No build step is required to run it. Data files MUST stay under GitHub's 50 MB warning size; larger files stay out of git.
+
+**Rationale**: The README and `embed/README.md` promise drop-in embedding.
+
+---
+
+## Principle IV — Tests and Site Verification Pass
+
+`pytest tests` MUST pass for the solver and STAPLE analysis. `python scripts/verify_site.py` MUST pass (zero console errors and zero 404s) before site changes land.
+
+**Rationale**: These are the repo's documented checks.
+
+---
+
+## Principle V — Synced Files Are Edited Upstream
+
+Files copied by `scripts/sync_from_research.py` MUST be edited in SegmentAnyMesh, not here, until migration is complete. The sync MUST stay idempotent and record the source commit in `site/SYNC.json`.
+
+**Rationale**: Editing generated copies makes them diverge from the research source.
+
+---
+
+## Principle VI — Report Negative Results
+
+Negative results MUST be recorded in `STATUS.md` (for example, density-adapted meshing did not help). Claims MUST NOT outrun the evidence.
+
+**Rationale**: The repo is research-backed; omitted failures mislead.
+
+---
+
+## Governance
+
+### Amendment Procedure
+
+1. The repo owner approves every amendment.
+2. Update `Last Amended` and bump `Version` in the same change.
+3. Run `/speckit-constitution` to propagate the change to dependent templates.
+
+### Versioning Policy
+
+- **MAJOR**: a principle is removed or redefined incompatibly.
+- **MINOR**: a principle is added or materially expanded.
+- **PATCH**: clarification or wording only.
+
+### Compliance Review
+
+Review each change against these principles before merge. Where this file and `AGENTS.md` conflict on an operational detail, `AGENTS.md` wins.
