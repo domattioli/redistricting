@@ -31,3 +31,7 @@ Density-adapted meshing (a population-size-function triangle mesh partitioned wi
 ## Decisions needed
 - Licence: this repo is Apache-2.0, but the origin research in SegmentAnyMesh is PolyForm Noncommercial 1.0.0. Confirm licence intent: the synced `redistricting/` package and pages are already copied here from the PolyForm-licensed repo. Some data inputs also carry their own terms (election arrays CC BY-SA 4.0, no resale; the enacted-district source states no licence).
 - Final project name.
+
+## Proposed research plan (drafted by Claude, added 2026-12-13)
+- `docs/PaperPlan.md` proposes a route from the working pipeline to publishable papers: criteria sensitivity of outlier verdicts (paper 1), consensus maps (paper 2), and optionally social-connectedness districts (paper 3), in five phases with a go/no-go gate after each.
+- It was written by Claude (Anthropic's AI model) with Austin Smith. It is open to interpretation and critique, from people and from AI agents reviewing this repo; only its "Decided" section records the owners' choices.
