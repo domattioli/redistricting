@@ -31,3 +31,16 @@ Density-adapted meshing (a population-size-function triangle mesh partitioned wi
 ## Decisions needed
 - Licence: this repo is Apache-2.0, but the origin research in SegmentAnyMesh is PolyForm Noncommercial 1.0.0. Confirm licence intent: the synced `redistricting/` package and pages are already copied here from the PolyForm-licensed repo. Some data inputs also carry their own terms (election arrays CC BY-SA 4.0, no resale; the enacted-district source states no licence).
 - Final project name.
+
+## Proposed research plan (drafted by Claude, added 2026-12-13)
+- `docs/PaperPlan.md` proposes a route from the working pipeline to publishable papers: criteria sensitivity of outlier verdicts (paper 1), consensus maps (paper 2), and optionally social-connectedness districts (paper 3), in five phases with a go/no-go gate after each.
+- It was written by Claude (Anthropic's AI model) with Austin Smith. It is open to interpretation and critique, from people and from AI agents reviewing this repo; only its "Decided" section records the owners' choices.
+
+## Rules for the 2032 maps (drafted by Claude, added 2026-12-18)
+- `docs/StateRules2032.md`: what federal law (after *Louisiana v. Callais*, 2026) and each of the 50 states require of congressional and legislative maps, an audit of this pipeline against those rules with a prioritized gap list, and a literature review of how best to draw fair, lawful, compact maps. Open to critique; items marked [unverified] need a primary-source check.
+
+## First fixes from the 2032 audit (added 2026-12-18)
+- **Per-state rules table:** `redistricting_addons/state_rules.py` -> `site/data/rules/state_rules.json` (who draws, population limits as numbers, nesting, prisoner base, shape, partisan and race rules in words, unverified items) for all 50 states, from `docs/StateRules2032.md`.
+- **Rules audit:** `python -m redistricting_addons.audit_rules` checks every congressional and legislative consensus map (and the official and Fair Lines plans) against its own state's population rule and the federal standard; writes `docs/RULES_AUDIT.md`. Only population is checked so far; county-split, compactness, partisan and race rules are listed but not checked.
+- **Block-level congressional maps:** `python -m redistricting_addons.blocks_consensus --all` balances each congressional consensus map to census blocks (within one person), keeping each district in one piece and using the block-group map's own water links so islands stay in their district. Results in `site/data/blocks/<ST>.consensus.*`.
+- **Census year as a setting:** `redistricting_addons/census_year.py` lists the Census files per census; `REDISTRICTING_CENSUS_YEAR=2030` switches the population, block-group and block downloads. The 2030 entries are guesses until the Bureau publishes and refuse to run unless allowed. Race data, the geographic layers and `site/data` are still 2020-only.

@@ -1,0 +1,1039 @@
+{
+ "v": 1,
+ "source": "docs/StateRules2032.md (drafted by Claude, December 2026; open to critique; not legal advice)",
+ "congress_target_range_persons": 1,
+ "federal_legislative": {
+  "max_range_pct": 10.0,
+  "binding": "federal presumption (Brown v. Thomson)"
+ },
+ "states": {
+  "AK": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "5-member Redistricting Board",
+   "congress_population": "n/a",
+   "legislative_population": "Stricter than federal: minimize deviation (2002 ruling)",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": 2,
+   "shape_rules": "Compact, contiguous, socio-economic integration where compactness allows; Senate = 2 House",
+   "partisan_rule": "Courts struck a Senate pairing as a partisan gerrymander (2022)",
+   "race_rule": "VRA applied after state criteria",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  },
+  "AL": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Senate \"as nearly equal as may be\"; +/-5% guideline",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Legislative contiguity; Senate follows counties; the rest guideline",
+   "partisan_rule": "None",
+   "race_rule": "None; federal cases vacated 2026",
+   "mid_decade": "Legislative barred (art. IX); Congress allowed",
+   "partisan_data_barred": false,
+   "unverified": [
+    "legislative +/-5%"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "AR": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Board of Apportionment (Governor, SoS, AG)",
+   "congress_population": "Federal",
+   "legislative_population": "\"As nearly as practicable\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Senate contiguity and county lines; the rest Board practice",
+   "partisan_rule": "Board practice: no party favoring",
+   "race_rule": "None; no private Section 2 suits in the 8th Circuit",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "AZ": {
+   "congress_drawn_by": "5-member IRC",
+   "legislature_drawn_by": "5-member IRC",
+   "congress_population": "\"Practicable\"",
+   "legislative_population": "No state number found",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": "same",
+   "shape_rules": "Grid start; contiguity, compactness, COI, boundaries, tracts; competitiveness where no significant detriment",
+   "partisan_rule": "Competitiveness favored; party data not used in the grid phase",
+   "race_rule": "VRA first",
+   "mid_decade": "Barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "CA": {
+   "congress_drawn_by": "Citizens commission (legislature map 2026-30 under Prop 50; commission resumes 2031)",
+   "legislature_drawn_by": "Citizens commission",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Yes, both",
+   "nesting": "where practicable",
+   "shape_rules": "Ranked: population, VRA, contiguity, cities/counties/neighborhoods/COI, compactness (do not bypass nearby population), nesting",
+   "partisan_rule": "No favoring a party, incumbent or candidate; incumbent residence not considered",
+   "race_rule": "VRA ranks second",
+   "mid_decade": "Barred; Prop 50 an exception",
+   "partisan_data_barred": false,
+   "unverified": [
+    "exact Prop 50 text",
+    "COI wording"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "CO": {
+   "congress_drawn_by": "12-member commission",
+   "legislature_drawn_by": "Separate 12-member commission",
+   "congress_population": "\"Precise mathematical equality\", variances justified",
+   "legislative_population": "Good-faith equality; max 5% range",
+   "legislative_limits": {
+    "max_range_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "Yes",
+   "nesting": null,
+   "shape_rules": "Contiguous; compact \"as reasonably possible\"; COI and subdivisions; minimize legislative splits",
+   "partisan_rule": "Maximize competitive districts (ranked last); no incumbent protection",
+   "race_rule": "No dilution by intent or effect",
+   "mid_decade": "Seems barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "CT": {
+   "congress_drawn_by": "2/3 legislative vote, then 9-member commission, then state supreme court",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative only",
+   "nesting": null,
+   "shape_rules": "Legislative contiguity; House keeps towns whole",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "DE": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "n/a",
+   "legislative_population": "\"Nearly equal\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative only",
+   "nesting": null,
+   "shape_rules": "Legislative contiguous, bounded by roads and streams",
+   "partisan_rule": "No unduly favoring a person or party (statute)",
+   "race_rule": "None",
+   "mid_decade": "Barred by statute",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  },
+  "FL": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Joint resolution; automatic Florida Supreme Court review",
+   "congress_population": "Federal",
+   "legislative_population": "\"As nearly equal as is practicable\" (Tier 2)",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Tier 1: no partisan or incumbent intent, minority protection, contiguity; Tier 2: population, compactness, boundaries",
+   "partisan_rule": "Intent ban",
+   "race_rule": "Non-diminishment clause (under strain)",
+   "mid_decade": "Congress redrawn 2026",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "GA": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "+/-1 person (guideline)",
+   "legislative_population": "Federal; +/-1% Senate, +/-1.5% House (guideline)",
+   "legislative_limits": {
+    "max_abs_pct": 1.5,
+    "senate_max_abs_pct": 1,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Legislative contiguity only; the rest guideline",
+   "partisan_rule": "None",
+   "race_rule": "None; federal remedies vacated 2026",
+   "mid_decade": "Redraw declined 2026",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "HI": {
+   "congress_drawn_by": "9-member Reapportionment Commission",
+   "legislature_drawn_by": "Same",
+   "congress_population": "\"As nearly equally populated as practicable\"",
+   "legislative_population": "Permanent residents (non-resident military and students excluded); drawn within four island units",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Base excludes non-resident military and students",
+   "nesting": "where practicable",
+   "shape_rules": "Contiguous, compact, permanent features, tracts, no submergence; multimember up to 4",
+   "partisan_rule": "No unduly favoring",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [
+    "whether Congress uses the permanent-resident base"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "IA": {
+   "congress_drawn_by": "LSA drafts; legislature votes up or down",
+   "legislature_drawn_by": "Same; Iowa Supreme Court backup",
+   "congress_population": "Each district within 1% (whole counties)",
+   "legislative_population": "Mean absolute deviation <= 1%; range <= 5% per chamber",
+   "legislative_limits": {
+    "mean_abs_pct": 1,
+    "max_range_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "Census population",
+   "nesting": 2,
+   "shape_rules": "Ranked: population, subdivisions, contiguity, compactness (length-width, perimeter), nesting",
+   "partisan_rule": "No favoring; no party, incumbent, election or demographic data",
+   "race_rule": "No dilution or augmentation",
+   "mid_decade": "n/a",
+   "partisan_data_barred": true,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "ID": {
+   "congress_drawn_by": "6-member commission",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "\"Substantially equal\"; census data only",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": "same",
+   "shape_rules": "Minimize county splits; multi-county districts linked by highway; whole precincts; census data only",
+   "partisan_rule": "No county split to protect a party or incumbent",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": true,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "IL": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Legislature; 8-member backup commission; Illinois Supreme Court",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative from 2025",
+   "nesting": 2,
+   "shape_rules": "Legislative contiguous, reasonably compact",
+   "partisan_rule": "None",
+   "race_rule": "Illinois VRA 2021 (federal challenge pending)",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [
+    "Senate = 2 House"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "IN": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Legislative contiguity",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Congress redraw failed 2025",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "KS": {
+   "congress_drawn_by": "Statute, veto, override",
+   "legislature_drawn_by": "Statute; automatic Kansas Supreme Court review",
+   "congress_population": "~0% (guideline)",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Stopped adjusting military and students",
+   "nesting": null,
+   "shape_rules": "Guidelines only",
+   "partisan_rule": "None; claims nonjusticiable",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [
+    "legislative deviation figure"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "KY": {
+   "congress_drawn_by": "Statute, veto, override",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "+/-5% (Fischer)",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Legislative: fewest counties divided",
+   "partisan_rule": "Justiciable, \"clear, flagrant\" test",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "LA": {
+   "congress_drawn_by": "Statute",
+   "legislature_drawn_by": "Statute; state supreme court backup",
+   "congress_population": "As near ideal as practicable",
+   "legislative_population": "+/-5% (Joint Rule 21)",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "rule"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Joint Rule 21: contiguity, whole precincts",
+   "partisan_rule": "None",
+   "race_rule": "Federal Section 2 cases vacated 2026",
+   "mid_decade": "SB 121 new congressional map 2026",
+   "partisan_data_barred": false,
+   "unverified": [
+    "current Joint Rule 21 text"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MA": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "\"As may be\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None listed",
+   "nesting": null,
+   "shape_rules": "Legislative contiguous; counties, towns, cities whole where possible",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Apparently barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MD": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Governor's plan unless legislature passes a joint resolution",
+   "congress_population": "Federal",
+   "legislative_population": "\"Substantially equal\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Yes, both",
+   "nesting": "same (3 delegates per Senate district)",
+   "shape_rules": "Legislative compact, adjoining, due regard to boundaries",
+   "partisan_rule": "None; congressional criteria removed by Question 3",
+   "race_rule": "None",
+   "mid_decade": "Question 3 applies from 2028",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "ME": {
+   "congress_drawn_by": "2/3 vote; advisory commission; Supreme Judicial Court backup",
+   "legislature_drawn_by": "Same",
+   "congress_population": "\"As equally populated as possible\"",
+   "legislative_population": "\"As nearly as practicable\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None listed",
+   "nesting": null,
+   "shape_rules": "Compact (few travel barriers), contiguous, few subdivision crossings",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Unclear",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MI": {
+   "congress_drawn_by": "13-member MICRC",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Ranked: population and VRA, contiguity, COI, partisan fairness, incumbents, subdivisions, compactness",
+   "partisan_rule": "No disproportionate advantage by accepted measures of partisan fairness",
+   "race_rule": "VRA first; Agee v. Benson",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MN": {
+   "congress_drawn_by": "Statute; court special panel backup",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "~2% max in court-drawn plans",
+   "legislative_limits": {
+    "max_range_pct": 2,
+    "binding": "practice"
+   },
+   "prisoners_at_home": "Yes, both (2030 data)",
+   "nesting": 2,
+   "shape_rules": "Contiguity; House nested in Senate; subdivisions",
+   "partisan_rule": "Court practice: neutral",
+   "race_rule": "None; tribal lands as COI",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MO": {
+   "congress_drawn_by": "Statute (citizen referendum available)",
+   "legislature_drawn_by": "Two 20-member commissions; appellate-judge panel backup",
+   "congress_population": "\"As nearly equal as may be\"",
+   "legislative_population": "+/-1%, up to 3% to follow boundaries",
+   "legislative_limits": {
+    "max_abs_pct": 3,
+    "target_abs_pct": 1,
+    "binding": "law"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Legislative: contiguous, compact (square, rectangular, hexagonal), county rules; Congress contiguous, compact",
+   "partisan_rule": "Legislative efficiency gap <= 15%, ranked last",
+   "race_rule": "Legislative protected-communities clause",
+   "mid_decade": "Referendum available",
+   "partisan_data_barred": false,
+   "unverified": [
+    "\"1-5% vote swing\" wording"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MS": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Joint resolution, no veto; backup commission",
+   "congress_population": "Federal",
+   "legislative_population": "None numeric",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Statute: compact, minimize crossing counties and election districts",
+   "partisan_rule": "None",
+   "race_rule": "Federal cases vacated 2026",
+   "mid_decade": "Legislative redraw Dec. 2026",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "MT": {
+   "congress_drawn_by": "5-member commission",
+   "legislature_drawn_by": "Same",
+   "congress_population": "\"As equal as practicable\"",
+   "legislative_population": "+/-1% (commission criterion, not statute)",
+   "legislative_limits": {
+    "max_abs_pct": 1,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": 2,
+   "shape_rules": "Legislative compact, contiguous; Senate = 2 House",
+   "partisan_rule": "Statutory bans struck as applied to the commission",
+   "race_rule": "None found",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NC": {
+   "congress_drawn_by": "Statute, no veto",
+   "legislature_drawn_by": "Statute, no veto",
+   "congress_population": "Federal; 2020 total population sole basis",
+   "legislative_population": "+/-5% (Stephenson)",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Legislative whole-county clusters (Stephenson order)",
+   "partisan_rule": "Nonjusticiable (2023); partisan data allowed",
+   "race_rule": "VRA districts first",
+   "mid_decade": "Congress redrawn 2025",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "ND": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "n/a",
+   "legislative_population": "\"As nearly equal as practicable\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": "same (1 senator + 2 representatives)",
+   "shape_rules": "Contiguous, compact",
+   "partisan_rule": "None",
+   "race_rule": "Tribal subdistricts; Turtle Mountain remanded",
+   "mid_decade": "Unclear",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  },
+  "NE": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "<= 1% range (guideline)",
+   "legislative_population": "+/-5%, <= 10% range (guideline)",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "max_range_pct": 10,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Legislative contiguous, compact, counties; Congress guidelines",
+   "partisan_rule": "Unconfirmed",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NH": {
+   "congress_drawn_by": "Statute, veto (court drew 2022)",
+   "legislature_drawn_by": "Statute; House built from towns and wards",
+   "congress_population": "Federal",
+   "legislative_population": "Senate \"as nearly equal as may be\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None listed",
+   "nesting": null,
+   "shape_rules": "House keeps towns and wards; floterial districts",
+   "partisan_rule": "Nonjusticiable",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NJ": {
+   "congress_drawn_by": "13-member commission",
+   "legislature_drawn_by": "10-member commission plus tiebreaker",
+   "congress_population": "Federal",
+   "legislative_population": "Assembly within 80-120% of ideal",
+   "legislative_limits": {
+    "max_abs_pct": 20,
+    "binding": "law"
+   },
+   "prisoners_at_home": "Yes, both",
+   "nesting": "same (1 senator + 2 Assembly)",
+   "shape_rules": "Assembly compact, contiguous, one-fortieth split rule",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Barred, both maps",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NM": {
+   "congress_drawn_by": "Advisory committee; legislature may modify",
+   "legislature_drawn_by": "Same",
+   "congress_population": "No numeric",
+   "legislative_population": "No numeric",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "No precinct splits; contiguous, reasonably compact; COI",
+   "partisan_rule": "Partisan data barred except for VRA; justiciable",
+   "race_rule": "No dilution",
+   "mid_decade": "n/a",
+   "partisan_data_barred": true,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NV": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Yes",
+   "nesting": null,
+   "shape_rules": "None",
+   "partisan_rule": "Nonjusticiable (trial court)",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "NY": {
+   "congress_drawn_by": "IRC drafts; legislature votes (override possible)",
+   "legislature_drawn_by": "Same",
+   "congress_population": "\"As nearly as may be\"; deviations explained",
+   "legislative_population": "Same",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative only",
+   "nesting": null,
+   "shape_rules": "Contiguous, compact, cores, subdivisions, COI; Senate town and block rules",
+   "partisan_rule": "No favoring or discouraging competition (amendment pending)",
+   "race_rule": "Minority \"less opportunity\" rule",
+   "mid_decade": "Barred; 2027 amendment pending",
+   "partisan_data_barred": false,
+   "unverified": [
+    "amendment would drop compactness"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "OH": {
+   "congress_drawn_by": "Three-step ladder (3/5 legislature, commission, majority map)",
+   "legislature_drawn_by": "Redistricting Commission",
+   "congress_population": "Federal",
+   "legislative_population": "+/-5% each district",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": 3,
+   "shape_rules": "Congress: county-split caps; Legislature: drawing order, 3 House per Senate",
+   "partisan_rule": "Legislative proportionality; Congress no undue favoring",
+   "race_rule": "None",
+   "mid_decade": "Majority plans last 4 years",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "OK": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Legislature; 7-member backup commission",
+   "congress_population": "<= 1% (guideline)",
+   "legislative_population": "<= 5% total, <= 2.5% each",
+   "legislative_limits": {
+    "max_abs_pct": 2.5,
+    "max_range_pct": 5,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Contiguity; the rest guideline",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "OR": {
+   "congress_drawn_by": "Statute, veto; judge panel backup",
+   "legislature_drawn_by": "Legislature; Secretary of State backup",
+   "congress_population": "\"As nearly as practicable\"",
+   "legislative_population": "Same",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": 2,
+   "shape_rules": "Contiguity, boundaries, COI, transport links; no compactness rule; Senate = 2 House",
+   "partisan_rule": "No favoring",
+   "race_rule": "No dilution of language or ethnic minorities",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "PA": {
+   "congress_drawn_by": "Statute, veto (court drew 2022)",
+   "legislature_drawn_by": "5-member Legislative Reapportionment Commission",
+   "congress_population": "Federal",
+   "legislative_population": "\"As nearly equal as practicable\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative (commission resolution)",
+   "nesting": null,
+   "shape_rules": "Legislative compact, contiguous, no splits \"unless absolutely necessary\"",
+   "partisan_rule": "Free and Equal Elections Clause (LWV 2018)",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "RI": {
+   "congress_drawn_by": "Statute, veto; ad hoc advisory commission",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "\"As possible\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Legislative (commission resolution)",
+   "nesting": null,
+   "shape_rules": "Compact (legislative), municipal lines; lines should coincide",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Unclear",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "SC": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Federal; +/-5% guideline",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "guideline"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Guideline only",
+   "partisan_rule": "Nonjusticiable (2025)",
+   "race_rule": "None",
+   "mid_decade": "Congress redraw failed 2026",
+   "partisan_data_barred": false,
+   "unverified": [
+    "legislative +/-5%"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "SD": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "n/a",
+   "legislative_population": "\"As is practicable\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": "same (1 senator + 2 representatives)",
+   "shape_rules": "Contiguous, compact",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  },
+  "TN": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Legislative: counties whole where possible",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Congress ban repealed 2026",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "TX": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Legislature; 5-member Legislative Redistricting Board backup",
+   "congress_population": "Federal",
+   "legislative_population": "House \"as nearly as may be\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "House keeps counties whole; contiguity",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "Legislative limited by art. III s.28",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "UT": {
+   "congress_drawn_by": "Legislature bound by Prop 4; 7-member advisory commission",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Prop 4 ranked: subdivisions, compactness, contiguity, COI, natural features, nesting",
+   "partisan_rule": "No intentional or undue favoring; partisan data barred",
+   "race_rule": "None",
+   "mid_decade": "Volatile",
+   "partisan_data_barred": true,
+   "unverified": [
+    "exact Prop 4 partisan tests"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "VA": {
+   "congress_drawn_by": "16-member commission; Virginia Supreme Court backup",
+   "legislature_drawn_by": "Same",
+   "congress_population": "\"As nearly as practicable\"",
+   "legislative_population": "<= 5% (Va. Code 24.2-304.04; +/- versus total unclear)",
+   "legislative_limits": {
+    "max_abs_pct": 5,
+    "binding": "law"
+   },
+   "prisoners_at_home": "Yes",
+   "nesting": null,
+   "shape_rules": "Contiguous, compact with numerical measures; COI",
+   "partisan_rule": "Not \"unduly\" favor any party",
+   "race_rule": "Anti-packing and anti-cracking statute",
+   "mid_decade": "2026 amendment voided",
+   "partisan_data_barred": false,
+   "unverified": [
+    "5% is +/- or total"
+   ],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "VT": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "Statute with Legislative Apportionment Board",
+   "congress_population": "n/a",
+   "legislative_population": "\"Minimum percentages of deviation\"",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "None found",
+   "nesting": null,
+   "shape_rules": "Subdivisions, \"patterns of geography, social interaction\", compactness",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  },
+  "WA": {
+   "congress_drawn_by": "5-member commission; legislature may amend <= 2%",
+   "legislature_drawn_by": "Same",
+   "congress_population": "Federal",
+   "legislative_population": "Equal, excluding non-resident military",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "Yes",
+   "nesting": "same (1 senator + 2 representatives)",
+   "shape_rules": "Contiguous, compact, convenient; fewest splits; COI",
+   "partisan_rule": "No purposeful favoring; encourage competition",
+   "race_rule": "None; LD 15 case on remand",
+   "mid_decade": "Barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "WI": {
+   "congress_drawn_by": "Statute, veto (court drew 2022)",
+   "legislature_drawn_by": "Statute, veto (2024 SB 488 after Clarke)",
+   "congress_population": "Federal",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": 3,
+   "shape_rules": "Legislative compact, contiguous (no detached islands), boundaries; 3 Assembly per Senate",
+   "partisan_rule": "None; claims dismissed",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "WV": {
+   "congress_drawn_by": "Statute, veto",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "Federal",
+   "legislative_population": "Read as no stricter than federal 10%",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Congress contiguous counties and compact; Senate county lines",
+   "partisan_rule": "Claims rejected",
+   "race_rule": "None",
+   "mid_decade": "Legislative barred",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": false,
+   "congress_target_range_persons": 1
+  },
+  "WY": {
+   "congress_drawn_by": "at-large",
+   "legislature_drawn_by": "Statute, veto",
+   "congress_population": "n/a",
+   "legislative_population": "Federal",
+   "legislative_limits": {
+    "max_range_pct": 10.0,
+    "binding": "federal presumption (Brown v. Thomson)"
+   },
+   "prisoners_at_home": "No",
+   "nesting": null,
+   "shape_rules": "Committee principles only; counties need not be whole",
+   "partisan_rule": "None",
+   "race_rule": "None",
+   "mid_decade": "n/a",
+   "partisan_data_barred": false,
+   "unverified": [],
+   "at_large": true,
+   "congress_target_range_persons": null
+  }
+ }
+}
