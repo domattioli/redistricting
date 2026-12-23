@@ -2298,7 +2298,7 @@ function setupPointer() {
     if (panDrag) { const [x, y] = stageXY(e); setView2({ z: S.vt.z, vx: panDrag.vx + x - panDrag.x, vy: panDrag.vy + y - panDrag.y }); return; }
     const u = unitAt(e);
     if (u >= 0) {
-      const P = S.prep, off = S.officialLabels[u], mine = S.labels[u];
+      const P = S.prep, off = S.officialLabels[u] - (S.multiState ? S.officialFirst[S.data.ustate[u]] : 0), mine = S.labels[u];
       $('hover').textContent = `${S.multiState ? S.data.states[S.data.ustate[u]] + ' · ' : ''}${S.ctyName[P.cty[u]] || ''} Co.${S.uCz ? ' · CZ ' + S.uCz[u] : ''} · ${fmtInt(P.w[u])} people · official ${off + 1}${mine >= 0 ? ' · yours ' + (mine + 1) : ''}`;
     }
     if (drag && u >= 0) { const last = drag.units[drag.units.length - 1]; if (u !== last) { const V = S.V, dx = V.ux[u] - V.ux[last], dy = V.uy[u] - V.uy[last]; if (dx * dx + dy * dy > (9 * V.dpr) ** 2) { drag.units.push(u); drawOverlay(drag.units); } } }
@@ -2352,6 +2352,8 @@ function init(data) {
   S.rawCty = Int32Array.from(data.cty);
   S.ctyName = []; for (let u = 0; u < S.prep.n; u++) if (S.ctyName[S.prep.cty[u]] === undefined) S.ctyName[S.prep.cty[u]] = (data.counties[S.rawCty[u]] || {}).name || '';
   S.officialLabels = Int32Array.from(data.current);
+  S.officialFirst = [];                 // in a region the labels run on over the states; each state numbers its own districts from 1
+  if (S.multiState) data.current.forEach((d, u) => { const st = data.ustate[u]; S.officialFirst[st] = Math.min(d, S.officialFirst[st] ?? d); });
   S.officialColors = greedyColors(S.officialLabels, new Array(S.k).fill(-1));
   const keys = Object.keys(data.elections); S.el = keys.includes('pres2024') ? 'pres2024' : keys[keys.length - 1];
   $('el').innerHTML = keys.map(k => `<option value="${k}" ${k === S.el ? 'selected' : ''}>${data.elections[k].label}</option>`).join('');
