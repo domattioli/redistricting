@@ -68,9 +68,10 @@ def district_stats(labels, pop, county, adj, polygons) -> list[DistrictStats]:
     for d, g in enumerate(polygons):
         area = float(shapely.area(g))
         perim = float(shapely.length(g))
-        circ = shapely.minimum_bounding_circle(g)
+        # from the radius: shapely.minimum_bounding_circle is a 32-gon, 0.64 % smaller than its circle
+        circle_area = np.pi * float(shapely.minimum_bounding_radius(g)) ** 2
         pp = 4 * np.pi * area / perim ** 2 if perim > 0 else 0.0
-        reock = area / float(shapely.area(circ)) if shapely.area(circ) > 0 else 0.0
+        reock = area / circle_area if circle_area > 0 else 0.0
         sel = (labels == d) & (pop > 0)
         out.append(
             DistrictStats(
