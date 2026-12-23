@@ -35,9 +35,9 @@
           },
           {
             "path": "site/data/<ST>.json",
-            "mb": 21.1,
+            "mb": 21.0,
             "required": "per state opened",
-            "note": "51 files (50 states + DC), 0.1 to 2.4 MB each; fetched when a state is opened (PA is 0.88 MB)"
+            "note": "50 files (one per state; no DC), 0.04 to 2.4 MB each; fetched when a state is opened (PA is 0.88 MB)"
           },
           {
             "path": "site/data/national.json",
@@ -51,7 +51,7 @@
             "required": "national mesh-size overlay only"
           }
         ],
-        "total_mb": 31.1,
+        "total_mb": 31.0,
         "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,us_sizefn,<ST>}.json"
       },
       "iframe": {
@@ -95,9 +95,9 @@
           },
           {
             "path": "site/data/<ST>.json",
-            "mb": 21.1,
+            "mb": 21.0,
             "required": "?state=<ST> only",
-            "note": "same 51 files as fair-lines"
+            "note": "same 50 files as fair-lines"
           },
           {
             "path": "site/data/layers/<ST>.json",
@@ -112,7 +112,7 @@
             "note": "3 files: CA, TX, PA"
           }
         ],
-        "total_mb": 29.4,
+        "total_mb": 29.3,
         "total_mb_note": "worst case, all files; the default view fetches nothing",
         "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{<ST>.json,layers/<ST>.json,regions/<ST>.json}"
       },

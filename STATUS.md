@@ -1,7 +1,7 @@
 # Status
 
 ## Works
-- State solver for all 50 states plus DC, 2020 block groups, contiguous plans, runs in about a minute for the whole country.
+- State solver for all 50 states (not DC, which has no voting House seat), 2020 block groups, contiguous plans, runs in about a minute for the whole country.
 - Least-change slider against the official 2026 maps.
 - Borderless 435-district US plan.
 - Draw-your-own prototype: click-to-grow, county-aware selection, Finish / Improve / Solve-from-seeds, scorecard.
