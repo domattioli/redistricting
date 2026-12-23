@@ -16,7 +16,7 @@ import numpy as np
 import shapely
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
-from scipy.spatial import Delaunay
+from scipy.spatial import Delaunay, QhullError
 
 __all__ = ["LAEA", "PopulationMesh", "build_population_mesh", "outline_polygon"]
 
@@ -107,6 +107,17 @@ def _dedupe(xy: np.ndarray, eps: float = 1e-3) -> np.ndarray:
     return xy
 
 
+def _triangulate(xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Delaunay triangles, plus links for units the triangulation leaves out, so that every unit has an edge."""
+    try:
+        tri = Delaunay(xy)
+    except QhullError:  # all units on one line: no triangles, neighbours along the line
+        d = xy - xy[0]
+        order = np.argsort(d @ d[np.argmax(np.sum(d ** 2, axis=1))], kind="stable")
+        return np.zeros((0, 3), int), np.column_stack([order[:-1], order[1:]])
+    return tri.simplices, tri.coplanar[:, [0, 2]]  # a unit within rounding of another: link it to that nearest one
+
+
 def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: float = 1.5) -> PopulationMesh:
     """Delaunay-triangulate units, drop edges leaving ``domain``, re-bridge components.
 
@@ -118,8 +129,8 @@ def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: floa
     if n < 3:
         e = np.array([[0, 1]]) if n == 2 else np.zeros((0, 2), int)
         return PopulationMesh(xy, np.asarray(pop), e, np.zeros((0, 2), int), np.zeros((0, 3), int), domain)
-    tri = Delaunay(xy).simplices
-    e = np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]]]), axis=1)
+    tri, links = _triangulate(xy)
+    e = np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]], links]), axis=1)
     e, inv = np.unique(e, axis=0, return_inverse=True)
     inv = inv.ravel()
 
@@ -152,7 +163,7 @@ def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: floa
             keep[idx] = True
             bridges.append(idx)
 
-    tri_ok = keep[inv.reshape(3, -1)].all(axis=0)
+    tri_ok = keep[inv[: 3 * len(tri)].reshape(3, -1)].all(axis=0)
     return PopulationMesh(
         xy=xy,
         pop=np.asarray(pop),
