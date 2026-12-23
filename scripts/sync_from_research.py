@@ -85,6 +85,8 @@ def mirror(src_dir: Path, dst_dir: Path, pattern: str, dry: bool, recursive: boo
         rel = f.relative_to(src_dir)
         keep.add(rel)
         put(dst_dir / rel, f.read_bytes(), dry)
+    if not keep:  # a partial or wrong checkout; mirroring it would delete every file here
+        sys.exit(f"refusing to empty {dst_dir}: no {pattern} files in {src_dir}")
     if dst_dir.exists():
         for f in sorted(dst_dir.rglob("*") if recursive else dst_dir.glob("*")):
             if f.is_file() and f.relative_to(dst_dir) not in keep and "__pycache__" not in f.parts:
@@ -109,6 +111,25 @@ def main():
         if not p.exists():
             sys.exit(f"missing {p}")
 
+    if not dry:  # full dry pass first, so every refusal below comes before the first write or deletion
+        run(src, toy, draw, reg, True)
+        stats.update(added=[], changed=[], removed=[], unchanged=0)
+    commit, dirty = run(src, toy, draw, reg, dry)
+
+    if not (reg / "regions.html").exists():
+        print("note: regions.html not present, skipping")
+    print(("[dry run] " if dry else "") + f"source {commit[:10]}{' (dirty source paths)' if dirty else ''}")
+    for k in ("added", "changed", "removed"):
+        print(f"{k}: {len(stats[k])}")
+        for p in stats[k][:15]:
+            print("  ", p)
+        if len(stats[k]) > 15:
+            print(f"   ... {len(stats[k]) - 15} more")
+    print(f"unchanged: {stats['unchanged']}")
+
+
+def run(src: Path, toy: Path, draw: Path, reg: Path, dry: bool):
+    """Sync everything (or only count it, with dry). Returns the source commit and whether its synced paths are dirty."""
     # fair-lines: inline engine into page.html (same as build_page.py) so we never depend on a stale index.html
     page = (toy / "page.html").read_text()
     engine = (toy / "engine" / "engine.js").read_text()
@@ -128,8 +149,6 @@ def main():
     # regions (optional)
     if (reg / "regions.html").exists():
         put(ROOT / "site/regions/index.html", with_icon((reg / "regions.html").read_text()).encode(), dry)
-    else:
-        print("note: regions.html not present, skipping")
 
     # package, tests, method doc
     mirror(src / "redistricting", ROOT / "redistricting", "*.py", dry)
@@ -139,20 +158,14 @@ def main():
         put(ROOT / "docs/METHOD.md", (src / "docs/REDISTRICTING.md").read_bytes(), dry)
 
     commit = git(src, "rev-parse", "HEAD")
+    if not commit:
+        sys.exit(f"cannot read the git commit of {src}, so site/SYNC.json could not say where the files came from")
     dirty = bool(git(src, "status", "--porcelain", "--", "redistricting", "research/redistricting_toy",
                      "research/redistricting_draw", "research/redistricting_regions", "tests/test_redistricting.py",
                      "docs/REDISTRICTING.md"))
     meta = {"source_repo": "SegmentAnyMesh", "commit": commit, "source_paths_dirty": dirty}
     put(ROOT / "site/SYNC.json", (json.dumps(meta, indent=2) + "\n").encode(), dry)
-
-    print(("[dry run] " if dry else "") + f"source {commit[:10]}{' (dirty source paths)' if dirty else ''}")
-    for k in ("added", "changed", "removed"):
-        print(f"{k}: {len(stats[k])}")
-        for p in stats[k][:15]:
-            print("  ", p)
-        if len(stats[k]) > 15:
-            print(f"   ... {len(stats[k]) - 15} more")
-    print(f"unchanged: {stats['unchanged']}")
+    return commit, dirty
 
 
 if __name__ == "__main__":
