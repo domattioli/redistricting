@@ -219,7 +219,7 @@ def _read_cenpop(text: str, fips: str, vintage: str) -> Units:
     )
 
 
-_TEXT_CACHE: dict[str, str] = {}
+_TEXT_CACHE: dict[tuple[str, int, int], str] = {}  # (path, mtime, size) -> text of the last file read
 
 
 def _cenpop2020() -> Path:
@@ -261,7 +261,8 @@ def load_units(state: State | str, cenpop_path: str | os.PathLike | None = None,
         path = Path(cenpop_path)
         stem = path.stem
         vintage = stem.split("_")[0] if stem.lower().startswith("cenpop") else stem
-    key = str(path)
+    info = path.stat()
+    key = (str(path.resolve()), info.st_mtime_ns, info.st_size)  # a rewritten file is read again
     if key not in _TEXT_CACHE:
         _TEXT_CACHE.clear()
         _TEXT_CACHE[key] = path.read_bytes().decode("utf-8-sig", errors="replace")
