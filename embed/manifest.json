@@ -13,10 +13,20 @@
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
     "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 39.3 MB (37.5 MiB); the toys only fetch what the visitor opens."
   },
+  "shared_files": [
+    {
+      "path": "site/skin.css",
+      "note": "colours and fonts of the three toys, loaded as ../skin.css; without it a toy falls back to its own inline style"
+    },
+    {
+      "path": "site/fonts/",
+      "note": "web fonts used by skin.css"
+    }
+  ],
   "totals": {
-    "site_mb": 42.4,
+    "site_mb": 42.5,
     "site_data_mb": 39.3,
-    "site_without_data_mb": 3.1
+    "site_without_data_mb": 3.3
   },
   "toys": [
     {
@@ -35,9 +45,9 @@
           },
           {
             "path": "site/data/<ST>.json",
-            "mb": 21.1,
+            "mb": 21.0,
             "required": "per state opened",
-            "note": "51 files (50 states + DC), 0.1 to 2.4 MB each; fetched when a state is opened (PA is 0.88 MB)"
+            "note": "50 files (one per state, none for DC), 0.04 to 2.4 MB each; fetched when a state is opened (PA is 0.88 MB)"
           },
           {
             "path": "site/data/national.json",
@@ -51,7 +61,7 @@
             "required": "national mesh-size overlay only"
           }
         ],
-        "total_mb": 31.1,
+        "total_mb": 31.0,
         "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,us_sizefn,<ST>}.json"
       },
       "iframe": {
@@ -65,13 +75,13 @@
         "loading": "lazy"
       },
       "needs_web_worker": true,
-      "csp": "Uses one Web Worker built from a Blob (national solve): script-src 'unsafe-inline' (the page is a single file with inline script/style), worker-src blob:, img-src data: (size-function PNG is a data URI), connect-src 'self' plus the CDN origin if used. Google Fonts (fonts.googleapis.com, fonts.gstatic.com) are optional: without them system fonts are used.",
+      "csp": "Uses one Web Worker built from a Blob (national solve): script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), worker-src blob:, img-src data: (size-function PNG is a data URI), connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/fair-lines-state.png",
       "screenshots_extra": [
         "site/img/fair-lines-borderless.png"
       ],
       "link_url_forms": [
-        "site/fair-lines/#PA (open a state; any two-letter code)"
+        "site/fair-lines/#PA (open a state; any of the 50 postal codes)"
       ],
       "data_base_config": {
         "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed before the toy's own script, i.e. only for a toy page you serve yourself; inside an iframe use the query form",
@@ -95,9 +105,9 @@
           },
           {
             "path": "site/data/<ST>.json",
-            "mb": 21.1,
+            "mb": 21.0,
             "required": "?state=<ST> only",
-            "note": "same 51 files as fair-lines"
+            "note": "same 50 files as fair-lines"
           },
           {
             "path": "site/data/layers/<ST>.json",
@@ -112,8 +122,8 @@
             "note": "3 files: CA, TX, PA"
           }
         ],
-        "total_mb": 29.4,
-        "total_mb_note": "worst case, all files; the default view fetches nothing",
+        "total_mb": 29.3,
+        "total_mb_note": "worst case, all files; the default view fetches no data",
         "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{<ST>.json,layers/<ST>.json,regions/<ST>.json}"
       },
       "iframe": {
@@ -127,7 +137,7 @@
         "loading": "lazy"
       },
       "needs_web_worker": false,
-      "csp": "No workers. Single inline script/style file: script-src 'unsafe-inline'; connect-src 'self' plus the CDN origin if used; Google Fonts optional.",
+      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/draw-overview.png",
       "link_url_forms": [
         "site/draw/ (Pennsylvania, no fetch)",
@@ -149,7 +159,7 @@
         "base_relative_to_entry": null,
         "files": [],
         "total_mb": 0,
-        "note": "Self-contained: the page embeds its data (0.6 MB file) and fetches nothing.",
+        "note": "Self-contained: the page embeds its data (0.6 MB file) and fetches none.",
         "cdn_alternative": null
       },
       "iframe": {
@@ -162,7 +172,7 @@
         "loading": "lazy"
       },
       "needs_web_worker": false,
-      "csp": "No workers, no fetches. script-src 'unsafe-inline'; Google Fonts optional.",
+      "csp": "No workers, no data fetches. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/).",
       "screenshot": "site/img/regions.png",
       "data_base_config": "not applicable (the page reads no external data)"
     }
