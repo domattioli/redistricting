@@ -2271,8 +2271,9 @@ function generate() {
   if (S.runner) { stopRun(); return; }
   setMode("view"); lcDetach();
   const randomStart = S.k > 1;
-  const start = randomStart ? randomCenters(S.data, S.k, makeRng(Date.now())) : null;
-  const it = DistrictEngine.run(S.prep, S.k, randomStart ? { initialCenters: start } : {});
+  const rng = makeRng(Date.now());
+  const begin = () => DistrictEngine.run(S.prep, S.k, randomStart ? { initialCenters: randomCenters(S.data, S.k, rng) } : {});
+  let it = begin(), starts = 1;
   S.lockCols = null; let locked = false;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   $("btnGen").textContent = "■ Stop";
@@ -2287,6 +2288,11 @@ function generate() {
     if (reduced) while (!r.done && r.value.stage !== "done") r = it.next();
     if (r.done) { stopRun(); return; }
     const snap = r.value;
+    if (snap.stage === "done" && randomStart && snap.stats.maxAbsDevPct > 5 && starts < 8) {   // now and then random centres fall together and a district ends up empty
+      starts++; it = begin(); locked = false; S.trail = null;
+      logLine((performance.now() - t0) / 1000, "retry", snap.stats, "", `gap ${snap.stats.maxAbsDevPct.toFixed(0)}%, new random centres`);
+      S.runner.raf = requestAnimationFrame(tick); return;
+    }
     S.labels = Int32Array.from(snap.labels); S.centers = Float64Array.from(snap.centers);
     if (randomStart) {                                           // show the random starting centres until the districts have begun to grow
       // follow the centres for the whole solve, with a short trail of where they have been
