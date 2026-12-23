@@ -79,17 +79,20 @@ def chromium():
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
-        pytest.fail("Playwright for Python is missing. Run: pip install playwright")
+        pytest.fail("Playwright for Python is missing. Run: pip install playwright", pytrace=False)
     chosen, usual = os.environ.get("PW_CHROMIUM"), "/opt/pw-browsers/chromium"
     path = chosen or (usual if os.path.exists(usual) else None)
     with sync_playwright() as playwright:
+        browser, reason = None, ""
         try:
             browser = playwright.chromium.launch(executable_path=path)
         except Error as error:
+            reason = str(error).splitlines()[0]
+        if browser is None:
             pytest.fail(
                 f"Chromium did not start (executable: {path or 'the Playwright build'}). "
                 "Set PW_CHROMIUM to a Chromium executable, or run: playwright install chromium. "
-                f"Playwright said: {str(error).splitlines()[0]}")
+                f"Playwright said: {reason}", pytrace=False)
         yield browser
         browser.close()
 
