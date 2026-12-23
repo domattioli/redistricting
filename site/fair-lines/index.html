@@ -2268,7 +2268,9 @@ function randomCenters(data, k, rng) {
   return out;
 }
 function generate() {
-  if (S.runner) { stopRun(); return; }
+  if (S.runner) {                        // Stop keeps the unfinished map on screen, so score and label that map
+    stopRun(); S.centers = centroids(S.labels, S.k); S.rebalV = null; draw(); commitEdit(); return;
+  }
   setMode("view"); lcDetach();
   const randomStart = S.k > 1;
   const start = randomStart ? randomCenters(S.data, S.k, makeRng(Date.now())) : null;
