@@ -110,7 +110,8 @@ def rcb(xy, w, k: int) -> np.ndarray:
         k1 = kk // 2
         cum = np.cumsum(q[o])
         cut = int(np.searchsorted(cum, cum[-1] * k1 / kk)) + 1
-        cut = min(max(cut, 1), ids.size - 1)
+        # each side keeps at least one unit per district it must still be cut into
+        cut = min(max(cut, k1), ids.size - (kk - k1))
         rec(ids[o[:cut]], k1, base)
         rec(ids[o[cut:]], kk - k1, base + k1)
 
@@ -369,6 +370,25 @@ def enforce_contiguity(labels, adj: sparse.csr_matrix, w, k, max_rounds: int = 2
     return labels
 
 
+def _fill_empty(labels, xy, w, k, adj):
+    """Give every district at least one unit by halving the most populous one.
+
+    The balanced assignment can end with districts that have no units: when
+    there are few units per district, when one unit is larger than an ideal
+    district, or when units lie very far apart. Needs ``len(labels) >= k``.
+    """
+    labels = labels.copy()
+    while True:
+        size = np.bincount(labels, minlength=k)
+        empty = np.flatnonzero(size == 0)
+        if empty.size == 0:
+            return labels
+        pops = np.bincount(labels, weights=w, minlength=k)
+        ids = np.flatnonzero(labels == np.argmax(np.where(size > 1, pops, -1.0)))
+        labels[ids[rcb(xy[ids], w[ids], 2) == 1]] = empty[0]
+        labels = enforce_contiguity(labels, adj, w, k)
+
+
 def _connected_without(u, district, labels, indptr, indices) -> bool:
     """Would ``district`` stay connected if unit ``u`` left it?"""
     nbrs = [v for v in indices[indptr[u] : indptr[u + 1]] if labels[v] == district]
@@ -495,7 +515,7 @@ def partition(xy, w, k: int, adj: sparse.csr_matrix, county=None, seed: int = 0,
         if best is None or val < best[0]:
             best = (val, labels, centers, iters, hist)
     _, labels, centers, iters, hist = best
-    labels = enforce_contiguity(labels, adj, w, k)
+    labels = _fill_empty(enforce_contiguity(labels, adj, w, k), xy, w, k, adj)
     labels, moves = refine(labels, xy, w, k, adj, county=county, tol=tol, county_weight=county_weight)
     labels = enforce_contiguity(labels, adj, w, k)  # refine never disconnects; belt and braces
     centers = _centroids(xy, w, labels, k, centers)
