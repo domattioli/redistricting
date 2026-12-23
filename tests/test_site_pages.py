@@ -59,14 +59,14 @@ def serve(folder, mount="/"):
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def site_url():
     server, origin = serve(SITE, MOUNT)
     yield origin + MOUNT
     server.shutdown()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def data_url():
     """A second server that holds only the data files, for ?data-base=."""
     server, origin = serve(SITE / "data")
@@ -74,7 +74,7 @@ def data_url():
     server.shutdown()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def chromium():
     try:
         from playwright.sync_api import Error, sync_playwright
