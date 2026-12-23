@@ -257,6 +257,8 @@ def test_topojson_shared_arcs_holes_and_parts(quantized):
     left, = [shapely.Polygon(p[0], p[1:]) for p in out["01"]]
     right, island = [shapely.Polygon(p[0], p[1:]) for p in out["02"]]
     assert all(r[0] == pytest.approx(r[-1]) for polys in out.values() for p in polys for r in p)
+    steps = [np.hypot(*np.diff(np.array(r), axis=0).T) for polys in out.values() for p in polys for r in p]
+    assert min(d.min() for d in steps) > 0.1  # the joint between two arcs is not repeated
     assert left.area == pytest.approx(1 - 0.02) and len(left.interiors) == 1
     assert right.area == pytest.approx(1) and island.area == pytest.approx(0.5)
     assert left.bounds == pytest.approx((0, 0, 1, 1)) and right.bounds == pytest.approx((1, 0, 2, 1))

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from redistricting import data
+from redistricting import cli, data
 from redistricting.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +83,22 @@ def test_options_reach_the_solver(cenpop, tmp_path):
     s = json.loads((out / "a" / "KS" / "stats.json").read_text())
     assert (s["districts"], s["seed"], s["init"]) == (7, 3, "random") and len(s["districts_detail"]) == 7
     assert not list(out.rglob("*.png")) and not list(out.rglob("*.14"))
+
+
+def test_every_option_is_passed_on(monkeypatch, tmp_path):
+    seen = {}
+
+    def record(state, **kwargs):
+        seen.update(kwargs, state=state.abbr)
+        raise RuntimeError("stop here")
+
+    monkeypatch.setattr(cli, "generate_plan", record)
+    with pytest.raises(RuntimeError, match="stop here"):
+        main(["--state", "oh", "--out", str(tmp_path), "--cenpop", "f.txt", "--pop-year", "2010", "--seats-year", "2010",
+              "--districts", "33", "--tolerance", "0.02", "--county-weight", "0.9", "--n-init", "4", "--seed", "8",
+              "--init", "random"])
+    assert seen == {"state": "OH", "k": 33, "cenpop_path": "f.txt", "pop_year": 2010, "seats_year": 2010, "tol": 0.02,
+                    "county_weight": 0.9, "n_init": 4, "seed": 8, "init": "random"}
 
 
 def test_seats_year_changes_the_number_of_districts(cenpop, tmp_path, monkeypatch):
