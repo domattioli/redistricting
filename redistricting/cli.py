@@ -19,7 +19,8 @@ def main(argv=None) -> int:
     ap.add_argument("--cenpop", help="Census Centers-of-Population block-group file (e.g. CenPop2020_Mean_BG.txt); "
                                      "overrides --pop-year")
     ap.add_argument("--pop-year", type=int, default=2020, choices=[2010, 2020],
-                    help="population vintage: 2020 (default, pinned file in research/redistricting_2020) or 2010")
+                    help="population vintage: 2020 (default; pinned file in research/redistricting_2020, else "
+                         "downloaded once from census.gov) or 2010")
     ap.add_argument("--seats-year", type=int, default=2020, choices=[2010, 2020])
     ap.add_argument("--districts", type=int, help="override the number of districts (e.g. state senate)")
     ap.add_argument("--tolerance", type=float, default=0.001, help="target max |population deviation| (fraction)")

@@ -9,7 +9,11 @@ Two inputs feed every plan, both fetched once and cached with a pinned hash:
   331,449,281 people; built from the CC0 CRAN mirror ``USpopcenters`` because
   census.gov is unreachable from the build host -- see
   ``research/redistricting_2020/build_cenpop2020.py``), copied into the cache
-  and sha256-checked. ``year=2010`` selects the official 2010 file, fetched
+  and sha256-checked. In a checkout without that file, the Bureau's own
+  ``CenPop2020_Mean_BG.txt`` is downloaded from census.gov instead (its own
+  pinned sha256; its 239,209 block groups in the 50 states match
+  ``site/data/*.json`` row by row), so the first run then needs network.
+  ``year=2010`` selects the official 2010 file, fetched
   from a public GitHub mirror (its national total, 312,471,327 incl. Puerto
   Rico, matches the 2010 Census exactly). ``cenpop_path=`` overrides both.
 * **State outlines** -- ``states-10m.json`` from the ``us-atlas`` npm package
@@ -22,6 +26,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -144,6 +149,9 @@ CENPOP2010_URL = "https://raw.githubusercontent.com/cindyrzheng/CenPop/master/Ce
 CENPOP2010_SHA256 = "c6931fcc60d26d53144e8282aa05db475b9bf965fea48f7785c2d9b5ec6d4d96"
 CENPOP2020_SHA256 = "9897a3bf9a2cf622f22af088f619fe5fa22c8fb2d404b175fff77cb19a77797a"
 CENPOP2020_REPO_PATH = Path(__file__).resolve().parents[1] / "research" / "redistricting_2020" / "CenPop2020_Mean_BG.txt"
+# The Bureau's own file. Its bytes differ from the repository copy (it also holds Puerto Rico), hence its own hash.
+CENPOP2020_CENSUS_URL = "https://www2.census.gov/geo/docs/reference/cenpop2020/blkgrp/CenPop2020_Mean_BG.txt"
+CENPOP2020_CENSUS_SHA256 = "e4a7ebbf07a8a8d846cea9d2daeb600dea50b1ec2d7703909e40d45c013cd63a"
 DEFAULT_YEAR = 2020
 US_ATLAS_URL = "https://registry.npmjs.org/us-atlas/-/us-atlas-3.0.1.tgz"
 US_ATLAS_SHA512 = (
@@ -223,15 +231,20 @@ _TEXT_CACHE: dict[str, str] = {}
 
 
 def _cenpop2020() -> Path:
-    """The pinned 2020 block-group file: from the cache, else copied from the repository."""
+    """The pinned 2020 block-group file: from the cache, else the repository, else census.gov."""
     dest = cache_dir() / "CenPop2020_Mean_BG.txt"
     if dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() == CENPOP2020_SHA256:
         return dest
     src = CENPOP2020_REPO_PATH
     if not src.exists():
-        raise FileNotFoundError(
-            f"2020 population file not found ({src}); run research/redistricting_2020/build_cenpop2020.py "
-            "or pass cenpop_path= / --cenpop, or use year=2010")
+        official = cache_dir() / "CenPop2020_Mean_BG_census.txt"
+        try:
+            return _fetch(CENPOP2020_CENSUS_URL, official, "sha256", CENPOP2020_CENSUS_SHA256)
+        except (OSError, http.client.HTTPException) as err:
+            raise FileNotFoundError(
+                f"2020 population file not found: {src} is not in this checkout and the download of "
+                f"{CENPOP2020_CENSUS_URL} failed ({err}). Connect to the network once, or save that file as "
+                f"{official}, or pass it as cenpop_path= / --cenpop") from err
     blob = src.read_bytes()
     got = hashlib.sha256(blob).hexdigest()
     if got != CENPOP2020_SHA256:

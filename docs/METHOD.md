@@ -35,7 +35,7 @@ use: population deviation, contiguity, Polsby-Popper, Reock and county splits.
 ## Usage
 
 ```bash
-pip install -e ".[districts]"                  # numpy, scipy, shapely>=2.1, matplotlib
+pip install numpy scipy "shapely>=2.1" matplotlib   # no package to install: run from the repository root
 python -m redistricting --state PA             # one state
 python -m redistricting --all --out plans/     # all 50 states (about a minute)
 python -m redistricting --state TX --pop-year 2010                    # 2010 population instead of 2020
@@ -69,11 +69,14 @@ Each `out/<ST>/` directory holds:
 | Seats | 2010 and 2020 House apportionment (435 each) | in code |
 
 Downloads are cached in `~/.cache/redistricting` (or `$REDISTRICTING_CACHE`);
-the 2020 file is copied there from the repository and hash-checked. Any other
-Centers-of-Population block-group file can be passed with `--cenpop` (same
-format). The default run combines 2020 population with 2020 seat counts. The
-2020 file comes from a mirror, not census.gov directly; verify it against the
-Bureau's `CenPop2020_Mean_BG.txt` before using a plan for anything official.
+the 2020 file is copied there from the repository and hash-checked. If the
+checkout has no copy, the Bureau's own `CenPop2020_Mean_BG.txt` is downloaded
+from census.gov and checked against its own pinned sha256, so the first run
+needs network. Any other Centers-of-Population block-group file can be passed
+with `--cenpop` (same format). The default run combines 2020 population with
+2020 seat counts. The repository's 2020 copy comes from a mirror, not
+census.gov directly; verify it against the Bureau's `CenPop2020_Mean_BG.txt`
+before using a plan for anything official.
 
 ## Results (2020 block groups, 2020 seats)
 
@@ -88,7 +91,7 @@ All 50 states (435 districts, 239,209 block groups) in 56 s in this environment.
 | CA | 52 | 25,607 | 0.202 | 0.333 | 0.417 | 40 | yes | 16.0 |
 | CO | 8 | 4,058 | 0.072 | 0.470 | 0.410 | 15 | yes | 0.36 |
 | CT | 5 | 2,716 | 0.079 | 0.482 | 0.467 | 6 | yes | 0.22 |
-| DE | 1 | 706 | 0.000 | 0.376 | 0.259 | 0 | yes | 0.05 |
+| DE | 1 | 706 | 0.000 | 0.381 | 0.259 | 0 | yes | 0.05 |
 | FL | 28 | 13,388 | 0.114 | 0.436 | 0.464 | 29 | yes | 3.07 |
 | GA | 14 | 7,446 | 0.088 | 0.479 | 0.546 | 43 | yes | 1.14 |
 | HI | 2 | 1,083 | 0.017 | 0.212 | 0.090 | 1 | yes | 0.09 |
@@ -133,6 +136,8 @@ All 50 states (435 districts, 239,209 block groups) in 56 s in this environment.
 | WY | 1 | 457 | 0.000 | 0.773 | 0.621 | 0 | yes | 0.04 |
 
 ## Research experiments
+
+The `research/` folders and `docs/REDISTRICTING_LITERATURE.md` named here are in the SegmentAnyMesh repository, not in this one.
 
 - `research/redistricting_seeds/`: 30 random starts per state (`--init random`) and 5 for the borderless national solve; seat projections, efficiency gap and compactness spread (`SUMMARY.md`).
 - `research/redistricting_leastchange/`: share of people moved from the 2026 maps against compactness gained, all 44 multi-seat states (`README.md`, figure, ranking).
