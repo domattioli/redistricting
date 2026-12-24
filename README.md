@@ -30,7 +30,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 ## How it works
 
-Block-group adjacency graph from the Census borders, then a start, then Lloyd relaxation with optimal-transport balancing (damped Newton on the power-diagram weights), then contiguity repair, then boundary refinement (Fiduccia-Mattheyses style moves) with a penalty for splitting counties. The state page starts from random centres; the whole country and the Python package start from recursive coordinate bisection (RCB). The whole-country solve does not look at counties.
+Block-group adjacency graph from the Census borders, then a start, then Lloyd relaxation with optimal-transport balancing (damped Newton on the power-diagram weights), then contiguity repair, then boundary refinement (Fiduccia-Mattheyses style moves) with a penalty for splitting counties. The state page starts from random centres; the Python package starts from recursive coordinate bisection (RCB). The whole-country solve on the page also starts from RCB, skips the relaxation, and does not look at counties.
 
 ## What "fair" means here
 
