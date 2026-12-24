@@ -250,6 +250,19 @@ def test_stop_works_at_once_in_the_largest_state(visit):  # noqa: F811
     assert page.evaluate("S.sol") is None and page.is_enabled("#quick")
 
 
+def test_people_left_out_are_counted_after_the_last_district(visit):  # noqa: F811
+    """The last district fills one free area; another one, too large to call small, stays free."""
+    page = visit("draw/?state=OH")
+    left = page.evaluate("""() => { const P = S.prep, far = d => [...P.er].every((a, i) => S.officialLabels[a] !== 0 && S.officialLabels[P.ec[i]] !== 0 || S.officialLabels[a] !== d && S.officialLabels[P.ec[i]] !== d);
+      const other = Array.from({ length: S.k - 1 }, (_, j) => j + 1).find(far), mine = [...P.w.keys()].filter(u => S.officialLabels[u] === other);
+      let out = 0, keep = mine[0]; S.labels.set(S.officialLabels); for (const u of mine) if (u !== keep) { S.labels[u] = -1; out += P.w[u]; }
+      let root = -1; for (let u = 0; u < P.n; u++) if (S.labels[u] === 0) { S.labels[u] = -1; root = u; }
+      S.colors = S.colors.map((_, j) => j % 8); refreshAll(); onPoint(root, 'new'); accept(); return [out, S.labels.filter(l => l < 0).length]; }""")
+    assert page.inner_text("#dbig") == "All 15 drawn"
+    assert f"{left[0]:,} people" in page.inner_text("#msg") and '"Improve" adds ' in page.inner_text("#msg")
+    assert page.inner_text("#remain") == f"{left[0]:,} people in {left[1]:,} block groups are without a district."
+
+
 def test_the_keyboard_keeps_its_place_and_escape_stops_the_solver(visit):  # noqa: F811
     page = visit("draw/?state=PA")
     focus = "document.activeElement.id"

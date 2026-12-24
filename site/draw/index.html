@@ -2610,8 +2610,9 @@ function accept() {
   for (const u of p.res.units) S.labels[u] = slot;
   S.prop = null; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; if (S.view === 'sol') setView('mine', true);
   const cc = DX.components(S.prep, u => S.labels[u] < 0);
-  const pockets = cc.pops.filter(q => q < 0.5 * S.ideal).length;
-  say('District ' + (slot + 1) + ' saved.' + (pockets ? ' ' + pockets + ' small unassigned pocket(s) left; "' + (used.size + 1 >= S.k ? 'Improve' : 'Finish') + '" will fold them into a neighbour.' : ''));
+  // Free areas too small for a district of their own; with all districts drawn that is every free area, whatever its size.
+  const all = used.size + 1 >= S.k, left = cc.pops.filter(q => all || q < 0.5 * S.ideal), leftPop = left.reduce((a, q) => a + q, 0);
+  say('District ' + (slot + 1) + ' saved.' + (left.length ? ` ${left.length} separate free area${left.length > 1 ? 's' : ''} (${fmtInt(leftPop)} people) left; "${all ? 'Improve' : 'Finish'}" adds ${left.length > 1 ? 'them' : 'it'} to a neighbour.` : ''));
   refreshAll();
 }
 function snapProp() { const p = S.prop; (p.past || (p.past = [])).push({ wps: p.wps.slice(), negs: p.negs.slice() }); }
@@ -2672,7 +2673,7 @@ function refreshSide() {
   }
   for (const key of ['state', 'geo', 'cz', 'county']) { const x = st.cross[key]; $('cx-' + key).textContent = x.total ? x.districts + ' cross' : (key === 'state' && !S.multiState ? 'one state' : (key === 'geo' || key === 'cz') && !S.layers ? 'no data' : 'none here'); }
   const unPop = st.unassignedPop;
-  $('remain').textContent = used.size < k ? `${k - used.size} districts left; ${fmtInt(unPop)} people unassigned.` : (st.unassignedUnits ? `${st.unassignedUnits} block groups unassigned.` : 'Every district is drawn.');
+  $('remain').textContent = used.size < k ? `${k - used.size} district${k - used.size > 1 ? 's' : ''} left; ${fmtInt(unPop)} people unassigned.` : (st.unassignedUnits ? `${fmtInt(unPop)} people in ${fmtInt(st.unassignedUnits)} block group${st.unassignedUnits > 1 ? 's' : ''} are without a district.` : 'Every district is drawn.');
   const can = used.size > 0 && !S.running;
   $('finish').disabled = !can || used.size >= k; $('polish').disabled = !can; $('randseed').disabled = $('quick').disabled = S.running || used.size >= k; $('improve').disabled = !can || used.size < k;
   $('improve').title = used.size < k ? 'Draw all ' + k + ' districts first (or use Finish)' : 'Start from your complete map; repair + boundary refinement within the movement budget';
