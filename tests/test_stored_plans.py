@@ -55,3 +55,16 @@ def test_compactness_and_border_length_in_method_md(abbr):
     assert polsby_popper(plan, g, *load_shapes(abbr), k)[0].mean() == pytest.approx(float(row[4]), abs=5.1e-4)
     cut = plan[g.edges[:, 0]] != plan[g.edges[:, 1]]
     assert g.border_km[cut].sum() == pytest.approx(float(row[8].replace(",", "")), abs=0.51)
+
+
+def test_method_md_quotes_the_totals_of_the_stored_plans():
+    """The comparison table and the text are written by hand; the table per state is written by scripts/store_plans.py."""
+    text = (ROOT / "docs" / "METHOD.md").read_text()
+    rows = [line.strip("| ").split("|") for line in re.findall(r"^\| [A-Z]{2} \| \d.*$", text, re.M)]
+    assert len(rows) == 50
+    split = sum(int(row[6]) for row in rows)
+    km = float(re.search(r"District borders in total: ([\d,]+) km", text)[1].replace(",", ""))
+    assert km == pytest.approx(sum(float(row[8].replace(",", "")) for row in rows), abs=25)
+    assert re.search(r"^\| Split counties \| 866 \| (\d+) \|", text, re.M)[1] == str(split)
+    assert re.search(r"^\| District borders \| 93,999 km \| ([\d,]+) km \|", text, re.M)[1] == f"{km:,.0f}"
+    assert f"counties in total instead of {split}," in text
