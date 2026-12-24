@@ -35,7 +35,7 @@ use: population deviation, contiguity, Polsby-Popper, Reock and county splits.
 ## Usage
 
 ```bash
-pip install -e ".[districts]"                  # numpy, scipy, shapely>=2.1, matplotlib
+pip install numpy scipy "shapely>=2.1" matplotlib   # no package to install: run from the repository root
 python -m redistricting --state PA             # one state
 python -m redistricting --all --out plans/     # all 50 states (about a minute)
 python -m redistricting --state TX --pop-year 2010                    # 2010 population instead of 2020
@@ -133,6 +133,8 @@ All 50 states (435 districts, 239,209 block groups) in 56 s in this environment.
 | WY | 1 | 457 | 0.000 | 0.773 | 0.621 | 0 | yes | 0.04 |
 
 ## Research experiments
+
+The `research/` folders and `docs/REDISTRICTING_LITERATURE.md` named here are in the SegmentAnyMesh repository, not in this one.
 
 - `research/redistricting_seeds/`: 30 random starts per state (`--init random`) and 5 for the borderless national solve; seat projections, efficiency gap and compactness spread (`SUMMARY.md`).
 - `research/redistricting_leastchange/`: share of people moved from the 2026 maps against compactness gained, all 44 multi-seat states (`README.md`, figure, ranking).
