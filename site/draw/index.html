@@ -161,7 +161,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <button id="reset" disabled>Clear all</button>
     </div>
     <div class="stage" id="stage"><canvas id="map" role="img" aria-label="Map of block groups coloured by district"></canvas><canvas id="ov" class="ov" tabindex="0" role="application" aria-label="Drawing map. Arrow keys move a cross, Enter puts a point there, Enter again accepts the district." aria-describedby="hover"></canvas></div>
-    <div class="statusline"><span id="hover" class="mono" aria-live="polite">&nbsp;</span><span><span id="msg" class="toast" aria-live="polite">Loading the map…</span> <span id="progress" class="toast" aria-hidden="true"></span> <button id="stop" hidden>Stop</button></span></div>
+    <div class="statusline"><span id="hover" class="mono" aria-live="polite">&nbsp;</span><span><span id="msg" class="toast" aria-live="polite">Loading the map…</span> <span id="progress" class="toast" aria-hidden="true"></span> <button id="next" hidden></button> <button id="stop" hidden>Stop</button></span></div>
     <div class="viewtabs after">Showing
       <div class="seg" role="group" aria-label="Map shown">
         <button id="v-mine" aria-pressed="true">Your map</button>
@@ -2331,7 +2331,8 @@ const LAM_STEPS = [0, 0.5, 1, 2, 5, 10, 20, 50, 100];
 
 /* ---------------- logging ---------------- */
 function log(s) { const el = $('log'); el.textContent += s + '\n'; el.scrollTop = el.scrollHeight; }
-function say(s) { $('msg').textContent = s; }
+// One line under the map; next = { text, run } adds a button with the next step, until the next message.
+function say(s, next) { $('msg').textContent = s; $('next').hidden = !next; if (next) { $('next').textContent = next.text; $('next').onclick = next.run; } }
 
 /* ---------------- raster view: pixel -> nearest unit, masked by the state outline ---------------- */
 function buildRaster(data, W, dpr, maxH, view, base) {
@@ -2830,7 +2831,7 @@ async function runGen(gen, mode) {
   const top = $('stage').getBoundingClientRect().top, bottom = $('stop').parentElement.parentElement.getBoundingClientRect().bottom;
   const by = bottom > innerHeight ? bottom - innerHeight + 12 : top < 0 ? top - 12 : 0;
   if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  ['finish', 'improve', 'polish', 'randseed', 'quick', 'undo', 'redo', 'reset', 'tol'].forEach(id => $(id).disabled = true);   // the tolerance too: the result is judged with the one it was made for
+  ['finish', 'improve', 'polish', 'randseed', 'quick', 'undo', 'redo', 'reset', 'tol', 'budget'].forEach(id => $(id).disabled = true);   // tolerance and budget too: the result is judged with those it was made for
   if (pressed && pressed.disabled) $('stop').focus({ preventScroll: true });
   const cols = S.colors.slice(); let last = null, lastPaint = 0, stage = '', t0 = performance.now();
   const trails = Array.from({ length: S.k }, () => []);
@@ -2863,7 +2864,13 @@ async function runGen(gen, mode) {
     log(`${mode}: ${((performance.now() - t0) / 1000).toFixed(1)} s, worst deviation ${S.stats.sol.maxAbsDevPct.toFixed(2)}%, ${S.stats.sol.allContiguous ? 'every district in one piece' : 'NOT every district in one piece'}` + (fin.movedPop !== undefined ? `, moved ${fmtInt(fin.movedPop)} people (${(100 * fin.movedPop / (fin.userPop || S.prep.totalPop)).toFixed(1)}% of ${fin.userPop ? 'your districts' : 'the state'})` : ''));
     S.sol.movedPop = fin.movedPop; S.sol.userPop = fin.userPop;
     const gap = S.stats.sol.maxAbsDevPct;
-    say(gap > 100 * S.tol + 0.005 ? 'Not balanced: a district is ' + gap.toFixed(1) + '% off an equal share.' + (fin.movedPop !== undefined ? ' The movement budget is used up; raise it and try again.' : '') : 'Solver done in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s.');
+    if (gap <= 100 * S.tol + 0.005) say('Solver done in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s.');
+    else {
+      const off = 'Not balanced: a district is ' + gap.toFixed(1) + '% off an equal share.', b = $('budget'), again = id => { $(id).focus({ preventScroll: true }); $(id).click(); };
+      if (fin.movedPop === undefined) say(off);
+      else if (+b.value < +b.max) say(off + ' The movement budget is used up.', { text: `Try again with ${b.max}%`, run: () => { b.value = b.max; b.dispatchEvent(new Event('input')); again(mode); } });
+      else say(off + ' The movement budget is used up.', { text: 'Solve from my seeds', run: () => again('polish') });
+    }
     $('s-sol').disabled = false; $('v-sol').disabled = false;
   } catch (e) {
     S.sol = before.sol; S.prop = before.prop;
@@ -2874,7 +2881,7 @@ async function runGen(gen, mode) {
     if (e.message === 'stopped') say(S.sol ? 'Stopped. The earlier solver map is back.' : 'Stopped. Your map is as it was.'); else { say(e.message); log('error: ' + e.message); }
   }
   const back = document.activeElement === $('stop') || document.activeElement === document.body;
-  S.running = false; $('stop').hidden = true; $('progress').textContent = ''; $('tol').disabled = false;
+  S.running = false; $('stop').hidden = true; $('progress').textContent = ''; $('tol').disabled = $('budget').disabled = false;
   if (S.resized) { S.resized = false; build(); }
   refreshAll();
   if (back && pressed && pressed !== document.body) (pressed.disabled ? $('ov') : pressed).focus({ preventScroll: true });

@@ -290,10 +290,10 @@ def test_the_tolerance_stays_during_a_run(visit):  # noqa: F811
     page = visit("draw/?state=OH")
     page.click("#quick")
     page.wait_for_function("S.sol")
-    assert page.is_disabled("#tol")
+    assert page.is_disabled("#tol") and page.is_disabled("#budget")
     page.click("#stop")
     page.wait_for_function(DONE)
-    assert page.is_enabled("#tol")
+    assert page.is_enabled("#tol") and page.is_enabled("#budget")
 
 
 def test_undo_brings_the_solver_map_back_after_accept(visit):  # noqa: F811
@@ -416,9 +416,26 @@ def test_a_map_with_unequal_districts_is_called_not_balanced(visit):  # noqa: F8
     page.evaluate("$('budget').value = 0; $('budget').dispatchEvent(new Event('input'))")
     r = recount("OH", solve(page, "#improve"))
     assert r["worst_deviation_pct"] > 1 and r["all_in_one_piece"]
-    assert page.inner_text("#msg") == f"Not balanced: a district is {r['worst_deviation_pct']:.1f}% off an equal share. The movement budget is used up; raise it and try again."
+    assert page.inner_text("#msg") == f"Not balanced: a district is {r['worst_deviation_pct']:.1f}% off an equal share. The movement budget is used up."
     mine, solver, official = score(page, "Worst population deviation")
     assert mine.endswith("not balanced") and solver.endswith("not balanced") and "balanced" not in official
+    # One click on the next step is enough.
+    assert page.inner_text("#next") == "Try again with 30%"
+    r = recount("OH", solve(page, "#next"))
+    assert r["worst_deviation_pct"] <= 0.5 and r["all_in_one_piece"]
+    assert page.inner_text("#budgetv") == "30%" and page.inner_text("#s-sol") == "Improved my map"
+    assert not page.is_visible("#next") and page.evaluate("document.activeElement.id") == "improve"
+
+
+def test_a_map_the_largest_budget_cannot_balance_offers_a_new_start(visit):  # noqa: F811
+    """Almost everybody in one district: the page names the step that does balance it, and that step works."""
+    page = visit("draw/?state=OH")
+    page.evaluate("""() => { const P = S.prep, seen = new Set(); for (let u = 0; u < P.n; u++) { const d = S.officialLabels[u]; S.labels[u] = seen.has(d) ? 0 : d; seen.add(d); }
+      $('budget').value = 30; $('budget').dispatchEvent(new Event('input')); refreshAll(); }""")
+    solve(page, "#improve")
+    assert page.inner_text("#msg").startswith("Not balanced") and page.inner_text("#next") == "Solve from my seeds"
+    r = recount("OH", solve(page, "#next"))
+    assert r["worst_deviation_pct"] <= 0.5 and r["all_in_one_piece"] and not page.is_visible("#next")
 
 
 def test_a_district_drawn_with_the_keyboard_alone(visit):  # noqa: F811
