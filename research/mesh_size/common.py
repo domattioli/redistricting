@@ -5,8 +5,9 @@
     labels = finish(s, start, seed=0)      # start: one district number 0..k-1 per block group
     score(s, labels)["polsby_popper_mean"]
 
-A method only makes the start. ``finish`` is the same for all of them and uses the functions of
-``redistricting.solver`` without change. ``score`` measures on the Census outlines of the block groups and agrees
+A method only makes the start. The last steps are the same for all of them. ``finish`` makes the districts whole and
+equal with the functions of ``redistricting.solver``, without change. ``polish`` then shortens borders and joins split
+counties with the last stage of the solver of the state page. ``score`` measures on the Census outlines of the block groups and agrees
 with ``tests/recount.py``, which shares no code with it.
 
 The data files also hold votes, the present districts and the stored plan. ``load`` drops them: a method never
@@ -15,6 +16,7 @@ sees them.
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -25,7 +27,7 @@ from scipy import sparse
 from redistricting.borders import DATA_DIR, BorderGraph, load_graph, load_shapes, pieces, polsby_popper
 from redistricting.solver import _fill_empty, enforce_contiguity, refine
 
-__all__ = ["State", "load", "finish", "score", "check_labels", "TOL", "COUNTY_WEIGHT", "BORDER_WEIGHT"]
+__all__ = ["State", "load", "finish", "polish", "engine", "score", "check_labels", "TOL", "COUNTY_WEIGHT", "BORDER_WEIGHT"]
 
 HERE = Path(__file__).resolve().parent
 INPUTS = HERE / "inputs"
@@ -129,6 +131,32 @@ def finish(state: State, labels, seed: int = 0) -> np.ndarray:
     labels, _ = refine(labels, state.xy_km, w, state.k, state.adj, county=state.county, tol=TOL,
                        county_weight=COUNTY_WEIGHT, border=state.border, border_weight=BORDER_WEIGHT)
     return enforce_contiguity(labels, state.adj, w, state.k)
+
+
+def engine(state: State, jobs: list[dict]) -> list[dict]:
+    """Run jobs of ``engine.js``, the solver of the state page. Every answer has labels, cost and CPU seconds."""
+    done = subprocess.run(["node", str(HERE / "engine.js")], input=json.dumps({"state": state.abbr, "jobs": jobs}),
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"{state.abbr}: engine.js failed\n{done.stderr[-2000:]}")
+    out = json.loads(done.stdout)
+    for r in out:
+        r["labels"] = check_labels(state, r["labels"])
+    return out
+
+
+def polish(state: State, starts: list, seeds: list, rounds: int = 30, heat: float = 0.1) -> list[dict]:
+    """The second half of the same last steps: a local search for shorter borders and fewer split counties.
+
+    Takes maps that come out of ``finish`` and one seed for each; returns ``labels``, ``cost`` and ``seconds`` for
+    each. The cost is km of district border + ``county_km`` * (split counties + half of the extra county parts);
+    ``county_km`` depends only on the state. The state page ranks its own maps by it, so it also picks the best of
+    several starts here. The defaults are the settings of the page. ``heat=0`` never accepts a worse map, which
+    makes the search end in the nearest good map instead of looking further away.
+    """
+    return engine(state, [{"kind": "polish", "labels": check_labels(state, s).tolist(), "seed": int(seed),
+                           "rounds": rounds, "heat": heat}
+                          for s, seed in zip(starts, seeds, strict=True)])
 
 
 def score(state: State, labels, seconds: float | None = None) -> dict:
