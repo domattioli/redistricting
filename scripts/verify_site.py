@@ -113,7 +113,7 @@ def main():
         ended = solve(pg)
         txt = pg.text_content("#logList")
         check(ended and not pg.errs, f"fair-lines: PA solve ends without errors {pg.errs}")
-        check("PA" in pg.inner_text("body") and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
+        check(pg.inner_text("#stateTitle") == "Pennsylvania" and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/fair-lines-state.png"))
         # borderless view renders (loads national.json)

@@ -384,9 +384,11 @@ def test_a_slow_device_draws_the_same_map(visit):
     maps = page.evaluate("""async () => {
         const load = async (path) => (await fetch('../data/' + path)).json(), d = await load('NV.json');
         const prep = DistrictEngine.prepare(d, await load('graphs/NV.json'), await load('shapes/NV.json')), out = [];
-        for (const budgetMs of [1e9, 0]) { let last; for (const s of DistrictEngine.solve(prep, 4, { seed: 3, budgetMs })) last = s; out.push(Array.from(last.labels)); }
+        for (const budgetMs of [1e9, 0.01]) { let last, pauses = 0; for (const s of DistrictEngine.solve(prep, 4, { seed: 3, budgetMs })) { if (s.partial) pauses++; last = s; }
+          out.push([pauses, Array.from(last.labels)]); }
         return out; }""")
-    assert maps[0] == maps[1]
+    assert maps[0][0] == 0 and maps[1][0] > 1000  # the second run did give way often
+    assert maps[0][1] == maps[1][1]
 
 
 def test_undo_with_the_brush_out_is_safe(visit):
