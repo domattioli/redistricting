@@ -20,7 +20,7 @@ from press_solve import WAYS, is_broken, press  # noqa: E402
 from recount import recount  # noqa: E402
 from redistricting.borders import load_national, pieces  # noqa: E402
 from scripts.build_region_borders import DATA, column, rebuild  # noqa: E402
-from test_site_pages import PHONE, SITE, chromium, site_url, visit  # noqa: E402, F401
+from test_site_pages import PHONE, SITE, chromium, site_url, state_data, visit  # noqa: E402, F401
 
 HTML = (SITE / "draw" / "index.html").read_text(encoding="utf-8")
 DONE = "() => !S.running"
@@ -79,6 +79,13 @@ def test_a_click_never_takes_several_times_the_quota(engine):
     assert [f for f in found if f[0] != 1 or f[1] >= 1.05] == []
 
 
+def test_the_last_click_takes_everything_that_is_left(engine):
+    """Otherwise a few block groups stay without a district although all districts are drawn."""
+    left = engine.evaluate("""() => { const l = Int32Array.from(S.officialLabels, d => d === 5 ? -1 : d), root = l.indexOf(-1);
+      const p = G(l, root, { quota: 1.002 * S.officialLabels.reduce((s, d, u) => s + (d === 5 ? S.prep.w[u] : 0), 0) }); for (const u of p.units) l[u] = 5; return l.filter(d => d < 0).length; }""")
+    assert left == 0
+
+
 def test_a_carved_block_group_stays_out(engine):
     tried, back = engine.evaluate("""() => { const p = G(empty(), 0); let tried = 0, back = 0;
       for (let i = 1; i < p.units.length && tried < 40; i += 17) { tried++; if (G(empty(), 0, { negatives: [p.units[i]] }).units.includes(p.units[i])) back++; }
@@ -97,11 +104,14 @@ def test_finish_says_so_when_almost_nobody_is_left(engine):
     assert re.search(r"already hold almost everyone: [\d,]+ people are left for 2 more", engine.evaluate(FINISH, labels))
 
 
-def test_finish_draws_every_remaining_district(engine):
+def test_finish_draws_every_remaining_district_and_keeps_yours(engine):
     started = engine.evaluate("""() => { const l = empty(); for (let d = 0; d < 3; d++) for (const u of G(l, l.indexOf(-1)).units) l[u] = d; return Array.from(l); }""")
-    r = recount("PA", engine.evaluate(FINISH, started))
+    finished = engine.evaluate(FINISH, started)
+    r = recount("PA", finished)
     assert r["all_in_one_piece"] and not r["missed_units"] and not r["empty"]
-    assert r["worst_deviation_pct"] < 1
+    assert r["worst_deviation_pct"] <= 0.5
+    pop, was, now = np.array(state_data("PA")["pop"]), np.array(started), np.array(finished)
+    assert pop[(was >= 0) & (was != now)].sum() <= 0.1 * pop[was >= 0].sum(), "people of the drawn districts moved beyond the budget"
 
 
 def test_a_county_with_an_undrawn_part_counts_as_split(engine):
@@ -134,6 +144,10 @@ def test_a_solver_map_is_whole_on_real_borders_and_scored_right(visit, state):  
     assert score(page, "Worst population deviation")[1] == f"{r['worst_deviation_pct']:.2f}%"
     assert score(page, "Counties split")[1] == str(r["counties_split"])
     assert float(score(page, "Compactness")[1]) == pytest.approx(r["mean_polsby_popper"], abs=6e-4)
+    # The search for short borders and few split counties must do its work: without it PA splits 34 counties, OH 41.
+    if state in ("PA", "OH"):
+        official = recount(state, page.evaluate("Array.from(S.officialLabels)"))
+        assert r["mean_polsby_popper"] > official["mean_polsby_popper"] and r["counties_split"] <= official["counties_split"]
     assert page.problems == []
 
 
@@ -150,7 +164,7 @@ def test_improve_joins_every_loose_piece(visit):  # noqa: F811
 def test_every_solve_button_gives_a_whole_map(visit, state):  # noqa: F811
     """A short run of press_solve.py, which presses the buttons in all states."""
     path, ready, ways = WAYS["draw"]
-    page = visit(path.format(state))
+    page = visit(path(state))
     results = {name: press(page, state, way, seed) for seed, (name, way) in enumerate(ways.items())}
     assert [name for name, r in results.items() if r and is_broken(r)] == []
     assert sum(r is not None for r in results.values()) >= 3
@@ -166,6 +180,19 @@ def test_a_solver_map_of_several_states_is_whole_on_real_borders(visit):  # noqa
     people = np.bincount(labels, region["pop"])
     assert abs(people / people.mean() - 1).max() <= 0.005
     assert page.problems == []
+
+
+def test_a_river_penalty_keeps_districts_from_crossing(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+
+    def links():
+        solve(page)
+        return page.evaluate("DX.crossings(S.prep, S.sol.labels, S.k).geo.edges")
+    free = links()
+    page.evaluate("$('lam-geo').value = 6; $('lam-geo').dispatchEvent(new Event('input')); $('lam-geo').dispatchEvent(new Event('change'))")
+    page.wait_for_function("S.pprep !== S.prep")
+    assert links() < 0.6 * free
+    assert recount("OH", page.evaluate("Array.from(S.sol.labels)"))["all_in_one_piece"]
 
 
 def test_a_broken_map_of_yours_is_called_broken(visit):  # noqa: F811
@@ -196,13 +223,41 @@ def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
     first = solve(page)
     page.evaluate("$('solver-speed').value = 0")
     page.click("#randseed")
-    page.wait_for_function("S.running && S.sol && S.sol.stage === 'lloyd'")
+    page.wait_for_function("S.running && S.sol && S.sol.stage.startsWith('lloyd')")
+    assert re.search(r"round \d+, \d+ s", page.inner_text("#progress"))
     assert page.is_visible("#stop")
     page.click("#stop")
     page.wait_for_function(DONE)
     assert page.evaluate("Array.from(S.sol.labels)") == first
     assert "Stopped" in page.inner_text("#msg") and not page.is_visible("#stop")
     assert score(page, "Districts drawn")[1] == "all 15"
+
+
+def test_stop_works_at_once_in_the_largest_state(visit):  # noqa: F811
+    page = visit("draw/?state=CA")
+    page.click("#quick")
+    for stage in ("lloyd", "tidy"):
+        page.wait_for_function("s => S.sol && S.sol.stage.startsWith(s)", arg=stage, timeout=120_000)
+        if stage == "lloyd":
+            assert page.inner_text("#msg") == "Moving the centres…"
+    assert re.search(r"round \d+ of \d+, \d+ s", page.inner_text("#progress"))
+    waited = page.evaluate("""async () => { const t = performance.now(); $('stop').click(); while (S.running) await new Promise(r => setTimeout(r, 5)); return performance.now() - t; }""")
+    assert waited < 1500
+    assert page.inner_text("#msg") == "Stopped. Your map is as it was." and page.inner_text("#progress") == ""
+    assert page.evaluate("S.sol") is None and page.is_enabled("#quick")
+
+
+def test_a_map_with_unequal_districts_is_called_not_balanced(visit):  # noqa: F811
+    """Fifteen districts drawn by hand, the last one far too small, and no movement allowed."""
+    page = visit("draw/?state=OH")
+    page.evaluate("""() => { const P = S.prep; for (let u = 0; u < P.n; u++) S.labels[u] = S.officialLabels[u];
+      const small = S.officialLabels[0]; for (let u = 0, left = 200; u < P.n && left; u++) if (S.labels[u] === small && u % 2) { S.labels[u] = (small + 1) % S.k; left--; } refreshAll(); }""")
+    page.evaluate("$('budget').value = 0; $('budget').dispatchEvent(new Event('input'))")
+    r = recount("OH", solve(page, "#improve"))
+    assert r["worst_deviation_pct"] > 1 and r["all_in_one_piece"]
+    assert page.inner_text("#msg") == f"Not balanced: a district is {r['worst_deviation_pct']:.1f}% off an equal share. The movement budget is used up; raise it and try again."
+    mine, solver, official = score(page, "Worst population deviation")
+    assert mine.endswith("not balanced") and solver.endswith("not balanced") and "balanced" not in official
 
 
 def test_a_district_drawn_with_the_keyboard_alone(visit):  # noqa: F811
