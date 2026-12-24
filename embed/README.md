@@ -108,4 +108,4 @@ If your site sets a CSP, the framed pages need:
 
 - Sizes: `site/` is 42.4 MB, of which `site/data/` is 39.3 MB. Toy pages are 0.2 MB (fair-lines), 0.9 MB (draw, includes Pennsylvania) and 0.6 MB (regions).
 - Deep links: `fair-lines/#PA` opens a state (any two-letter code); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no fetch.
-- Refresh after an upstream change: `python scripts/sync_from_research.py /path/to/SegmentAnyMesh`, then `python scripts/verify_site.py`.
+- After a change to `site/`, run `python scripts/verify_site.py`.

@@ -1,6 +1,6 @@
 # Redistricting Constitution
 
-**Version**: 1.1.0  
+**Version**: 2.0.0  
 **Ratification Date**: 2026-12-12  
 **Last Amended**: 2026-12-24  
 **Status**: Ratified
@@ -47,11 +47,13 @@ Every data source MUST be listed with its vintage and provenance in the toy's `S
 
 ---
 
-## Principle V — Synced Files Are Edited Upstream
+## Principle V — This Repository Is the Source
 
-Files copied by `scripts/sync_from_research.py` MUST be edited in SegmentAnyMesh, not here, until migration is complete. The sync MUST stay idempotent and record the source commit in `site/SYNC.json`.
+The solver package, the toy pages and the site data MUST be edited here. Nothing MAY copy over them from SegmentAnyMesh. `site/SYNC.json` records the commit of the last copy and MUST stay as it is.
 
-**Rationale**: Editing generated copies makes them diverge from the research source.
+The scripts that build the site data (`build_*.py`) are still in SegmentAnyMesh. Until they move here, new output from them MUST arrive as a reviewed change that keeps the fixes made here.
+
+**Rationale**: Fixes land here. A copy from the old source would overwrite them without a warning.
 
 ---
 
