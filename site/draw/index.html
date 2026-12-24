@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load) or ?data-base=, default ../data/ */var __RD_DATA_BASE=(function(){var b=window.REDISTRICTING_DATA_BASE;try{var q=new URLSearchParams(location.search).get("data-base");if(q)b=q}catch(e){}b=b||"../data/";return /\/$/.test(b)?b:b+"/"})();</script>
+<meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load by the page itself), default ../data/. Never read it from the URL: a link could then load data from any host. */var __RD_DATA_BASE=(function(b){return /\/$/.test(b)?b:b+"/"})(window.REDISTRICTING_DATA_BASE||"../data/");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Draw Your Own Districts</title>
 <style>
@@ -1764,6 +1764,8 @@ td.best { color: var(--ok-ink); font-weight: 600; }
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+/* Data values that go into HTML pass through this. */
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const DE = window.DistrictEngine, DX = window.DrawEngine;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function hexRGB(h) { h = h.replace('#', ''); const v = parseInt(h, 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
@@ -2107,7 +2109,7 @@ function refreshSide() {
     const pp = rasterPP(lab)[0];
     $('propinfo').innerHTML = `<b>${fmtInt(r.pop)}</b> people (${fmtPct(dev)} of quota) &middot; ${r.units.length} block groups<br>${cs.size} count${cs.size === 1 ? 'y' : 'ies'} touched &middot; PP ${isNaN(pp) ? '–' : pp.toFixed(2)}` +
       (r.exhausted ? '<br><span class="badge bad">ran out of room: add a point or relax the county rule</span>' : '') +
-      (r.splits.length ? '<br><span class="warn">splits ' + r.splits.map(s => S.ctyName[s.c] + ' Co. (' + Math.round(100 * s.inPop / s.total) + '% of its free people)').join(', ') + (S.countyMode === 'whole' ? ': no whole-county combination fits the quota' : '') + '</span>' : '<br>' + r.wholeCounties + ' whole count' + (r.wholeCounties === 1 ? 'y' : 'ies') + ', no splits');
+      (r.splits.length ? '<br><span class="warn">splits ' + r.splits.map(s => esc(S.ctyName[s.c]) + ' Co. (' + Math.round(100 * s.inPop / s.total) + '% of its free people)').join(', ') + (S.countyMode === 'whole' ? ': no whole-county combination fits the quota' : '') + '</span>' : '<br>' + r.wholeCounties + ' whole count' + (r.wholeCounties === 1 ? 'y' : 'ies') + ', no splits');
     $('propbar').innerHTML = barHTML(r.pop, q, S.tol, ok);
   }
   for (const key of ['state', 'geo', 'cz']) { const x = st.cross[key]; $('cx-' + key).textContent = x.total ? x.districts + ' cross' : (key === 'state' && !S.multiState ? 'one state' : 'none here'); }
@@ -2154,7 +2156,7 @@ function refreshScore() {
   $('s-sol').textContent = S.sol ? SOLNAME[S.sol.mode] : 'Solver from your map';
   $('v-sol').textContent = $('s-sol').textContent;
   const el = S.data.elections[S.el];
-  $('scorenote').innerHTML = `Votes: ${el.label} two-party, block-group estimates; seats are won districts with no swing. Compactness is measured on a 640 px raster (ragged block-group borders read low; compare columns, not states).`;
+  $('scorenote').innerHTML = `Votes: ${esc(el.label)} two-party, block-group estimates; seats are won districts with no swing. Compactness is measured on a 640 px raster (ragged block-group borders read low; compare columns, not states).`;
 }
 
 function refreshAll() { refreshSide(); S.stats.off = S.stats.off || statsFor(S.officialLabels, S.k); refreshScore(); render(); }
@@ -2340,7 +2342,7 @@ function build() {
   if (!S.R) S.R = buildRaster(S.data, 640, 1, 720);
 }
 function init(data) {
-  S.data = data; S.prep = DE.prepare(data); S.k = data.seats; S.ideal = S.prep.totalPop / S.k;
+  S.data = data; S.prep = DE.prepare(data); S.k = data.seats | 0; S.ideal = S.prep.totalPop / S.k;
   S.layers = data.layers || null; S.multiState = !!(data.ustate && data.states && data.states.length > 1);
   DX.attachLayers(S.prep, data, S.layers); S.pprep = DX.penalize(S.prep, S.lam);
   S.uCz = S.layers && S.layers.cz ? Int32Array.from(data.cty, c => S.layers.cz[c]) : null;
@@ -2354,7 +2356,7 @@ function init(data) {
   S.officialLabels = Int32Array.from(data.current);
   S.officialColors = greedyColors(S.officialLabels, new Array(S.k).fill(-1));
   const keys = Object.keys(data.elections); S.el = keys.includes('pres2024') ? 'pres2024' : keys[keys.length - 1];
-  $('el').innerHTML = keys.map(k => `<option value="${k}" ${k === S.el ? 'selected' : ''}>${data.elections[k].label}</option>`).join('');
+  $('el').innerHTML = keys.map(k => `<option value="${esc(k)}" ${k === S.el ? 'selected' : ''}>${esc(data.elections[k].label)}</option>`).join('');
   $('sub').textContent = `${data.name}: ${S.k} districts, ${fmtInt(S.prep.totalPop)} people, ${fmtInt(S.prep.n)} block groups. One district is ${fmtInt(S.ideal)} people.`;
   document.title = 'Draw Your Own Districts: ' + data.name;
   build(); setView('mine', true); S.stats.off = null; refreshAll();
@@ -2384,7 +2386,7 @@ function wire() {
 }
 async function boot() {
   wire();
-  const qs = new URLSearchParams(location.search), q = qs.get('state'), qr = qs.get('region');
+  const qs = new URLSearchParams(location.search), code = name => (/^[a-z]{2}$/i.exec(qs.get(name) || '') || [null])[0], q = code('state'), qr = code('region');
   let data = JSON.parse($('state-data').textContent || 'null');
   if (qr && (!data || data.abbr !== qr.toUpperCase() + '+')) {
     try { data = await (await fetch(__RD_DATA_BASE + 'regions/' + qr.toUpperCase() + '.json')).json(); } catch (e) { log('could not load region ' + qr + ': ' + e.message); }

@@ -21,14 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BYTES = 50 * 1024 * 1024
 
-# Every page that fetches data resolves it against one base: window.REDISTRICTING_DATA_BASE, else ?data-base=, else ../data/
+# Every page that fetches data resolves it against one base: window.REDISTRICTING_DATA_BASE, else ../data/
 # (relative to the page, so the whole site/ folder works under any subpath). Inserted right after the first <meta charset>.
 ICON = '<link rel="icon" href="data:,">'  # no implicit /favicon.ico request (a root-relative URL that 404s under a subpath)
 CONFIG_SNIPPET = (
-    ICON + '<script>/* data base: window.REDISTRICTING_DATA_BASE (set before load) or ?data-base=, default ../data/ */'
-    'var __RD_DATA_BASE=(function(){var b=window.REDISTRICTING_DATA_BASE;'
-    'try{var q=new URLSearchParams(location.search).get("data-base");if(q)b=q}catch(e){}'
-    'b=b||"../data/";return /\\/$/.test(b)?b:b+"/"})();</script>'
+    ICON + '<script>/* data base: window.REDISTRICTING_DATA_BASE (set before load by the page itself), default ../data/. '
+    'Never read it from the URL: a link could then load data from any host. */'
+    'var __RD_DATA_BASE=(function(b){return /\\/$/.test(b)?b:b+"/"})(window.REDISTRICTING_DATA_BASE||"../data/");</script>'
 )
 CHARSET = '<meta charset="utf-8">'
 
@@ -44,17 +43,40 @@ DRAW_FETCHES = [
     ("fetch('layers/' + ", "fetch(__RD_DATA_BASE + 'layers/' + "),
 ]
 
+# Names and labels from the data files go into the pages as text, never as HTML. (upstream string, replacement); each must
+# occur exactly once.
+ESC = ('\n/* Data values that go into HTML pass through this. */\n'
+       'const esc = (v) => String(v).replace(/[&<>"\']/g, (c) => "&#" + c.charCodeAt(0) + ";");')
+FAIR_LINES_SAFE = [
+    ('const $ = (id) => document.getElementById(id);', 'const $ = (id) => document.getElementById(id);' + ESC),
+    ('${cty0 && cty0.name ? cty0.name + " County" : ""}', '${cty0 && cty0.name ? esc(cty0.name) + " County" : ""}'),
+    ('${cty && cty.name ? cty.name + " County" : ""}', '${cty && cty.name ? esc(cty.name) + " County" : ""}'),
+    ('name = S.us.states[S.data.abbr].name;', 'name = esc(S.us.states[S.data.abbr].name);'),
+]
+DRAW_SAFE = [
+    ('const $ = id => document.getElementById(id);', 'const $ = id => document.getElementById(id);' + ESC),
+    ("r.splits.map(s => S.ctyName[s.c] + ' Co. (", "r.splits.map(s => esc(S.ctyName[s.c]) + ' Co. ("),
+    ('Votes: ${el.label} two-party', 'Votes: ${esc(el.label)} two-party'),
+    ('S.k = data.seats;', 'S.k = data.seats | 0;'),
+    ('<option value="${k}" ', '<option value="${esc(k)}" '),
+    ('${data.elections[k].label}</option>', '${esc(data.elections[k].label)}</option>'),
+    # Only a two-letter code goes into a data path; any other text could point the request at another file.
+    ("q = qs.get('state'), qr = qs.get('region');",
+     "code = name => (/^[a-z]{2}$/i.exec(qs.get(name) || '') || [null])[0], q = code('state'), qr = code('region');"),
+]
+
 
 def with_icon(html: str) -> str:
     assert CHARSET in html, "no <meta charset>; update sync script"
     return html.replace(CHARSET, CHARSET + ICON, 1)
 
 
-def with_data_base(html: str, fetches) -> str:
-    """Route a page's data fetches through the data-base config. Fails loudly if upstream strings changed (upstream-string guard)."""
+def with_data_base(html: str, edits) -> str:
+    """Route a page's data fetches through the data-base config and escape its data text. Fails loudly if upstream strings
+    changed (upstream-string guard)."""
     assert html.count(CHARSET) >= 1, "no <meta charset> to anchor the data-base config; update sync script"
-    for old, new in fetches:
-        assert html.count(old) == 1, f"upstream fetch string changed or duplicated ({old!r} x{html.count(old)}); update sync script"
+    for old, new in edits:
+        assert html.count(old) == 1, f"upstream string changed or duplicated ({old!r} x{html.count(old)}); update sync script"
         html = html.replace(old, new)
     return html.replace(CHARSET, CHARSET + CONFIG_SNIPPET, 1)
 
@@ -117,13 +139,13 @@ def main():
     engine = (toy / "engine" / "engine.js").read_text()
     assert "/*ENGINE*/" in page
     html = page.replace("/*ENGINE*/", engine.replace("</script", "<\\/script"))
-    put(ROOT / "site/fair-lines/index.html", with_data_base(html, FAIR_LINES_FETCHES).encode(), dry)
+    put(ROOT / "site/fair-lines/index.html", with_data_base(html, FAIR_LINES_FETCHES + FAIR_LINES_SAFE).encode(), dry)
     # shared data: one place, site/data/ (top level only here; layers/ and regions/ are mirrored separately below)
     mirror(toy / "data", ROOT / "site/data", "*.json", dry, recursive=False)
 
     # draw: its constraint layers and region maps live under site/data/ too
     dhtml = (draw / "draw.html").read_text()
-    put(ROOT / "site/draw/index.html", with_data_base(dhtml, DRAW_FETCHES).encode(), dry)
+    put(ROOT / "site/draw/index.html", with_data_base(dhtml, DRAW_FETCHES + DRAW_SAFE).encode(), dry)
     for sub in ("layers", "regions"):
         if (draw / sub).is_dir():
             mirror(draw / sub, ROOT / "site/data" / sub, "*.json", dry)

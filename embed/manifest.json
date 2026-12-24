@@ -2,11 +2,10 @@
   "schema": 1,
   "repo": "https://github.com/domattioli/redistricting",
   "root": "site/",
-  "notes": "Copy site/ as a unit. All URLs inside are relative, so any mount path works. Every toy reads data from <data-base>, resolved as: ?data-base= query param, else window.REDISTRICTING_DATA_BASE, else ../data/ . Absolute (CDN) bases need CORS (jsDelivr sends Access-Control-Allow-Origin: *).",
+  "notes": "Copy site/ as a unit. All URLs inside are relative, so any mount path works. Every toy reads data from <data-base>, resolved as: window.REDISTRICTING_DATA_BASE, else ../data/ . The URL cannot change it. Absolute (CDN) bases need CORS (jsDelivr sends Access-Control-Allow-Origin: *).",
   "data_base": {
     "default": "../data/",
     "override_order": [
-      "?data-base=<url> query parameter",
       "window.REDISTRICTING_DATA_BASE (set before the page script runs)",
       "../data/"
     ],
@@ -74,8 +73,7 @@
         "site/fair-lines/#PA (open a state; any two-letter code)"
       ],
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed before the toy's own script, i.e. only for a toy page you serve yourself; inside an iframe use the query form",
-        "iframe_query": "site/fair-lines/index.html?data-base=https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
     },
@@ -135,8 +133,7 @@
         "site/draw/?region=PA"
       ],
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed before the toy's own script, i.e. only for a toy page you serve yourself; inside an iframe use the query form",
-        "iframe_query": "site/draw/index.html?data-base=https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
     },

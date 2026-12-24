@@ -4,8 +4,8 @@ Serves site/ under the SUBPATH /projects/redistricting/ (any request outside tha
 or a ../ escape in a page fails the test) and a second, CORS-enabled data-only server on another port.
 Checks, with zero console errors and zero 4xx/failed requests:
   subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions.
-  override run: window.REDISTRICTING_DATA_BASE (init script) and ?data-base= point fair-lines and draw at the second
-  server; the data requests really go there and none go to the first server's /data/.
+  override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
+  requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
 import functools, http.server, os, sys, threading
 from pathlib import Path
@@ -159,7 +159,7 @@ def main():
         # (a stray request would have been a 404 above; this makes the failure message explicit)
         check(all(u.startswith(base) or not u.startswith(origin) for u in all_reqs), "all same-origin requests are under " + PREFIX)
 
-        # ---- override: REDISTRICTING_DATA_BASE / ?data-base= -> second server on another port ----
+        # ---- override: REDISTRICTING_DATA_BASE -> second server on another port ----
         init = f"window.REDISTRICTING_DATA_BASE = {dorigin + '/'!r};"
         pg = page("fair-lines/#PA", init=init)
         pg.wait_for_selector("#btnGen:not([disabled])", timeout=60000)
@@ -176,16 +176,19 @@ def main():
               and not any("/data/" in u and u.startswith(origin) for u in pg.reqs), "override draw: OH.json + layers/OH.json from the second server")
         pg = page("draw/?state=OH&data-base=" + dorigin + "/")
         pg.wait_for_function("window.__ready === true", timeout=120000)
-        check(any(u == dorigin + "/OH.json" for u in pg.reqs) and not pg.errs, f"override draw: ?data-base= query param {pg.errs}")
+        check(not any(u.startswith(dorigin) for u in pg.reqs) and not pg.errs, f"draw: a ?data-base= link has no effect {pg.errs}")
 
         # ---- iframe recipes (embed/README.md): (a) same-origin copy of site/, (b) cross-origin host + data from another origin ----
         port = origin.rsplit(":", 1)[1]
-        for label, host, query in (("(a) same-origin", origin, ""), ("(b) cross-origin host + ?data-base=", f"http://localhost:{port}", "?data-base=" + dorigin + "/")):
+        for label, host, setting in (("(a) same-origin", origin, None), ("(b) cross-origin host + data from another origin", f"http://localhost:{port}", init)):
             url = host + "/host.html"
             pg = b.new_page(viewport={"width": 1100, "height": 900})
-            errs = []
+            errs, reqs = [], []
             watch(pg, errs)
-            srcs = [f"{origin}{PREFIX}fair-lines/{query}#PA", f"{origin}{PREFIX}draw/{query}{'&' if query else '?'}state=OH", f"{origin}{PREFIX}regions/"]
+            pg.on("request", lambda r: reqs.append(r.url))
+            if setting:  # the line that recipe (b) puts into the toy pages
+                pg.add_init_script(setting)
+            srcs = [f"{origin}{PREFIX}fair-lines/#PA", f"{origin}{PREFIX}draw/?state=OH", f"{origin}{PREFIX}regions/"]
             html = "".join(IFRAME.format(src=u, t="toy") for u in srcs)
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
@@ -202,6 +205,8 @@ def main():
             ended = solve(fl)
             pg.wait_for_timeout(1500)
             check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in sandbox='{SANDBOX}' {errs}")
+            data = [u for u in reqs if u.endswith(("/PA.json", "/OH.json"))]
+            check(data and all(u.startswith(dorigin if setting else origin) for u in data), f"iframe {label}: the map data comes from the right server")
             pg.close()
 
         b.close()

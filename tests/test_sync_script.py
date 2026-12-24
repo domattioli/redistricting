@@ -4,6 +4,7 @@ Every test copies the script into a temporary repository and runs it there as a 
 redistricting/ and docs/ are never written. Needs git; no network and no browser.
 """
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -15,6 +16,9 @@ from pathlib import Path
 import pytest
 
 REAL = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("sync_from_research", REAL / "scripts/sync_from_research.py")
+script = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(script)
 MIB = 1024 * 1024
 META = '<meta charset="utf-8">'
 GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
@@ -27,11 +31,13 @@ async function boot(abbr) {{
   await fetch("data/us_sizefn.json"); await fetch(`data/${{abbr}}.json`);
   await fetch("data/national.json"); await fetch("data/us.json");
 }}
+{chr(10).join(old for old, _ in script.FAIR_LINES_SAFE)}
 </script></body></html>
 """
 ENGINE = 'const Engine = { version: 7, html: "<script>x</script>" };\n'
 DRAW_PAGE = f"""<!doctype html><html><head>{META}<title>draw</title></head><body><script>
 fetch('regions/' + q + '.json'); fetch('../redistricting_toy/data/' + q + '.json'); fetch('layers/' + q + '.json');
+{chr(10).join(old for old, _ in script.DRAW_SAFE)}
 </script></body></html>
 """
 REGIONS_PAGE = f"<!doctype html><html><head>{META}<title>regions</title></head><body>caf\u00e9</body></html>\n"
@@ -211,6 +217,26 @@ def test_draw_page_reads_the_one_shared_data_folder(repo, upstream):
     assert html.index("var __RD_DATA_BASE") < html.index("fetch(")
 
 
+def test_pages_escape_data_text_and_never_read_the_data_base_from_the_url(repo, upstream):
+    assert sync(repo, upstream).returncode == 0
+    fair, draw = ((repo / f"site/{n}/index.html").read_text() for n in ("fair-lines", "draw"))
+    for html in (fair, draw):
+        assert "const esc = " in html and 'get("data-base")' not in html
+        assert 'window.REDISTRICTING_DATA_BASE||"../data/"' in html
+    assert "esc(cty0.name)" in fair and "esc(cty.name)" in fair and "esc(S.us.states[S.data.abbr].name)" in fair
+    assert "esc(S.ctyName[s.c])" in draw and "esc(el.label)" in draw and "esc(data.elections[k].label)" in draw
+    assert "qs.get('state')" not in draw and "q = code('state'), qr = code('region')" in draw
+
+
+@pytest.mark.parametrize("page, old", [("redistricting_toy/page.html", o) for o, _ in script.FAIR_LINES_SAFE]
+                         + [("redistricting_draw/draw.html", o) for o, _ in script.DRAW_SAFE])
+def test_a_changed_line_that_needs_escaping_aborts(repo, upstream, page, old):
+    replace_in(upstream / "research" / page, old, "/* gone */")
+    r = sync(repo, upstream)
+    assert r.returncode != 0 and "update sync script" in r.stderr
+    assert not (repo / "site/SYNC.json").exists()
+
+
 def test_regions_page_only_gains_an_icon(repo, upstream):
     assert sync(repo, upstream).returncode == 0
     icon = '<link rel="icon" href="data:,">'
@@ -233,11 +259,11 @@ def test_shipped_pages_are_reproduced_byte_for_byte(repo, upstream):
         ('fetch("data/us_sizefn.json")', 'fetch(__RD_DATA_BASE + "us_sizefn.json")'),
         ("fetch(`data/${abbr}.json`)", "fetch(`${__RD_DATA_BASE}${abbr}.json`)"),
         ('fetch("data/national.json")', 'fetch(__RD_DATA_BASE + "national.json")'),
-        ('fetch("data/us.json")', 'fetch(__RD_DATA_BASE + "us.json")')])
+        ('fetch("data/us.json")', 'fetch(__RD_DATA_BASE + "us.json")'), *script.FAIR_LINES_SAFE])
     draw = _unroute(shipped["draw"].replace(config, "", 1), [
         ("fetch('regions/' + ", "fetch(__RD_DATA_BASE + 'regions/' + "),
         ("fetch('layers/' + ", "fetch(__RD_DATA_BASE + 'layers/' + "),
-        ("fetch('../redistricting_toy/data/' + ", "fetch(__RD_DATA_BASE + ")])
+        ("fetch('../redistricting_toy/data/' + ", "fetch(__RD_DATA_BASE + "), *script.DRAW_SAFE])
     regions = shipped["regions"].replace('<link rel="icon" href="data:,">', "", 1)
     i = fair.rindex("<script>") + len("<script>")  # any piece of the page script can play the engine
     research = upstream / "research"
