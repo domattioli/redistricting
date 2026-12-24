@@ -34,7 +34,7 @@ Block-group adjacency graph, then a recursive coordinate bisection (RCB) seed, t
 
 ## What "fair" means here
 
-Equal population, contiguous, compact and county-respecting. No party, race or incumbent data enters the solver. Voting Rights Act compliance and communities of interest are out of scope.
+Equal population, contiguous, compact and county-respecting. No party, race or incumbent data enters the solver. Race data may be used to measure finished plans, never to draw or choose them. Voting Rights Act compliance and communities of interest are out of scope.
 
 ## Data
 

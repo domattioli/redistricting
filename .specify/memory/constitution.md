@@ -1,8 +1,8 @@
 # Redistricting Constitution
 
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Ratification Date**: 2026-12-12  
-**Last Amended**: 2026-12-12  
+**Last Amended**: 2026-12-24  
 **Status**: Ratified
 
 ---
@@ -17,7 +17,9 @@ Redistricting builds fair-lines toys: equal-population, contiguous, compact dist
 
 The solver MUST optimize equal population, contiguity, compactness and county respect only. No party, race or incumbent data MAY enter the solver. Voting Rights Act compliance and communities of interest are out of scope and MUST be stated so.
 
-**Rationale**: README "What fair means here" fixes this definition.
+Race data MAY be used to measure finished plans. It MUST NOT influence which plan is drawn, refined or chosen. Every such measurement MUST name its data source and vintage, and MUST NOT be presented as a finding on Voting Rights Act compliance.
+
+**Rationale**: README "What fair means here" fixes this definition. Measuring a finished plan shows an effect of the party-blind and race-blind method; it does not change the method.
 
 ---
 
