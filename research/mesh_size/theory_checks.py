@@ -1,29 +1,38 @@
 """Small checks behind docs/mesh-size/theory.md. No solver settings are tuned here.
 
-    python research/mesh_size/theory_checks.py price            # one of: price, cuts, fit, cvt, map, front
+    python research/mesh_size/theory_checks.py price            # or seed_cells, cuts, fit, cvt, map, front
     python research/mesh_size/theory_checks.py price --states WI,CO --out price.csv
 
 * ``price``: how much longer does a border get when it must follow whole elements? Random strips are laid over a
   state, and the shortest cut from one side of a strip to the other (maximum flow, km of real border) is computed
-  twice: on block groups and on elements. Elements differ in the size rule and in the lines they may not cross; all
-  variants have the same number of elements. No districts are drawn, so no solver takes part. ``price`` adds up km over
+  twice: on block groups and on elements. The elements are the ones that districts are made of
+  (``elements.build_elements``). They differ in the size rule and in whether they may cross county lines; all variants
+  have about the same number of elements. No districts are drawn, so no solver takes part. ``price`` adds up km over
   whole strips, so long borders in the country count most (as in total border length). ``price_per_district`` averages
   over squares of district size around random people, so every district counts the same (as in mean compactness).
-  ``no_cut_possible`` is the share of these squares where elements are so large that one side has none of its own.
+  In both, an element belongs to a fixed side when its middle lies there. It may carry a few block groups from one
+  fixed side to the other, so a ratio can fall a little below 1. ``price_strict`` does not allow that: it is
+  ``price_per_district`` over the squares where no element touches both fixed sides (``strict_share`` of them).
+* ``seed_cells``: the same prices for simple elements that ignore the length of real borders (nearest-seed cells), with
+  many more lines and size rules. Elements that ignore border lengths gain more from any line, so these numbers are
+  upper bounds for the elements of ``price``.
 * ``cuts``: which kinds of line does the shortest cut on block groups follow, compared with their share in the strip?
 * ``fit``: how well does the size function foretell the size of real equal-people districts, for several smoothing
   lengths, and how much of that size is fixed by the place?
 * ``cvt``: people per cell of centroidal Voronoi cells with the density rho and rho^2.
 * ``map``: districts drawn on a density-equalising map. ``front``: districts drawn one after another from the edge.
 
-The states are the tuning states of the study. Other states are held out and need ``--held-out``.
+The states are the tuning states of the study. The held-out states run only ``price``, only with ``--held-out`` and the
+SHA-256 of the reviewed ``plan.md``, and only when the code of the study is committed as it is.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from scipy import sparse
@@ -35,7 +44,9 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from redistricting.solver import lloyd_power  # noqa: E402
 from research.mesh_size.common import finish, load, score  # noqa: E402
+from research.mesh_size.elements import build_elements, loads  # noqa: E402
 from research.mesh_size.fields import LINES, density, lines, links, size_field, unit_size  # noqa: E402
+from research.mesh_size.run import PLAN, commit_now, heldout_states  # noqa: E402
 
 TUNING = ("PA", "WI", "CO", "LA", "MA")
 
@@ -73,16 +84,23 @@ def windows(state, count, seed=5):
     return found
 
 
-def shortest_cut(state, x, half, element=None, units=None):
+def shortest_cut(state, x, half, element=None, units=None, strict=False):
     """``(km, side)`` of the shortest cut that keeps ``x > half`` apart from ``x < -half`` and elements whole.
 
-    ``units`` limits the cut to a part of the state; the rest of the state does not exist then.
+    ``units`` limits the cut to a part of the state; the rest of the state does not exist then. An element belongs to a
+    side when its middle lies there. With ``strict`` every single unit of a side stays there and takes its element along;
+    when an element has units on both sides, no cut is possible and the result is ``(nan, None)``.
     """
     element = np.arange(state.n) if element is None else element
     units = np.ones(state.n, bool) if units is None else units
     held = np.bincount(element, units)
     middle = np.bincount(element, np.where(units, x, 0)) / np.maximum(held, 1)
-    node = np.where(middle > half, 0, np.where(middle < -half, 1, 2 + np.arange(len(middle))))[element]
+    first, second = middle > half, middle < -half
+    if strict:
+        first, second = (np.bincount(element, units & (side * x > half)) > 0 for side in (1, -1))
+        if (first & second).any():
+            return np.nan, None
+    node = np.where(first, 0, np.where(second, 1, 2 + np.arange(len(middle))))[element]
     node = np.unique(np.r_[0, 1, node], return_inverse=True)[1][2:]
     pairs = np.vstack([state.edges, state.water_links])
     metres = np.r_[np.maximum(np.rint(1000 * state.border_km), 1), np.ones(len(state.water_links))]
@@ -126,8 +144,52 @@ def elements(state, h, count, rng, toll=None, border=0.0, rounds=6):
     return element
 
 
+def district_elements(state, h, count, county_lines, seeds, border_lengths=True):
+    """The elements that districts are made of, for several seeds, with the load scaled until there are ``count``.
+
+    Without ``border_lengths`` the builder sees every real border as equally long.
+    """
+    if not border_lengths:
+        state = SimpleNamespace(**{**vars(state), "border_km": np.ones_like(state.border_km)})
+    load, times, best = loads(state, h), 1.0, (np.inf, 1.0)
+    for _ in range(8):
+        found = int(build_elements(state, times * load, seeds[0], county_lines).max()) + 1
+        best = min(best, (abs(found / count - 1), times))
+        if best[0] <= 0.01:
+            break
+        times *= (count / found) ** 0.8  # a little less than the full step, so that it does not swing
+    times = best[1]
+    return [build_elements(state, times * load, seed, county_lines) for seed in seeds]
+
+
 def price(state, sizes=(30, 100), seeds=3, count=24):
-    """Shortest cut on elements divided by shortest cut on block groups, one row per variant."""
+    """The price of the elements that districts are made of: three size rules, with and without county lines."""
+    half = 0.35 * np.sqrt(state.area_km2.sum() / state.k)
+    lay = strips(state, count, half)
+    free = sum(shortest_cut(state, x, half)[0] for x in lay)
+    local = [(inside, x, wide, shortest_cut(state, x, wide, units=inside)[0]) for inside, x, wide in windows(state, 3 * count)]
+    for m in sizes:
+        people = size_field(state, per_district=m, g=None)
+        fields = {"people": people, "even+cap": size_field(state, {}, per_district=m, g=None, most_people=0.1),
+                  "even": size_field(state, {}, per_district=m, g=None), "people, border lengths ignored": people}
+        rows, strict = [], []
+        for size, h in fields.items():
+            for line in ("-", "county"):
+                built = district_elements(state, h, m * state.k, line == "county", range(seeds), "ignored" not in size)
+                near = np.array([[shortest_cut(state, x, wide, e, inside)[0] / km for inside, x, wide, km in local] for e in built])
+                strict.append([[shortest_cut(state, x, wide, e, inside, True)[0] / km for inside, x, wide, km in local] for e in built])
+                rows.append({"state": state.abbr, "elements_per_district": m, "size": size, "not_crossed": line,
+                             "price": np.mean([sum(shortest_cut(state, x, half, e)[0] for x in lay) / free for e in built]),
+                             "price_per_district": np.exp(np.log(near[near > 0]).mean()), "no_cut_possible": np.mean(near == 0),
+                             "largest_element": np.mean([np.bincount(e, state.pop).max() / state.target for e in built]),
+                             "elements": np.mean([e.max() + 1.0 for e in built])})
+        possible = ~np.isnan(strict[:4]).any(axis=(0, 1))  # with equal people and with even size up to the limit
+        for row, near in zip(rows, np.array(strict)):
+            yield row | {"price_strict": np.exp(np.nanmean(np.log(near[:, possible]))), "strict_share": possible.mean()}
+
+
+def seed_cells(state, sizes=(30, 100), seeds=3, count=24):
+    """The price of simple nearest-seed elements, one row per variant."""
     half = 0.35 * np.sqrt(state.area_km2.sum() / state.k)
     lay = strips(state, count, half)
     free = sum(shortest_cut(state, x, half)[0] for x in lay)
@@ -321,22 +383,43 @@ def front_route(state, seeds=12):
     yield from routes(state, lambda seed: front(state, seed), seeds)
 
 
-CHECKS = {"price": price, "cuts": cuts, "fit": fit, "cvt": cvt, "map": map_route, "front": front_route}
+CHECKS = {"price": price, "seed_cells": seed_cells, "cuts": cuts, "fit": fit, "cvt": cvt, "map": map_route, "front": front_route}
+
+
+def plan_sha() -> str:
+    return hashlib.sha256(PLAN.read_bytes()).hexdigest() if PLAN.exists() else ""
+
+
+def guard(a, states):
+    """The held-out states are looked at once: by the check, the states and the version that plan.md names."""
+    if a.check != "price":
+        raise SystemExit("plan.md runs only the check price on held-out states")
+    if set(states) - set(heldout_states()):
+        raise SystemExit(f"not held-out states: {', '.join(sorted(set(states) - set(heldout_states())))}")
+    if not plan_sha() or a.plan_sha != plan_sha():
+        raise SystemExit("the held-out states need --plan-sha with the SHA-256 of the plan.md that was reviewed")
+    if not a.out or Path(a.out).exists():
+        raise SystemExit("a held-out run needs --out with a file that does not exist yet")
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Small checks behind docs/mesh-size/theory.md")
     p.add_argument("check", choices=CHECKS)
     p.add_argument("--states", default=",".join(TUNING))
-    p.add_argument("--held-out", action="store_true", help="allow states that are not tuning states")
+    p.add_argument("--held-out", action="store_true", help="run price on held-out states; needs --plan-sha and --out")
+    p.add_argument("--plan-sha", help="SHA-256 of the plan.md that was reviewed")
     p.add_argument("--out", help="write a CSV file")
     a = p.parse_args(argv)
     states = a.states.upper().split(",")
-    if not a.held_out and set(states) - set(TUNING):
+    if a.held_out:
+        guard(a, states)
+    elif set(states) - set(TUNING):
         p.error(f"{sorted(set(states) - set(TUNING))} are held out; --held-out allows them")
+    stamp = {"commit": commit_now(strict=a.held_out), "plan_sha": plan_sha()[:12]}
     rows = []
     for abbr in states:
         for row in CHECKS[a.check](load(abbr)):
+            row = row | stamp
             rows.append({k: f"{v:.4g}" if isinstance(v, float) else v for k, v in row.items()})
             print(*(f"{k}={v}" for k, v in rows[-1].items()), flush=True)
     if a.out:

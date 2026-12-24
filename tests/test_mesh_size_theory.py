@@ -58,12 +58,80 @@ def test_elements_keep_the_asked_number_and_do_not_cross_lines_with_a_toll(squar
     assert max(county) == 1
 
 
-def test_held_out_states_need_a_clear_word(monkeypatch, capsys):
+def test_a_strict_cut_keeps_every_unit_of_a_side(squares):
+    x = squares.xy_km[:, 0] - 9.5
+    whole = np.arange(squares.n)
+    assert tc.shortest_cut(squares, x, 4, whole, strict=True)[0] == pytest.approx(20)
+    # Columns 4 to 8 form one element. Its middle is not on a side, but its first units are on the fixed one.
+    wide = np.where((x > -6) & (x < -1), 0, whole + 1)
+    squares.border_km[(squares.xy_km[squares.edges] // 1)[:, :, 0].max(axis=1) == 4] = 0.1
+    wide = np.unique(wide, return_inverse=True)[1]
+    assert tc.shortest_cut(squares, x, 4, wide)[0] < tc.shortest_cut(squares, x, 4, wide, strict=True)[0]
+    both = np.where(squares.xy_km[:, 1] == 3, 0, whole + 1)
+    km, side = tc.shortest_cut(squares, x, 4, np.unique(both, return_inverse=True)[1], strict=True)
+    assert np.isnan(km) and side is None
+
+
+def test_the_price_uses_the_elements_of_the_districts(squares, monkeypatch):
+    seen = []
+    real = tc.build_elements
+    monkeypatch.setattr(tc, "build_elements", lambda state, load, seed, county: seen.append(county) or real(state, load, seed, county))
+    monkeypatch.setattr(tc, "elements", lambda *a, **k: pytest.fail("the price of seed cells"))
+    rows = list(tc.price(squares, sizes=(10,), seeds=2, count=4))
+    assert [(r["size"], r["not_crossed"]) for r in rows] == [(s, c) for s in ("people", "even+cap", "even", "people, border lengths ignored") for c in ("-", "county")]
+    assert set(seen) == {False, True}
+    assert all(r["elements"] == pytest.approx(40, rel=0.1) for r in rows)
+    assert all(r["price_strict"] >= 1 for r in rows)
+
+
+def test_county_lines_do_not_bring_more_elements(squares):
+    x, y = squares.xy_km.astype(int).T
+    starts = [0, 3, 5, 6, 10, 12, 17]  # columns of uneven width, in two rows: 14 counties
+    squares.county = np.searchsorted(starts, x, side="right") + 10 * (y >= 7)
+    h = np.full(squares.n, 5.0)  # 16 elements, but rounding up in small counties makes more
+    free = tc.build_elements(squares, tc.loads(squares, h), 0, True).max() + 1
+    built = tc.district_elements(squares, h, 16, True, range(2))
+    assert free > 17
+    assert [e.max() + 1 for e in built] == [16, 16]
+
+
+def test_the_builder_can_be_made_blind_to_border_lengths(squares):
+    h = np.full(squares.n, 5.0)
+    blind = tc.district_elements(squares, h, 16, False, [0], border_lengths=False)[0]
+    squares.border_km = np.random.default_rng(0).uniform(0.1, 1.9, len(squares.edges))
+    assert np.array_equal(tc.district_elements(squares, h, 16, False, [0], border_lengths=False)[0], blind)
+    seeing = tc.district_elements(squares, h, 16, False, [0])[0]
+    i, j = squares.edges.T
+    assert squares.border_km[seeing[i] != seeing[j]].sum() < squares.border_km[blind[i] != blind[j]].sum()
+
+
+HELD_OUT = ["price", "--held-out", "--states", "TX"]
+
+
+@pytest.mark.parametrize("args, message", [
+    (["price", "--states", "WI,TX"], "held out"),
+    (["cuts", *HELD_OUT[1:], "--plan-sha", "SHA", "--out", "new.csv"], "only the check price"),
+    ([*HELD_OUT[:3], "WI", "--plan-sha", "SHA", "--out", "new.csv"], "not held-out states: WI"),
+    ([*HELD_OUT, "--out", "new.csv"], "--plan-sha"),
+    ([*HELD_OUT, "--plan-sha", "0" * 64, "--out", "new.csv"], "--plan-sha"),
+    ([*HELD_OUT, "--plan-sha", "SHA"], "--out"),
+    ([*HELD_OUT, "--plan-sha", "SHA", "--out", "old.csv"], "--out"),
+    ([*HELD_OUT, "--plan-sha", "SHA", "--out", "new.csv"], "commit these files"),
+])
+def test_held_out_states_need_the_reviewed_plan(args, message, monkeypatch, capsys, tmp_path):
+    def commit_now(strict):
+        raise SystemExit("commit these files") if strict else AssertionError("not strict")
+
+    monkeypatch.chdir(tmp_path)
+    Path("plan.md").write_text("plan", encoding="utf-8")
+    Path("old.csv").write_text("", encoding="utf-8")
+    monkeypatch.setattr(tc, "PLAN", Path("plan.md"))
+    monkeypatch.setattr(tc, "commit_now", commit_now)
+    monkeypatch.setattr(tc, "heldout_states", lambda: ["TX"])
     monkeypatch.setattr(tc, "load", lambda abbr: pytest.fail("a held-out state was read"))
     with pytest.raises(SystemExit) as stop:
-        tc.main(["price", "--states", "WI,TX"])
-    assert stop.value.code == 2
-    assert "held out" in capsys.readouterr().err
+        tc.main([tc.plan_sha() if a == "SHA" else a for a in args])
+    assert message in f"{stop.value} {capsys.readouterr().err}"
 
 
 def test_a_map_of_even_density_stays_as_it_is(squares):
