@@ -278,6 +278,12 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 }
 @media (max-width: 520px) { .toolbar.first .btn.go { flex: 1 1 100%; min-height: 48px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+/* On a phone the zoom buttons stand below the map, so they hide no part of it. */
+@media (max-width: 600px) {
+  .stage, .natstage { overflow: visible; margin-bottom: 54px; }
+  .zoomctl { top: auto; bottom: -50px; right: 0; flex-direction: row; }
+  .zoomctl button { width: 52px; } .zoomctl button + button { border-top: 0; border-left: 1px solid var(--rule); }
+}
 </style><link rel="stylesheet" href="../skin.css">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 
@@ -2822,7 +2828,7 @@ const STAGE_TEXT = { seed: "start", lloyd: "centres", balance: "balance", contig
 const STAGE_PART = { seed: [0, .02], lloyd: [.02, .3], balance: [.32, .04], contiguity: [.36, .02], refine: [.38, .07], tidy: [.45, .55] };      // [start, length] on the progress bar
 const mostSeats = () => Math.max(1, Math.min(60, Math.floor(S.data.n / 20)));
 /* k whole districts with about equal people, at once: on screen until the solver has something better */
-function firstCut(k) { return k === 1 ? new Int32Array(S.data.n) : DistrictEngine.repair(S.prep, DistrictEngine._internal.rcb(S.prep, k).labels, k); }
+function firstCut(k) { return k === 1 ? new Int32Array(S.data.n) : DistrictEngine.repair(S.prep, DistrictEngine._internal.rcb(S.prep, k), k); }
 function endRun() {
   if (S.runner) { clearTimeout(S.runner.timer); S.runner = null; $("btnGen").textContent = "▶ Draw a new fair map"; $("genProg").classList.remove("on"); $("genBar").style.width = "0"; $("lcSlider").disabled = !S.lc; }
   S.seedDots = null; S.trail = null;
@@ -2976,6 +2982,10 @@ function rebalanceNow() {
     S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); renderScore(out.stats);
   });
 }
+function endPaint() {                                        // a stroke that changed nothing is no new map
+  const u = S.undo[S.data.abbr], was = u.at(-1); draw();
+  if (S.labels.every((l, i) => l === was.labels[i])) { u.pop(); commitMap(was.kind, was.seed); } else commitMap(S.edits);
+}
 function settleCentres() {                                   // the centre stays here: now take the time to make people equal
   const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined, evenOut: true });
   S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); commitMap("hand");
@@ -2996,7 +3006,7 @@ function onToolKey(e) {
   } else if (S.mode === "paint" && (way || e.key === " " || e.key === "Enter")) {
     e.preventDefault(); if (!S.brush) S.brush = V.toPx(S.centers[2 * S.paintD], S.centers[2 * S.paintD + 1]);
     if (way) { S.brush = moved(S.brush); drawOverlay(); return; }
-    keyEdit(() => { draw(); commitMap(S.edits); }); paintAt(...S.brush); scheduleDraw(true);
+    keyEdit(endPaint); paintAt(...S.brush); scheduleDraw(true);
   }
 }
 function onMove(e) {
@@ -3026,7 +3036,7 @@ function tipAt(e) {
 }
 function onUp() {
   if (drag !== null) { drag = null; $("stage").style.cursor = "grab"; say("Balancing…"); const data = S.data, labels = S.labels; setTimeout(() => { if (S.data === data && drag === null && !S.runner && S.labels === labels) settleCentres(); }, 20); }
-  if (painting) { painting = false; draw(); commitMap(S.edits); }
+  if (painting) { painting = false; endPaint(); }
 }
 
 /* ---------------- one country, no state lines ----------------
