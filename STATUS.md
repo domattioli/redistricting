@@ -19,11 +19,11 @@
 - Migration of code out of SegmentAnyMesh: the pages, data and solver package live here now. The builders (`build_*.py`), the benchmark and the research scripts have not moved yet.
 
 ## Known limits
-- Block-group resolution gives about 0.2% worst population deviation; the legal standard for congressional maps is 0 to 1 person (needs block-level data).
+- Block-group resolution gives up to 0.1% worst population deviation in the stored state plans; the legal standard for congressional maps is 0 to 1 person (needs block-level data).
 - Compactness in the draw tool is a raster estimate (640 px); compare columns within the tool, not against the Python audit.
 - Results are single-seed; multi-seed runs are pending.
 - Election data vintage: 2016 and 2020 are sub-county estimates on 2010 geography carried to 2020 block groups; 2024 is a county-level swing applied to the 2020 pattern, not precinct data.
-- Official districts are assigned to block groups by centre point, so the official map is only within about 2% of equal on these units.
+- Official districts are assigned to block groups by centre point, so the official map looks less equal than it is on these units: 0.6% off on average, up to 3.1% (New York), and in 22 of 44 states not in one piece. Checked in Illinois, New Mexico, Colorado and Arizona: the breaks come from the units, not from the official maps.
 
 ## Negative result
 Density-adapted meshing (a population-size-function triangle mesh partitioned with METIS) did not help: plans were less compact than partitioning the block-group graph directly, in every state tested. Boundary-length edge weighting did help (about +0.07 Polsby-Popper), and it works on the block-group graph without any mesh.

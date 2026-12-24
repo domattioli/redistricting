@@ -29,8 +29,10 @@ def test_every_state_with_two_or_more_districts_has_solver_maps():
     assert STORED == sorted(d["abbr"] for d in states if (d.get("seats") or 0) > 1)
 
 
+# These maps were drawn on the triangulation of block-group centres (`edges`), and this test counts on that list.
+# On real borders 168 of the 264 maps have a district in more than one piece: see docs/STAPLE.md.
 @pytest.mark.parametrize("st", STORED)
-def test_stored_solver_maps_are_whole_balanced_and_connected(st):
+def test_stored_solver_maps_are_whole_balanced_and_connected_on_the_triangulation(st):
     d = site(st)
     n, k, pop = d["n"], d["seats"], np.asarray(d["pop"], float)
     a, b = np.asarray(d["edges"]).reshape(-1, 2).T
