@@ -6,8 +6,9 @@ or peer reviewed. Who the authors would be is for the repository owner and the c
 Files: this page, [pilot-plan.md](pilot-plan.md) (written and pushed before the pilot ran),
 [pilot-result.md](pilot-result.md), [sources.md](sources.md) (every source, and what it says).
 
-"Neutral baseline" below means a large set of computer-drawn maps that use only population, contiguity, compactness and
-sometimes counties. An official map is called unusual when few maps in that set give the same number of seats.
+"Neutral baseline" below means a large set of computer-drawn maps that use only population, districts in one piece,
+compactness and sometimes counties. "In one piece" always depends on a list of neighbours, so these pages name the list
+each time: Census borders with water links, or the triangulation of centre points. An official map is called unusual when few maps in that set give the same number of seats.
 
 ## Question 1. Does the choice of neutral rules decide which maps look unusual?
 
@@ -47,6 +48,10 @@ a triangulation of centre points.
 - **Venue.** Statistics and Public Policy, which published the Alaska study.
 - **The co-worker's part.** The finding that started it: 24% of this site's neighbour links are not shared borders, and
   the baseline seemed to move in some states (pull request #3). Also the true-border list used here as the reference.
+  The co-worker also first reported what it does to finished maps. The maps this site's first solver stored are all in
+  one piece on the triangulation of centre points. On Census borders with water links, 149 of their 429 districts are in
+  several pieces, in 29 of the 44 states with more than one seat. An independent count
+  ([../../tests/recount.py](../../tests/recount.py)) gives the same numbers.
 
 ## Question 3. When neutral maps agree about a place, how sure is that?
 
