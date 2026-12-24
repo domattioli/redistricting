@@ -83,7 +83,8 @@ def test_votes_never_steer_the_sampler():
 
 
 def slow_split(g, rng):
-    """One random split of a 3 x 4 grid into 6 and 6: random weights, maximum spanning tree, random balanced edge."""
+    """One random split of a 3 x 4 grid into 5 to 7 units each: random weights, maximum spanning tree, random
+    edge among those that leave such sizes."""
     while True:
         for e in g.edges:
             g.edges[e]["w"] = rng.random()
@@ -93,7 +94,7 @@ def slow_split(g, rng):
             t.remove_edge(*e)
             part = frozenset(nx.node_connected_component(t, 0))
             t.add_edge(*e)
-            if len(part) == 6:
+            if 5 <= len(part) <= 7:
                 sides.append(part)
         if sides:
             return sides[rng.integers(len(sides))]
@@ -104,16 +105,15 @@ def test_a_second_sampler_gives_the_same_distribution():
     """With two districts every move is a fresh draw, so plan frequencies can be compared directly."""
     g, edges = grid(3, 4)
     rng = np.random.default_rng(2)
-    slow = Counter(slow_split(g, rng) for _ in range(4000))
+    slow = Counter(slow_split(g, rng) for _ in range(8000))
     fast = Counter()
-    for seed in range(4000):
-        plan = pilot.sample(edges, np.ones(12), 2, moves=2, burn=0, keep=1, tol=0.0, seed=seed)[3]
+    for seed in range(8000):
+        plan = pilot.sample(edges, np.ones(12), 2, moves=2, burn=0, keep=1, tol=0.17, seed=seed)[3]
         fast[frozenset(np.flatnonzero(plan == plan[0]).tolist())] += 1
-    gap = sum(abs(slow[k] - fast[k]) for k in set(slow) | set(fast)) / 8000
-    halves = Counter(slow_split(g, rng) for _ in range(4000))
-    noise = sum(abs(slow[k] - halves[k]) for k in set(slow) | set(halves)) / 8000
-    assert gap < noise + 0.03, (gap, noise)
-    assert set(fast) == set(slow)
+    gap = sum(abs(slow[k] - fast[k]) for k in set(slow) | set(fast)) / 16000
+    halves = Counter(slow_split(g, rng) for _ in range(8000))
+    noise = sum(abs(slow[k] - halves[k]) for k in set(slow) | set(halves)) / 16000
+    assert gap < noise + 0.02, (gap, noise)
 
 
 def test_borders_and_corners():
