@@ -117,6 +117,6 @@ If your site sets a CSP, the framed pages need:
 
 ## Notes
 
-- Sizes: `site/` is 60.8 MB, of which `site/data/` is 57.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
+- Sizes: `site/` is 60.7 MB, of which `site/data/` is 57.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
 - Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.

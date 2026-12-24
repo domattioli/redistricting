@@ -6,8 +6,9 @@ Checks, with zero console errors and zero 4xx/failed requests:
   subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions.
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
+--shots also renews the pictures in docs/img and site/img.
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
-import functools, http.server, os, re, sys, threading
+import functools, http.server, os, re, shutil, sys, threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -102,8 +103,6 @@ def main():
         for a in pg.query_selector_all("a.card"):
             href = a.get_attribute("href")
             check((SITE / href / "index.html").exists() or (SITE / href).exists(), f"landing link {href} resolves")
-        if SHOTS:
-            pg.screenshot(path=str(ROOT / "docs/img/landing.png"), full_page=True)
 
         # fair-lines: PA solve
         pg = page("fair-lines/#PA")
@@ -140,11 +139,25 @@ def main():
             pg.keyboard.press("Enter")
         used = pg.evaluate("new Set(Array.from(S.labels).filter(l => l >= 0)).size")
         check(used == 3, f"draw: 3 districts accepted (got {used})")
+        if SHOTS:
+            pg.screenshot(path=str(ROOT / "docs/img/draw-click-to-grow.png"))
         pg.click("#finish")
         pg.wait_for_function("S.sol && S.sol.stage === 'done' && !S.running", timeout=180000)
         r = pg.evaluate("({k: S.k, n: new Set(Array.from(S.sol.labels)).size, neg: Array.from(S.sol.labels).filter(l => l < 0).length})")
         check(r["n"] == r["k"] and r["neg"] == 0, f"draw: Finish completes all {r['k']} districts {r}")
         check(not pg.errs, f"draw: no console errors through Finish {pg.errs}")
+        if SHOTS:
+            pg.screenshot(path=str(ROOT / "docs/img/draw-finish-my-map.png"), full_page=True)
+            # Improve needs a complete map: a copy of the official one
+            pg.evaluate("S.labels.set(S.officialLabels); S.colors = greedyColors(S.labels, S.colors.fill(-1)); setView('mine', true); refreshAll()")
+            pg.click("#improve")
+            pg.wait_for_function("S.sol && S.sol.mode === 'improve' && !S.running", timeout=180000)
+            pg.screenshot(path=str(ROOT / "docs/img/draw-improve-scorecard.png"), full_page=True)
+            pg = page("draw/")
+            pg.wait_for_function("window.__ready === true", timeout=120000)
+            pg.click("#quick")
+            pg.wait_for_function("S.sol && S.sol.stage === 'done' && !S.running", timeout=180000)
+            pg.screenshot(path=str(ROOT / "docs/img/draw-overview.png"))
         # draw ?state= fetch path (data lives under fair-lines/)
         pg3 = page("draw/?state=OH")
         pg3.wait_for_function("window.__ready === true", timeout=120000)
@@ -163,6 +176,12 @@ def main():
         check(pg.inner_text("#tPiece") == "50 of 50" and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/regions.png"))
+            # the landing page shows four of these pictures, so it comes last
+            for name in ("fair-lines-state", "fair-lines-borderless", "draw-overview", "regions"):
+                shutil.copyfile(ROOT / f"docs/img/{name}.png", SITE / f"img/{name}.png")
+            pg = page("", 1280, 900)
+            pg.wait_for_timeout(800)
+            pg.screenshot(path=str(ROOT / "docs/img/landing.png"), full_page=True)
 
         # every request stayed under the mount point (no leading-slash URL, no escape from site/)
         # (a stray request would have been a 404 above; this makes the failure message explicit)
