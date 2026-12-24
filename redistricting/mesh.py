@@ -61,7 +61,18 @@ class LAEA:
         return shapely.transform(geom, lambda xy: np.column_stack(self.forward(xy[:, 0], xy[:, 1])))
 
     def unproject_geom(self, geom):
-        return shapely.transform(geom, lambda xy: np.column_stack(self.inverse(xy[:, 0], xy[:, 1])))
+        """Lon/lat geometry, cut at the antimeridian so that every longitude is in [-180, 180] (RFC 7946, 3.1.9)."""
+        geo = shapely.transform(geom, lambda xy: np.column_stack(self.inverse(xy[:, 0], xy[:, 1])))
+        west, _, east, _ = shapely.bounds(geo)
+        if not (west < -180 or east > 180):
+            return geo
+        # inverse() is continuous across the antimeridian (the Aleutians come out at -187.5): shift each world copy back.
+        parts = []
+        for dx in (360, 0, -360):
+            piece = shapely.intersection(geo, shapely.box(-180 - dx, -90, 180 - dx, 90))
+            parts.append(shapely.transform(piece, lambda xy: np.column_stack([np.clip(xy[:, 0] + dx, -180, 180), xy[:, 1]])))
+        flat = shapely.get_parts(shapely.get_parts(parts))
+        return shapely.MultiPolygon([g for g in flat if g.area > 1e-12])  # no lines or rounding slivers on the cut
 
 
 def outline_polygon(polys) -> shapely.MultiPolygon:
