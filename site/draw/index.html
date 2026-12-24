@@ -94,6 +94,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .stage canvas.ov:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .stage.pan canvas.ov { cursor: grab; } .stage.panning canvas.ov { cursor: grabbing; }
 input[type=range] { vertical-align: middle; width: 110px; }
+@media (pointer: coarse) { label.chk { min-height: 40px; } input[type=range] { height: 36px; } input[type=checkbox] { width: 20px; height: 20px; } .side summary, .draw summary { padding: 10px 0; } }
 .row .l1 { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }
 .row .l2 { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; color: var(--ink-2); }
 .bar { position: relative; height: 8px; background: var(--panel-2); border-radius: 4px; grid-column: 2; }
@@ -2461,19 +2462,16 @@ function drawOverlay(scrib) {
     c.beginPath(); scrib.forEach((u, i) => i ? c.lineTo(V.ux[u], V.uy[u]) : c.moveTo(V.ux[u], V.uy[u]));
     c.strokeStyle = css('--accent'); c.lineWidth = 3 * V.dpr; c.lineJoin = 'round'; c.stroke();
   }
-  const dots = []; if ($('trails').checked && S.view === 'sol' && S.sol && S.sol.trails) drawTrails(c, V, dots);
-  // district numbers at centroids of the displayed map
-  const { lab } = displayLabels(); const cen = DX.centroidsOf(S.prep, lab, S.k);
-  c.fillStyle = css('--on-d'); c.font = `600 ${11 * V.dpr}px ${css('--font-mono')}`;
-  // numbers are placed at the unit nearest the centroid, so they always sit inside the district
-  for (let j = 0; j < S.k; j++) {
-    if (isNaN(cen[2 * j])) continue;
-    if (dots[j]) { c.fillText(String(j + 1), dots[j][0], dots[j][1]); continue; }
-    let best = -1, bd = Infinity;
-    for (let i = 0; i < S.prep.n; i += 1) { if (lab[i] !== j) continue; const dx = S.prep.x[i] - cen[2 * j], dy = S.prep.y[i] - cen[2 * j + 1], d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
-    if (best < 0) continue;
-    c.fillStyle = css('--on-d'); c.fillText(String(j + 1), V.ux[best], V.uy[best]);
+  // District numbers: at the block group nearest to the middle of the district's people, so a number is always in its own district.
+  const { lab } = displayLabels(), cen = DX.centroidsOf(S.prep, lab, S.k), at = new Array(S.k), near = new Float64Array(S.k).fill(Infinity);
+  for (let i = 0; i < S.prep.n; i++) {
+    const j = lab[i]; if (j < 0) continue;
+    const dx = S.prep.x[i] - cen[2 * j], dy = S.prep.y[i] - cen[2 * j + 1], d = dx * dx + dy * dy;
+    if (d < near[j]) { near[j] = d; at[j] = [V.ux[i], V.uy[i]]; }
   }
+  if ($('trails').checked && S.view === 'sol' && S.sol && S.sol.trails) drawTrails(c, V, at);
+  c.fillStyle = css('--on-d'); c.font = `600 ${11 * V.dpr}px ${css('--font-mono')}`;
+  at.forEach((p, j) => c.fillText(String(j + 1), p[0], p[1]));
 }
 
 // Widths are device pixels; the raster is rebuilt at each zoom level.
@@ -2510,13 +2508,13 @@ function drawWater(c, V) {
   for (const f of L.rivers || []) for (const ring of f.rings) c.stroke(pathOf(ring, false));
   c.restore();
 }
-function drawTrails(c, V, at) {   // at[j] becomes the place of the end dot, for the district number
- 
+function drawTrails(c, V, at) {   // a trail ends at the number of its district, at[j]
   const pal = palRGB(), ink = hexRGB(css('--ink')), bd = css('--bd'), d = V.dpr, tr = S.sol.trails, col = S.sol.colors;
   c.lineJoin = 'round'; c.lineCap = 'round';
   for (let j = 0; j < S.k; j++) {
     const pts = (tr[j] || []).map(([x, y]) => V.toPx(x, y));
-    if (!pts.length) { const e = S.sol.ends && S.sol.ends[j]; if (!e) continue; pts.push(V.toPx(e[0], e[1])); }
+    if (!at[j]) continue;
+    pts.push(at[j]);
     const base = pal[col[j] >= 0 ? col[j] : j % NPAL], line = 'rgb(' + mixc(base, ink, 0.2) + ')';   // close to the district colour, a touch darker for contrast
     if (pts.length > 1) {
       c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]));
@@ -2526,7 +2524,7 @@ function drawTrails(c, V, at) {   // at[j] becomes the place of the end dot, for
       const s0 = pts[0]; c.beginPath(); c.arc(s0[0], s0[1], 4.5 * d, 0, 7); c.fillStyle = 'rgba(0,0,0,0)'; c.strokeStyle = bd; c.lineWidth = 4.5 * d; c.stroke();
       c.strokeStyle = line; c.lineWidth = 2 * d; c.stroke();   // start: hollow ring
     }
-    const e = pts[pts.length - 1]; at[j] = e; c.beginPath(); c.arc(e[0], e[1], 8 * d, 0, 7); c.fillStyle = line; c.fill(); c.strokeStyle = bd; c.lineWidth = 1.5 * d; c.stroke();   // end: solid dot
+    const e = at[j]; c.beginPath(); c.arc(e[0], e[1], 8 * d, 0, 7); c.fillStyle = line; c.fill(); c.strokeStyle = bd; c.lineWidth = 1.5 * d; c.stroke();   // end: solid dot
   }
 }
 
@@ -2766,14 +2764,14 @@ async function runGen(gen, mode) {
       // painting and waiting would take longer than solving a large state.
       if (!s.partial && (TRAIL_STAGE.test(s.stage) || performance.now() - lastPaint > 200 / Math.max(1, SOLVER_SPEEDS[+$('solver-speed').value]))) {
         S.sol = { labels: s.labels, colors: greedyColors(s.labels, cols), mode, stage: s.stage, trails };
-        $('v-sol').disabled = false; setView('sol', true); render(); await tick(); lastPaint = performance.now();
+        $('v-sol').disabled = false; $('v-sol').textContent = SOLNAME[mode]; setView('sol', true); render(); await tick(); lastPaint = performance.now();
       } else await breathe();
     }
     const fin = r.value || last;
     const colF = cols.slice(); greedyColors(fin.labels, colF);
     // renumber north to south (engine.numberDistricts); colours, trails and your own map follow the district
     const rn = renumber(fin.labels, colF, trails);
-    S.sol = { labels: rn.labels, colors: rn.colors, mode, stage: 'done', trails: rn.trails, ends: rn.ends, remap: rn.remap };
+    S.sol = { labels: rn.labels, colors: rn.colors, mode, stage: 'done', trails: rn.trails, remap: rn.remap };
     fin.absorbed && fin.absorbed.forEach(a => { a.into = rn.remap[a.into]; });
     S.stats.sol = statsFor(S.sol.labels, S.k);
     if (rn.changed) log('renumbered districts north to south (colours follow the district; your map uses the same numbers)');
@@ -2805,8 +2803,8 @@ const TRAIL_STAGE = /^(seed|lloyd|balance)/;         // trails: the seed and eve
 function renumber(lab, colF, trails) {
   const k = S.k, cen = DX.centroidsOf(S.prep, lab, k);
   for (let j = 0; j < k; j++) if (isNaN(cen[2 * j])) { cen[2 * j] = 0; cen[2 * j + 1] = -1e9; }
-  const nb = DE.numberDistricts(lab, cen), remap = nb.remap, colors = new Array(k).fill(-1), tr = new Array(k), ends = new Array(k);
-  for (let j = 0; j < k; j++) { colors[remap[j]] = colF[j]; tr[remap[j]] = trails[j]; ends[remap[j]] = [cen[2 * j], cen[2 * j + 1]]; }
+  const nb = DE.numberDistricts(lab, cen), remap = nb.remap, colors = new Array(k).fill(-1), tr = new Array(k);
+  for (let j = 0; j < k; j++) { colors[remap[j]] = colF[j]; tr[remap[j]] = trails[j]; }
   let changed = false;
   for (let j = 0; j < k; j++) if (remap[j] !== j) changed = true;
   if (changed) {
@@ -2815,7 +2813,7 @@ function renumber(lab, colF, trails) {
     for (let i = 0; i < S.labels.length; i++) if (S.labels[i] >= 0) S.labels[i] = remap[S.labels[i]];
     S.colors = uc;
   }
-  return { labels: nb.labels, colors, trails: tr, ends, remap, changed };
+  return { labels: nb.labels, colors, trails: tr, remap, changed };
 }
 const solverOpts = () => ({ budgetMs: 40, countyWeight: 0.5, tol: S.tol, tidyMs: 10000 });
 function finish() { try { runGen(DX.finishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { nudgeFrac: budgetFrac() })), 'finish'); } catch (e) { say(e.message); } }
@@ -2953,7 +2951,7 @@ function setTool(t) {
 function build() {
   const W = Math.max(320, $('stage').clientWidth), dpr = Math.min(2, window.devicePixelRatio || 1);
   S.vt = { z: 1, vx: 0, vy: 0 };
-  S.V = buildRaster(S.data, W, dpr, Math.max(420, Math.min(760, window.innerHeight * 0.78)), S.vt);
+  S.V = buildRaster(S.data, W, dpr, Math.max(Math.min(420, window.innerHeight - 80), Math.min(760, window.innerHeight * 0.78)), S.vt);
   for (const id of ['map', 'ov']) { const c = $(id); c.width = S.V.pw; c.height = S.V.ph; c.style.height = S.V.H + 'px'; c.style.transform = ''; }
   $('zreset').disabled = true; updatePanCursor();
 }

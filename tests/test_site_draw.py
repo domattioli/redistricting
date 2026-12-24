@@ -334,10 +334,36 @@ def test_on_a_phone_stop_is_on_the_screen_while_solving(visit):  # noqa: F811
     page = visit("draw/?state=TX", **PHONE)
     page.tap("#quick")
     page.wait_for_function("S.sol && S.sol.stage.startsWith('tidy')", timeout=120_000)
+    assert page.inner_text("#v-sol") == "Solved from random seeds"
     box, stage = page.locator("#stop").bounding_box(), page.locator("#stage").bounding_box()
     assert stage["y"] >= 0 and box["y"] + box["height"] <= 844
     page.tap("#stop")
     page.wait_for_function(DONE)
+
+
+def test_each_number_stands_in_its_own_district(visit):  # noqa: F811
+    """With the trails shown too: the centres move on, and the borders move after them."""
+    page = visit("draw/?state=PA")
+    solve(page, "#quick")
+    away = page.evaluate("""() => { const V = S.V, away = [], put = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { const near = [];
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const u = V.pix[(Math.round(y) + dy) * V.pw + Math.round(x) + dx]; if (u >= 0) near.push(S.sol.labels[u]); }
+        away.push([s, near.includes(+s - 1)]); };
+      try { drawOverlay(); } finally { CanvasRenderingContext2D.prototype.fillText = put; } return away; }""")
+    assert page.is_checked("#trails")
+    assert [s for s, _ in away] == [str(j + 1) for j in range(17)] and all(ok for _, ok in away)
+
+
+def test_the_map_fits_on_a_phone_held_sideways(visit):  # noqa: F811
+    page = visit("draw/?state=PA", **{**PHONE, "viewport": {"width": 844, "height": 390}})
+    assert page.locator("#stage").bounding_box()["height"] <= 330
+
+
+def test_every_control_is_large_enough_for_a_finger(visit):  # noqa: F811
+    page = visit("draw/?state=PA", **PHONE)
+    small = page.evaluate("""() => [...document.querySelectorAll('button, select, summary, label.chk, input[type=range]')].filter(e => e.offsetParent)
+      .map(e => [e.id || e.textContent.trim(), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 36)""")
+    assert small == []
 
 
 def test_leaving_a_drawn_map_is_asked_in_the_page(visit):  # noqa: F811
