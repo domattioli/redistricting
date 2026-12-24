@@ -20,9 +20,10 @@ Every URL inside `site/` is relative (no leading slash), so the folder works und
 
 All fetches go through one base URL, resolved in this order:
 
-1. `?data-base=<url>` query parameter on the toy's URL (the only form that works from outside an iframe)
-2. `window.REDISTRICTING_DATA_BASE`, set by a script that runs before the toy's own script
-3. default `../data/`, relative to the toy page, i.e. `site/data/`
+1. `window.REDISTRICTING_DATA_BASE`, set by a script in the toy page that runs before the toy's own script
+2. default `../data/`, relative to the toy page, i.e. `site/data/`
+
+The URL of a toy cannot change this setting. Earlier versions read a `?data-base=<url>` query parameter; it was removed, because any link could then make the toy load data from a foreign host on your site.
 
 A trailing slash is added if missing. An absolute base must send CORS headers (`Access-Control-Allow-Origin: *`); jsDelivr and most object stores do.
 
@@ -60,19 +61,25 @@ If your generator rewrites or hashes static files, exclude this folder from proc
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 39 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with the query parameter:
+Host the pages yourself but leave out the 39 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in `fair-lines/index.html` and `draw/index.html`, right after `<meta charset="utf-8">`:
 
 ```html
-<iframe src="/projects/redistricting/fair-lines/?data-base=https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/#PA"
+<script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
+```
+
+Then iframe your copies:
+
+```html
+<iframe src="/projects/redistricting/fair-lines/#PA"
         title="Fair Lines" width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/draw/?data-base=https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/&state=OH"
+<iframe src="/projects/redistricting/draw/?state=OH"
         title="Draw your own districts" width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
 
-`regions/` needs no data. To set it once for a toy page you serve yourself, put this before the toy's script instead: `<script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>`.
+`regions/` needs no data.
 
 Replace `COMMIT_OR_TAG` with a full commit hash or a tag. Do not use a branch name in production: jsDelivr caches branch URLs for up to 12 hours. Check a pin with `curl -I https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/us.json` (expect 200 and `access-control-allow-origin: *`). The largest file, `national.json`, is 9.3 MB; jsDelivr's documented per-file limit for GitHub is 20 MB.
 
@@ -92,7 +99,7 @@ If you serve nothing, link to the repository and let visitors run it locally (`p
 - `allow`: no Permissions-Policy features (camera, geolocation, fullscreen, ...) are used, so omit it.
 - `referrerpolicy="no-referrer"`: nothing needs the referrer.
 - Height: use `min-height` as above; the pages are fixed-layout dashboards, not auto-sizing, so there is no `postMessage` resize protocol.
-- Both recipes above are exercised by `scripts/verify_site.py` (same-origin host, and a cross-origin host with `?data-base=`).
+- Both recipes above are exercised by `scripts/verify_site.py` (same-origin host, and a cross-origin host with the data on another origin).
 
 ## Content-Security-Policy
 

@@ -16,7 +16,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 ## Embed in your site (see embed/README.md)
 
-`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `fair-lines/`, `draw/` and `regions/`; or skip the 39 MB of data and point the toys at jsDelivr with `?data-base=`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
+`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `fair-lines/`, `draw/` and `regions/`; or skip the 39 MB of data and point the toys at jsDelivr with `window.REDISTRICTING_DATA_BASE`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
 
 ## Toys
 
@@ -42,11 +42,11 @@ Equal population, contiguous, compact and county-respecting. No party, race or i
 
 ## Site layout
 
-`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/fair-lines/`, `site/draw/`, `site/regions/` (one `index.html` each), `site/data/` (all shared JSON, about 39 MB: the 50 state files, `national.json` at 9.3 MB, `us.json`, `us_sizefn.json`, `layers/`, `regions/`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `?data-base=`, else `../data/`. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
+`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/fair-lines/`, `site/draw/`, `site/regions/` (one `index.html` each), `site/data/` (all shared JSON, about 39 MB: the 50 state files, `national.json` at 9.3 MB, `us.json`, `us_sizefn.json`, `layers/`, `regions/`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `../data/`; a link cannot change the address. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
 
 This repository is the source of the pages, the data and the solver package: edit them here. They were first copied from the SegmentAnyMesh research repo, and `site/SYNC.json` records the commit of the last copy. The scripts that build the site data (`build_*.py`) are still in SegmentAnyMesh.
 
-Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium; set `PW_CHROMIUM` to a browser binary if needed). It serves `site/` under the subpath `/projects/redistricting/`, loads every page, runs a PA solve and a draw Finish, checks the `REDISTRICTING_DATA_BASE` / `?data-base=` override against a second server, checks the iframe snippets, and fails on any console error or 404. Python tests: `pytest tests` (needs numpy, scipy, shapely).
+Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium; set `PW_CHROMIUM` to a browser binary if needed). It serves `site/` under the subpath `/projects/redistricting/`, loads every page, runs a PA solve and a draw Finish, checks the `REDISTRICTING_DATA_BASE` override against a second server, checks that a `?data-base=` link has no effect, checks the iframe snippets, and fails on any console error or 404. Python tests: `pytest tests` (needs numpy, scipy, shapely).
 
 ## Links
 

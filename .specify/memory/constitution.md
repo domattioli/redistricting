@@ -33,7 +33,7 @@ Every data source MUST be listed with its vintage and provenance in the toy's `S
 
 ## Principle III — Static, Framework-Free, Embeddable Site
 
-`site/` MUST stay self-contained and copyable as a unit under any subpath, with data read from `window.REDISTRICTING_DATA_BASE`, then `?data-base=`, then `../data/`. No build step is required to run it. Data files MUST stay under GitHub's 50 MB warning size; larger files stay out of git.
+`site/` MUST stay self-contained and copyable as a unit under any subpath, with data read from `window.REDISTRICTING_DATA_BASE`, then `../data/`. The address of a page MUST NOT be able to change where its data comes from. No build step is required to run it. Data files MUST stay under GitHub's 50 MB warning size; larger files stay out of git.
 
 **Rationale**: The README and `embed/README.md` promise drop-in embedding.
 

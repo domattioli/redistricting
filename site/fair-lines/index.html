@@ -1,5 +1,5 @@
 <html lang="en">
-<meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load) or ?data-base=, default ../data/ */var __RD_DATA_BASE=(function(){var b=window.REDISTRICTING_DATA_BASE;try{var q=new URLSearchParams(location.search).get("data-base");if(q)b=q}catch(e){}b=b||"../data/";return /\/$/.test(b)?b:b+"/"})();</script>
+<meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load by the page itself), default ../data/. Never read it from the URL: a link could then load data from any host. */var __RD_DATA_BASE=(function(b){return /\/$/.test(b)?b:b+"/"})(window.REDISTRICTING_DATA_BASE||"../data/");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fair Lines</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1497,6 +1497,8 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 (() => {
 "use strict";
 const $ = (id) => document.getElementById(id);
+/* Data values that go into HTML pass through this. */
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const palette = () => [0, 1, 2, 3, 4, 5, 6, 7].map(i => css("--d" + i));
 const ELECTION_LABEL = { pres2016: "2016", pres2020: "2020", pres2024: "2024" };
 const S = {
@@ -2381,7 +2383,7 @@ function onMove(e) {
   if (u === undefined || u < 0 || !statsCache) { tip.hidden = true; return; }
   if (S.colorBy === "size") {
     const sf = sizeField(S.data), cty0 = S.data.counties[S.data.cty[u]];
-    tip.innerHTML = `<strong>element size ${sf.h[u] < 10 ? sf.h[u].toFixed(2) : sf.h[u].toFixed(1)} kilometres</strong><br>${Math.round(sf.rho[u]).toLocaleString()} people per square kilometre<br>${cty0 && cty0.name ? cty0.name + " County" : ""}`;
+    tip.innerHTML = `<strong>element size ${sf.h[u] < 10 ? sf.h[u].toFixed(2) : sf.h[u].toFixed(1)} kilometres</strong><br>${Math.round(sf.rho[u]).toLocaleString()} people per square kilometre<br>${cty0 && cty0.name ? esc(cty0.name) + " County" : ""}`;
     tip.hidden = false;
     const r0 = $("stage").getBoundingClientRect(), tx0 = e.clientX - r0.left + 14, ty0 = e.clientY - r0.top + 14;
     tip.style.left = Math.min(tx0, r0.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.min(ty0, r0.height - tip.offsetHeight - 6) + "px";
@@ -2395,7 +2397,7 @@ function onMove(e) {
     const us = leanField(S.data, S.election)[u], sm = leanSummary();
     own = `Unit: ${isNaN(us) ? "no votes" : margin(us + S.swing / 100)}<br><strong>District ${d + 1}</strong> · ${margin(s)} · ${LEAN_CATS[sm.cat[d]]}<br>`;
   }
-  tip.innerHTML = own + `${own ? "" : `<strong>District ${d + 1}</strong> · ${margin(s)}<br>`}${Math.round(statsCache.pops[d]).toLocaleString()} people (${fmtPct((statsCache.pops[d] / ideal - 1) * 100, 2)})<br>${cty && cty.name ? cty.name + " County" : ""}`;
+  tip.innerHTML = own + `${own ? "" : `<strong>District ${d + 1}</strong> · ${margin(s)}<br>`}${Math.round(statsCache.pops[d]).toLocaleString()} people (${fmtPct((statsCache.pops[d] / ideal - 1) * 100, 2)})<br>${cty && cty.name ? esc(cty.name) + " County" : ""}`;
   tip.hidden = false;
   const r = $("stage").getBoundingClientRect(), tx = e.clientX - r.left + 14, ty = e.clientY - r.top + 14;
   tip.style.left = Math.min(tx, r.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.min(ty, r.height - tip.offsetHeight - 6) + "px";
@@ -2763,7 +2765,7 @@ async function lcPrepare() {
 }
 function lcSentence() {
   const L = S.lc, s = L.samples; if (!s) return;
-  const c0 = s[0].cut, c1 = s[s.length - 1].cut, name = S.us.states[S.data.abbr].name;
+  const c0 = s[0].cut, c1 = s[s.length - 1].cut, name = esc(S.us.states[S.data.abbr].name);
   let msg;
   if (!(c0 - c1 > 0.2)) msg = `Compactness: the official map for ${name} already cuts about as few neighbour links (${c0.toFixed(1)}%) as the fair map (${c1.toFixed(1)}%), so there is little tidiness to gain.`;
   else {

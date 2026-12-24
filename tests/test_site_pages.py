@@ -68,7 +68,7 @@ def site_url():
 
 @pytest.fixture(scope="module")
 def data_url():
-    """A second server that holds only the data files, for ?data-base=."""
+    """A second server that holds only the data files, for window.REDISTRICTING_DATA_BASE."""
     server, origin = serve(SITE / "data")
     yield origin
     server.shutdown()
@@ -102,7 +102,7 @@ def visit(chromium, site_url):
     """visit(path) opens a page, waits until it is ready and records every problem."""
     contexts = []
 
-    def open_page(path, ready=None, init=None, **options):
+    def open_page(path, ready=None, init=None, before=None, **options):
         context = chromium.new_context(**{**DESKTOP, "reduced_motion": "reduce", **options})
         contexts.append(context)
         page = context.new_page()
@@ -112,6 +112,8 @@ def visit(chromium, site_url):
             context.route(host + "**", lambda route: route.fulfill(body="", content_type="text/css"))
         if init:
             page.add_init_script(init)
+        if before:
+            before(context)
         page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: page.problems.append(f"page error: {e}"))
         page.on("request", lambda r: page.urls.append(r.url))
@@ -200,12 +202,54 @@ def test_landing_page_links_and_pictures_resolve(visit, site_url):
 
 
 @pytest.mark.parametrize("slash", ["", "/"], ids=["no-slash", "slash"])
-@pytest.mark.parametrize("path", ["fair-lines/?{}#WY", "draw/?state=WY&{}"], ids=["fair-lines", "draw"])
+@pytest.mark.parametrize("path", ["fair-lines/#WY", "draw/?state=WY"], ids=["fair-lines", "draw"])
 def test_data_base_moves_every_data_request(visit, site_url, data_url, path, slash):
-    page = visit(path.format("data-base=" + data_url + slash))
+    page = visit(path, init=f"window.REDISTRICTING_DATA_BASE = {data_url + slash!r};")
     assert page.problems == []
     assert data_url + "/WY.json" in page.urls
     assert not [u for u in page.urls if u.startswith(site_url + "data/")]
+
+
+@pytest.mark.parametrize("path", ["fair-lines/?{}#WY", "draw/?state=WY&{}"], ids=["fair-lines", "draw"])
+def test_a_link_cannot_change_where_the_data_comes_from(visit, site_url, data_url, path):
+    page = visit(path.format("data-base=" + data_url + "/"))
+    assert page.problems == []
+    assert site_url + "data/WY.json" in page.urls
+    assert not [u for u in page.urls if u.startswith(data_url)]
+
+
+@pytest.mark.parametrize("query", ["state=../../../evil", "region=layers/WY", "state=WYO", "state="])
+def test_draw_requests_no_data_for_anything_but_a_state_code(visit, query):
+    page = visit(f"draw/?{query}")
+    assert page.problems == []
+    assert not [u for u in page.urls if ".json" in u.lower()]
+    assert page.evaluate("S.data.abbr") == "PA"  # the state inside the page
+
+
+HOSTILE = '<img src=x onerror="window.__ran=1">'
+
+
+def test_text_from_the_data_files_stays_text(visit):
+    def poison(route):
+        data = route.fetch().json()
+        for county in data.get("counties") or []:
+            county["name"] = HOSTILE
+        for election in (data.get("elections") or {}).values():
+            election["label"] = HOSTILE
+        route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
+
+    def before(context):
+        context.route("**/data/WY.json", poison)
+
+    draw = visit("draw/?state=WY", before=before)
+    draw.evaluate("S.stats.mine.assignedDistricts = S.k; refreshScore()")  # a complete map names the election
+    assert HOSTILE in draw.text_content("#scorenote") and HOSTILE in draw.text_content("#el")
+    fair = visit("fair-lines/#WY", before=before)
+    fair.locator("#overlay").hover()
+    assert HOSTILE + " County" in fair.text_content("#tip")
+    for page in (draw, fair):
+        assert page.locator("img").count() == 0
+        assert page.evaluate("window.__ran") is None
 
 
 # ---------------------------------------------------------------- deep links
