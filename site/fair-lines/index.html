@@ -2356,6 +2356,7 @@ function onDown(e) {
     painting = true; $("overlay").setPointerCapture(e.pointerId); paintAt(px, py); scheduleDraw(true); e.preventDefault();
   }
 }
+const FULL_PASSES = 2000;   // border swaps for a map that stays on screen, as in a full solve; the engine's 200 suit a live drag but can leave a gap over 20% (Virginia)
 let rebalBusy = false;
 function rebalanceNow() {
   if (rebalBusy) return; rebalBusy = true;
@@ -2396,7 +2397,7 @@ function onMove(e) {
   tip.style.left = Math.min(tx, r.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.min(ty, r.height - tip.offsetHeight - 6) + "px";
 }
 function onUp() {
-  if (drag !== null) { drag = null; $("stage").style.cursor = "grab"; const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined }); S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); commitEdit(); }
+  if (drag !== null) { drag = null; $("stage").style.cursor = "grab"; const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined, refinePasses: FULL_PASSES }); S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); commitEdit(); }
   if (painting) { painting = false; draw(); commitEdit(); }
 }
 
@@ -2733,7 +2734,7 @@ function lcAt(t) {
     }
     let near = null, nd = 1e9;                                     // warm start from the closest finished step
     for (const [kk, vv] of L.vOf) if (Math.abs(kk - key) < nd) { nd = Math.abs(kk - key); near = vv; }
-    const out = DistrictEngine.rebalance(S.prep, L.k, c, { v: near || undefined });
+    const out = DistrictEngine.rebalance(S.prep, L.k, c, { v: near || undefined, refinePasses: FULL_PASSES });
     labels = out.labels; st = out.stats; v = out.v; L.vOf.set(key, v);
   }
   const r = { t, key, labels: Int32Array.from(labels), moved: lcMoved(labels), cut: 100 * st.cutEdgeFraction, gap: st.maxAbsDevPct, whole: st.allContiguous };
