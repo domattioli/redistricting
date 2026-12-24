@@ -234,8 +234,6 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 .natprog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
 .natlog { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); max-width: none; min-height: 3.2em; overflow-wrap: anywhere; }
 .natlog b { color: var(--accent); font-weight: 600; }
-.natnote { font-size: 13px; color: var(--ink-2); max-width: none; }
-.natnote b { color: var(--ink); font-weight: 500; }
 
 /* ---------- how far from fair? ---------- */
 .lc { margin-top: 14px; }
@@ -256,9 +254,6 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 .lcplot .now { fill: var(--official); stroke: var(--panel); stroke-width: 1.5; }
 
 /* ---------- notes ---------- */
-.why { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; border-top: 1px solid var(--rule); padding-top: 20px; }
-.why p { color: var(--ink-2); }
-.why p b { color: var(--ink); font-weight: 500; }
 .bench { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 12.5px; }
 .bench caption { text-align: left; color: var(--ink-2); font-size: 12px; padding-bottom: 6px; }
 .bench th, .bench td { padding: 4px 8px 4px 0; text-align: right; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
@@ -499,7 +494,8 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <li>Redraw pairs of neighbouring districts to shorten borders and join split counties.</li>
         <li>In smaller states, start again a few times and keep the best map.</li>
       </ol>
-      <p>Input: head counts, locations, borders, county names. No votes, no party, no race, no names of representatives. Starts are random, so every press gives another map.</p>
+      <p>Input: head counts, locations, borders, county names. No votes, no party, no race, no names of representatives. Starts are random, so most presses give another map. In a small state the best map is often the same one.</p>
+      <p>The whole country starts with straight cuts instead of steps 1 and 2: in two, again and again, until there are 435 parts.</p>
       <p>Published ideas: Hess (1965); Cohen-Addad, Klein and Young (2018); border swaps as in METIS; redrawing pairs as in GerryChain. The mesh view comes from ocean models (ADMESH, CHILmesh); the solver does not use it.</p>
     </details>
     <details class="fold"><summary>How the slider works</summary>
@@ -1955,7 +1951,6 @@ const S = {
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 function hexRGB(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); const v = parseInt(h, 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
 function mix(a, b, t) { return [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t)); }
-function fmtPct(x, d = 1) { return (x >= 0 ? "" : "−") + Math.abs(x).toFixed(d) + "%"; }
 function km(x) { return Math.round(x).toLocaleString("en-US") + " km"; }
 function margin(dShare) { const m = (dShare - 0.5) * 200; return m >= 0 ? "D+" + m.toFixed(1) : "R+" + (-m).toFixed(1); }
 
