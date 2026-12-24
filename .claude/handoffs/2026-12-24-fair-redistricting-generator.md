@@ -83,3 +83,11 @@ All numbers below are in `docs/staple/summary.json` unless stated. Featured stat
 - Fair Lines page: `site/fair-lines/` in this repo. No public URL was set up by this session; the owner declined GitHub Pages and embeds via a separate site bot (`embed/README.md`).
 - STAPLE cores write-up (private Claude doc, owner must share it): https://claude.ai/artifact/9SmW3CBrCihmim3oebw1Ze
 - In-repo version: `docs/STAPLE.md`.
+
+## Checked afterwards (2026-12-24, by the session that took over)
+
+- **Social-ties maps stuck at their random start: confirmed.** 15 states: CA CO FL GA IL IN MI MO NC NJ NY OH PA TX VA. In each, the maps from raw and from adjusted ties on Census borders are the same map and exceed their own limit on cut links. The files cover 43 states, not 44.
+- **Plans in several pieces: confirmed.** 29 of 44 states, 149 of 429 districts. The plans stored in this repository have since been solved again on Census borders: 0 broken districts, 252 split counties (866 before).
+- **Official maps in several pieces in 22 of 44 states: confirmed.** Checked in IL, NM, CO and AZ: the cause is that whole block groups are assigned by centre point.
+- **Input factors of the failed size function: population only.** County lines, water, roads and the rest were never tried in a size function.
+- **Mean Polsby-Popper 0.421 to 0.472: as recorded in the research notes, on approximate cells.** Not run again. The figures with `--graph` (0.432, 741 splits) were not checked.
