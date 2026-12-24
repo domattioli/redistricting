@@ -1,6 +1,6 @@
 # Sources
 
-All opened on 2026-12-24. "Opened" means that the full text was fetched and the passage was found in it. Journal details
+All opened on 2026-12-24. The second source in the table was found while the pilot was running. It did not change the plan. "Opened" means that the full text was fetched and the passage was found in it. Journal details
 come from Crossref (api.crossref.org).
 
 ## Opened
@@ -8,6 +8,7 @@ come from Crossref (api.crossref.org).
 | Source | Address | What it says that matters here |
 | --- | --- | --- |
 | Najt, DeFord, Solomon, *Complexity and Geometry of Sampling Connected Graph Partitions*, 2019 | arxiv.org/abs/1908.08881, section 4.3.1 | Changing links on a 36 by 36 grid changes the drawn plans and their seats. Names water links and rook or queen neighbours as choices. "No comprehensive analysis has been done to understand the impacts of these decisions." |
+| Najt, DeFord, Solomon, *Empirical Sampling of Connected Graph Partitions for Redistricting*, 2020; Physical Review E 104, 2021 (the arXiv version was read) | arxiv.org/abs/2012.04564, section V | Again on grids, changing links can have "significant effects on the number of seats won". On real maps of New Hampshire and Kansas at four sizes of building block, the places where district lines fall change, less than on the grids. No seat counts for those two states, and no comparison of water or corner rules. |
 | DeFord, Duchin, Solomon, *Recombination: A Family of Markov Chains for Redistricting*, 2019; Harvard Data Science Review, 2021 | arxiv.org/abs/1911.05725 | Defines ReCom. Future work: "Study the stability of ReCom summary statistics to perturbations of the underlying graph." Contiguity "has subtleties in practice, because of water, corner adjacency, and the presence of disconnected pieces". |
 | Caldera, DeFord, Duchin, Gutekunst, Nix, *Mathematics of Nested Districts: The Case of Alaska*, Statistics and Public Policy, 2020 | arxiv.org/abs/2005.12732, sections 3.1, 4 and 5.2 | Three neighbour lists for Alaska precincts (1,105, 1,109 and 1,151 links). A fourth majority-Native House district in 1,358, 1,878 and 45,960 of 100,000 plans. Average Senate seats differ by up to 0.4 between the lists. |
 | Tapp, Proebsting, Ramsay, *Parameter Effects in ReCom Ensembles*, 2025 | arxiv.org/abs/2505.21326 | 315 baselines, 7 states, 3 chambers. Varies population tolerance, county rule and method, not the neighbour list. Tolerance has "virtually no effect". County rules change seats "in a manner that is inconsistent". A distance above 0.1 "roughly corresponds to the eyeball test". |
@@ -33,9 +34,6 @@ come from Crossref (api.crossref.org).
 
 ## Not opened, so nothing here rests on them
 
-- Najt, DeFord, Solomon, *Empirical Sampling of Connected Graph Partitions for Redistricting*, Physical Review E 104,
-  2021. Only the title and record were seen. It may hold more on the choice of neighbours, so read it before claiming
-  that anything is new.
 - E. Najt's doctoral thesis (University of Wisconsin). The library's address is blocked here. A search result suggests
   that it treats the same question.
 - The journals' own pages on scope (Statistics and Public Policy, Harvard Data Science Review) are blocked here. The

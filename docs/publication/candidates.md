@@ -33,10 +33,11 @@ water and the other stops at the shore. Areas that meet only at a corner may cou
 a triangulation of centre points.
 
 - **Already published.** Najt, DeFord and Solomon (2019) showed on artificial grids that the list can change the result,
-  and wrote that no comprehensive analysis had been done. DeFord, Duchin and Solomon (2019) list it as future work.
-  Caldera and others (2020) compared three lists for Alaska: the share of State House plans with a fourth
-  majority-Native district was 46% with the loosest rule on water and under 2% with the stricter ones. Anderson and
-  others (2026) describe these lists across the country but do not draw maps with them.
+  and wrote that no comprehensive analysis had been done. Their follow-up paper shows that the size of the building
+  blocks moves district lines on real maps of New Hampshire and Kansas, without counting seats. DeFord, Duchin and
+  Solomon (2019) list the question as future work. Caldera and others (2020) compared three lists for Alaska: the share
+  of State House plans with a fourth majority-Native district was 46% with the loosest rule on water and under 2% with
+  the stricter ones. Anderson and others (2026) describe these lists across the country but do not draw maps with them.
 - **What would be new.** A test on congressional maps in many states that keeps the ordinary choices apart (which file,
   corners or not) and repeats every run often enough to tell an effect from chance. We searched and did not find one.
   That means "not found", not "first".
