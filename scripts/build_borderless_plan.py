@@ -84,6 +84,7 @@ class Land:
         self.xy, self.pop, self.county, self.edges, self.km = xy, pop, county, edges, km
         both = np.vstack([edges, edges[:, ::-1]])
         self.adj = sparse.csr_matrix((np.ones(len(both)), (both[:, 0], both[:, 1])), (len(xy), len(xy)))
+        self.border = sparse.csr_matrix((np.r_[km, km], (both[:, 0], both[:, 1])), (len(xy), len(xy)))
 
     def cut(self, ids):
         back = np.full(len(self.xy), -1)
@@ -141,7 +142,8 @@ def halve(land, k1, k):
         moved = False
         for u in rim[np.argsort(np.abs(along[rim] - line), kind="stable")]:
             extra = abs(land.pop[side == 0].sum() - goal)
-            if land.pop[u] < 2 * extra and (side[to[ptr[u]:ptr[u + 1]]] != giver).any() and solver._connected_without(int(u), giver, side, ptr, to):
+            if land.pop[u] < 2 * extra and (side[to[ptr[u]:ptr[u + 1]]] != giver).any() and \
+                    len(solver._leaving_with(int(u), giver, side, ptr, to, land.pop)) == 1:
                 side[u] = 1 - giver
                 moved = True
                 if extra - land.pop[u] <= 0:
@@ -153,7 +155,8 @@ def halve(land, k1, k):
 def solve(land, k, chunk, log):
     """k districts: halve the land until a part has few enough districts for redistricting.solver.partition."""
     if k <= chunk:
-        return solver.partition(land.xy, land.pop, k, land.adj, county=land.county, tol=TOLERANCE / 2).labels
+        return solver.partition(land.xy, land.pop, k, land.adj, county=land.county, tol=TOLERANCE / 2,
+                                border=land.border).labels
     k1 = k // 2
     side, labels = halve(land, k1, k), np.empty(len(land.pop), int)
     for s, first, count in ((0, 0, k1), (1, k1, k - k1)):
@@ -192,7 +195,7 @@ def draw_again(labels, land, k, share, start, size, rng):
     part, old = land.cut(ids), np.searchsorted(group, labels[ids])
     new = solver.partition(part.xy, part.pop, len(group), part.adj, county=part.county, tol=TOLERANCE / 2,
                            seed=int(rng.integers(1 << 30)), init=("rcb", "random")[int(rng.integers(2))],
-                           county_weight=(0.5, 2.0)[int(rng.integers(2))]).labels
+                           county_weight=(0.5, 2.0)[int(rng.integers(2))], border=part.border).labels
     if borders.pieces(new, part.edges, len(group)).max() > 1:
         return False
     now, before = gap(new, part, len(group), share), gap(old, part, len(group), share)
@@ -365,6 +368,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="count the stored plan again, write nothing")
     ap.add_argument("--polish", action="store_true", help="only move single block groups of the stored plan")
+    ap.add_argument("--out", type=Path, default=OUT, help="the file to write (default site/data/borderless_plan.json)")
     ap.add_argument("--sweeps", type=int, default=12, help="rounds of drawing small groups again (default 12)")
     args = ap.parse_args()
     units, graph = read_units(), borders.load_national()
@@ -394,8 +398,8 @@ def main():
     }
     assert record["facts"]["pieces_max"] == record["facts"]["pieces_min"] == 1, "a district is not one piece"
     assert record["facts"]["lower48_largest_gap_pct"] <= 100 * PROMISE, "a district is too far from an equal share"
-    OUT.write_text(json.dumps(record, separators=(",", ":")) + "\n")
-    print(json.dumps(record["facts"], indent=1), f"\n{OUT.stat().st_size / 1e3:.0f} KB, {time.time() - start:.0f} s")
+    args.out.write_text(json.dumps(record, separators=(",", ":")) + "\n")
+    print(json.dumps(record["facts"], indent=1), f"\n{args.out.stat().st_size / 1e3:.0f} KB, {time.time() - start:.0f} s")
     return 0
 
 
