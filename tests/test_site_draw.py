@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from press_solve import WAYS, is_broken, press  # noqa: E402
-from recount import recount  # noqa: E402
+from recount import read, recount  # noqa: E402
 from redistricting.borders import load_national, pieces  # noqa: E402
 from scripts.build_region_borders import DATA, column, rebuild  # noqa: E402
 from test_site_pages import PHONE, SITE, chromium, site_url, state_data, visit  # noqa: E402, F401
@@ -38,6 +38,26 @@ def score(page, measure):
     """The three cells of one row of the scorecard: your map, solver, official."""
     row = page.locator("#score tbody tr", has=page.locator("td:first-child", has_text=measure))
     return [t.strip() for t in row.locator("td").all_inner_texts()[1:]]
+
+
+def card(page):
+    """The list of districts beside the map: title, people, gap in %, split counties and Polsby-Popper of every district."""
+    rows = page.evaluate("""() => Array.from(document.querySelectorAll('#dlist .row'), r => [r.querySelector('.sw').textContent,
+      ...r.querySelector('.l1').textContent.replace('✕', '').trim().split(/\\s+/), r.querySelector('.l2').innerText, getComputedStyle(r.querySelector('.sw')).backgroundColor])""")
+    number = {int(r[0]): (int(r[1].replace(",", "")), float(r[2].replace("−", "-").rstrip("%")), int(re.search(r"(\d+) split count", r[3])[1]), re.search(r"PP (\d\.\d\d|–)", r[3])[1]) for r in rows}
+    return page.text_content("#dname") + " " + page.text_content("#dcount"), number, {int(r[0]): r[4] for r in rows}
+
+
+def counted(state, labels):
+    """The same numbers from the recount."""
+    r, d, labels = recount(state, labels), read(state), np.array(labels)
+    live = (labels >= 0) & (d["pop"] > 0)
+    touched = {(str(c), int(j)) for c, j in zip(d["county"][live], labels[live])}
+    parts = {}
+    for c, _ in touched:
+        parts[c] = parts.get(c, 0) + 1
+    return {j + 1: (r["people"][j], pytest.approx(r["deviation_pct"][j], abs=0.0051), sum(parts[c] > 1 for c, i in touched if i == j), f"{r['polsby_popper'][j]:.2f}")
+            for j in range(r["districts"]) if r["units_per_district"][j]}
 
 
 def spot(page, unit):
@@ -220,6 +240,86 @@ def test_nothing_is_said_about_pieces_of_the_official_map(visit, state):  # noqa
     assert score(page, "All contiguous")[2] == "– not measurable at this scale"
 
 
+def test_the_panels_speak_of_the_map_on_screen(visit):  # noqa: F811
+    """After "Draw me a map" the panel beside a full map once said 15 districts left, 0 of 15."""
+    page = visit("draw/?state=OH")
+    solver = solve(page)
+    colour = """j => { const V = S.V, px = $('map').getContext('2d').getImageData(0, 0, V.pw, V.ph).data, n = {};      // the most frequent one: lines have other colours
+      V.pix.forEach((u, p) => { if (u >= 0 && S.sol.labels[u] === j) { const c = `rgb(${px[4 * p]}, ${px[4 * p + 1]}, ${px[4 * p + 2]})`; n[c] = (n[c] || 0) + 1; } });
+      return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }"""
+    title, rows, seen = card(page)
+    assert title == "Solver's districts 15" and rows == counted("OH", solver) and len(rows) == 15
+    assert seen[4] == page.evaluate(colour, 3)
+    assert page.inner_text("#noprop") == "This is the solver's map. Click or tap it to draw your own."
+    assert not page.locator("#dlist button").count() and not page.is_visible("#dbig") and not page.is_visible("#dpips")
+    assert page.inner_text("#cx-county") == f"{page.evaluate('S.stats.sol.cross.county.districts')} cross"
+
+    page.click("#v-off")
+    title, rows, seen = card(page)
+    assert title == "Official districts 15" and rows == counted("OH", page.evaluate("Array.from(S.officialLabels)"))
+    assert page.inner_text("#noprop") == "This is the official map. Click or tap it to draw your own."
+    # rounded to whole block groups: its gaps are not judged and its pieces not counted
+    assert not page.locator("#dlist .bad, #dlist .ok, #dlist button").count() and "pieces" not in page.inner_text("#dlist")
+    assert page.inner_text("#dlist").startswith("People rounded to whole block groups.")
+
+    page.click("#v-mine")
+    assert card(page)[:2] == ("Your districts 0 of 15", {})
+    assert page.inner_text("#noprop") == "Nothing proposed yet. 15 districts left; 11,799,448 people unassigned."
+    page.evaluate("for (const u of [5000, 200]) { onPoint(u, 'new'); accept(); }")
+    title, rows, _ = card(page)
+    assert title == "Your districts 2 of 15" and rows == counted("OH", page.evaluate("Array.from(S.labels)")) and page.locator("#dlist button").count() == 2
+    # Undo to the first solver map, and Redo
+    page.click("#undo")
+    page.click("#undo")
+    assert card(page)[:2] == ("Your districts 0 of 15", {}) and page.is_enabled("#v-sol")
+    page.click("#v-sol")
+    assert card(page)[1] == counted("OH", solver)
+    page.click("#redo")
+    assert card(page)[0] == "Your districts 1 of 15"
+    # with districts of your own the solver's map names the way back to them
+    solve(page, "#finish")
+    assert page.inner_text("#noprop") == "This is the solver's map. \"Your map\" shows yours."
+
+
+def test_the_panels_follow_the_map_during_a_run_and_after_stop(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate("$('solver-speed').value = 0")
+    page.click("#quick")
+    page.wait_for_function("S.sol && S.sol.stage.startsWith('lloyd')")
+    assert page.inner_text("#noprop").strip() == "The solver is drawing its map."
+    assert card(page)[:2] == ("Solver's districts 15", {}) and page.inner_text("#dlist") == "Numbers come when the solver is done."
+    page.click("#stop")
+    page.wait_for_function(DONE)
+    assert card(page)[0] == "Your districts 0 of 15" and page.inner_text("#noprop").startswith("Nothing proposed yet. 15 districts left")
+    solver = solve(page)
+    page.evaluate("$('solver-speed').value = 0")
+    page.click("#randseed")
+    page.wait_for_function("S.running && S.sol && S.sol.stage.startsWith('lloyd')")
+    page.click("#stop")
+    page.wait_for_function(DONE)
+    assert card(page)[:2] == ("Solver's districts 15", counted("OH", solver))
+
+
+@pytest.mark.parametrize("state", ["PA+", "WY"])
+def test_the_panels_follow_the_map_in_a_region_and_in_a_one_seat_state(visit, state):  # noqa: F811
+    page = visit(WAYS["draw"][0](state), **PHONE)
+    seats = page.evaluate("S.k")
+    solver = solve(page)
+    assert card(page)[:2] == (f"Solver's districts {seats}", counted(state, solver))
+    page.click("#v-off")
+    assert card(page)[:2] == (f"Official districts {seats}", counted(state, page.evaluate("Array.from(S.officialLabels)")))
+    assert page.locator("#dlist").bounding_box()["height"] <= 844 * 0.6 + 1      # 40 rows do not push the scorecard away
+    if state == "PA+":      # the numbers of the map run on over the states, so the list names the district too
+        d = json.loads((SITE / "data" / "regions" / "PA.json").read_text())
+        first = [min(c for c, s in zip(d["current"], d["ustate"]) if s == i) for i in range(len(d["states"]))]
+        names = page.evaluate("Array.from(document.querySelectorAll('#dlist .l2'), e => e.firstElementChild.textContent)")
+        # Their gap to an equal share of the whole region is mostly a difference between states.
+        assert page.inner_text("#dlist").startswith("Each state has its own equal share. People rounded to whole block groups.")
+        assert "each state has its own equal share; rounded to whole block groups" in score(page, "Worst population deviation")[2]
+        assert names == [next(f"{d['states'][s]} {j - first[s] + 1}" for c, s in zip(d["current"], d["ustate"]) if c == j) for j in range(seats)]
+    assert page.problems == []
+
+
 def test_a_map_that_leaves_people_out_is_not_scored(visit):  # noqa: F811
     """Counties as a hard stop: three districts, but half of New Mexico has none. It once got a full scorecard with green marks."""
     page = visit("draw/?state=NM")
@@ -326,7 +426,10 @@ def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
     page.wait_for_function(DONE)
     assert page.inner_text("#msg") == "Stopped. The earlier solver map is back."
     assert page.evaluate("Array.from(S.sol.labels)") == first
-    assert page.evaluate(drawn) == before and page.inner_text("#dcount").lower() == "2 of 15"
+    assert page.evaluate(drawn) == before
+    assert card(page)[:2] == ("Solver's districts 15", counted("OH", first))     # the solver map is on screen again
+    page.click("#v-mine")
+    assert card(page)[:2] == ("Your districts 2 of 15", counted("OH", before[0]))
     page.click("#undo")
     assert page.inner_text("#dcount").lower() == "1 of 15"
     page.click("#redo")

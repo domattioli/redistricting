@@ -89,6 +89,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .prop { border: 1px dashed var(--accent); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
 .row { display: grid; grid-template-columns: 22px 1fr; gap: 4px 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--rule); }
 .row:first-child { border-top: 0; }
+#dlist { max-height: min(480px, 60vh); overflow-y: auto; padding-right: 4px; }   /* up to 71 districts; the scorecard comes after them */
 .sw { width: 18px; height: 18px; border-radius: 4px; color: var(--on-d); font: 600 10.5px var(--font-mono); display: grid; place-items: center; }
 .warn { color: var(--bad-ink); background: var(--bad-bg); border-radius: 4px; padding: 1px 6px; display: inline-block; margin-top: 4px; }
 .stage canvas.ov:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -187,7 +188,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
         <div class="bar" id="propbar" style="margin:8px 0 8px"></div>
         <div class="go" style="display:flex; gap:8px"><button class="primary" id="accept">Accept district</button><button id="cancel">Cancel</button></div>
       </div>
-      <div id="noprop" class="hint" style="margin:0">Nothing proposed yet. <span id="remain"></span></div>
+      <div id="noprop" class="hint" style="margin:0"><span id="whose">Nothing proposed yet.</span> <span id="remain"></span></div>
     </div>
     <div class="card">
       <h2>Hand off to the solver</h2>
@@ -215,9 +216,9 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <div class="chk" role="group" aria-label="Compact shapes versus following the lines"><span>Districts should favour</span><div style="display:flex;align-items:center;gap:6px"><small>compact shapes</small><input type="range" id="relax" min="0" max="1" step="0.01" value="0" aria-label="Compact shapes (left) versus following the constraint lines (right)" style="flex:1"><small>the lines</small><output id="relax-v" class="num">0%</output></div></div>
       <label class="chk"><input type="checkbox" id="ov-size" aria-label="Show size function">show size function</label> <span id="size-legend" class="num" hidden><span id="size-min">1x</span> <span aria-hidden="true" style="display:inline-block;width:48px;height:8px;background:linear-gradient(to right,transparent,rgb(20,14,40))"></span> <span id="size-max">1x</span></span>
       <label class="chk"><input type="checkbox" id="ov-cities" aria-label="Show city names">city names</label>
-      <details class="hint" id="layernote"><summary>What &lambda; does</summary>Each &lambda; makes crossing that line cost more; 0 ignores it. Numbers: your districts that cross each line. Applies to the next run and new proposals.</details>
+      <details class="hint" id="layernote"><summary>What &lambda; does</summary>Each &lambda; makes crossing that line cost more; 0 ignores it. Numbers: districts of the map on screen that cross each line. Applies to the next run and new proposals.</details>
     </div>
-    <div class="card"><h2>Districts <span id="dcount" class="num"></span></h2><div id="dbig" style="font-size:1.5rem;font-weight:700;line-height:1.1"></div><div id="dpips" role="img" style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 10px"></div><div id="dlist"></div></div>
+    <div class="card"><h2><span id="dname">Your districts</span> <span id="dcount" class="num"></span></h2><div id="dbig" style="font-size:1.5rem;font-weight:700;line-height:1.1"></div><div id="dpips" role="img" style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 10px"></div><div id="dlist" role="group" aria-labelledby="dname"></div></div>
   </aside>
 </div>
 <div class="wrap" style="margin-top:-6px">
@@ -2716,27 +2717,41 @@ function barHTML(pop, ideal, tol, ok) {
 }
 function leanHTML(sh) { if (isNaN(sh)) return '<span>no votes</span>'; const m = (sh - .5) * 200; return m >= 0 ? `<span class="dem">D+${m.toFixed(1)}</span>` : `<span class="rep">R+${(-m).toFixed(1)}</span>`; }
 
-function refreshSide() {
-  const P = S.prep, k = S.k, pal = palRGB();
-  const st = statsFor(S.labels, k); S.stats.mine = st;
-  const used = usedSlots();
-  $('dcount').textContent = `${used.size} of ${k}`;
+// The panels beside the map speak of the map on screen: yours, the solver's or the official one.
+const MAPNAME = { mine: 'Your districts', sol: "Solver's districts", off: 'Official districts' };
+function showSide() {
+  const k = S.k, pal = palRGB(), own = S.view === 'mine', official = S.view === 'off', busy = S.running && S.view === 'sol';   // busy: the solver's map changes several times a second
+  const { lab, col } = displayLabels(), st = S.stats[S.view], used = usedSlots();
+  $('dname').textContent = MAPNAME[S.view]; $('dcount').textContent = own ? `${used.size} of ${k}` : k;
+  $('dbig').hidden = !own; $('dpips').style.display = own ? 'flex' : 'none';
   $('dbig').textContent = used.size >= k ? 'All ' + k + ' drawn' : used.size + ' drawn, ' + (k - used.size) + ' to go';
   $('dpips').setAttribute('aria-label', used.size + ' of ' + k + ' districts drawn');
   $('dpips').innerHTML = Array.from({ length: k }, (_, j) => used.has(j)
     ? '<span title="District ' + (j + 1) + '" style="width:14px;height:14px;border-radius:3px;background:rgb(' + pal[S.colors[j]] + ')"></span>'
     : '<span title="District ' + (j + 1) + ' still to draw" style="width:12px;height:12px;border-radius:3px;border:1px dashed currentColor;opacity:.5"></span>').join('');
-  const rows = [];
-  for (let j = 0; j < k; j++) {
-    if (!used.has(j)) continue;
-    const ok = Math.abs(st.devPct[j]) <= S.tol * 100 + 1e-9, c = pal[S.colors[j]];
+  const rows = [], home = [];   // home: in a region, the state and number of an official district
+  if (official && S.multiState) lab.forEach((j, u) => { const s = S.data.ustate[u]; home[j] = esc(S.data.states[s]) + ' ' + (j - S.officialFirst[s] + 1); });
+  if (!busy) for (let j = 0; j < k; j++) {
+    if (!st.units[j]) continue;
+    const ok = Math.abs(st.devPct[j]) <= S.tol * 100 + 1e-9, c = pal[col[j]];
     rows.push(`<div class="row"><div class="sw" style="background:rgb(${c})">${j + 1}</div>
-      <div class="l1"><span class="num">${fmtInt(st.pops[j])} <span class="badge ${ok ? 'ok' : 'bad'}">${fmtPct(st.devPct[j])}</span></span><button class="x" data-rm="${j}" aria-label="Remove district ${j + 1}">✕</button></div>
-      <div class="bar">${barHTML(st.pops[j], S.ideal, S.tol, ok)}</div>
-      <div class="l2"><span>${st.countyCuts[j]} split count${st.countyCuts[j] === 1 ? 'y' : 'ies'}</span><span>PP ${isNaN(st.pp[j]) ? '–' : st.pp[j].toFixed(2)}</span><span>${leanHTML(st.share[j])}</span>${st.pieces[j] > 1 ? '<span class="badge bad">' + st.pieces[j] + ' pieces</span>' : ''}</div></div>`);
+      <div class="l1"><span class="num">${fmtInt(st.pops[j])} <span class="badge ${official ? '' : ok ? 'ok' : 'bad'}">${fmtPct(st.devPct[j])}</span></span>${own ? `<button class="x" data-rm="${j}" aria-label="Remove district ${j + 1}">✕</button>` : ''}</div>
+      <div class="bar">${barHTML(st.pops[j], S.ideal, S.tol, ok || official)}</div>
+      <div class="l2">${home[j] ? '<span>' + home[j] + '</span>' : ''}<span>${st.countyCuts[j]} split count${st.countyCuts[j] === 1 ? 'y' : 'ies'}</span><span>PP ${isNaN(st.pp[j]) ? '–' : st.pp[j].toFixed(2)}</span><span>${leanHTML(st.share[j])}</span>${st.pieces[j] > 1 && !official ? '<span class="badge bad">' + st.pieces[j] + ' pieces</span>' : ''}</div></div>`);
   }
-  $('dlist').innerHTML = rows.join('') || '<div class="hint" style="margin:0">No districts yet.</div>';
+  if (official && k > 1) rows.unshift('<div class="hint" style="margin:0">' + (S.multiState ? 'Each state has its own equal share. ' : '') + 'People rounded to whole block groups.</div>');
+  $('dlist').innerHTML = rows.join('') || `<div class="hint" style="margin:0">${busy ? 'Numbers come when the solver is done.' : 'No districts yet.'}</div>`;
   $('dlist').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removeSlot(+b.dataset.rm));
+  $('dlist').tabIndex = $('dlist').scrollHeight > $('dlist').clientHeight ? 0 : -1;   // a list that scrolls can be reached with the keyboard
+  for (const key of ['state', 'geo', 'cz', 'county']) { const x = !busy && st.cross[key]; $('cx-' + key).textContent = busy ? '–' : x.total ? x.districts + ' cross' : (key === 'state' && !S.multiState ? 'one state' : (key === 'geo' || key === 'cz') && !S.layers ? 'no data' : 'none here'); }
+  $('whose').textContent = busy ? 'The solver is drawing its map.' : own ? 'Nothing proposed yet.' : official ? 'This is the official map.' : "This is the solver's map.";
+  $('remain').textContent = busy ? '' : !own ? (used.size ? '"Your map" shows yours.' : 'Click or tap it to draw your own.')
+    : used.size < k ? `${k - used.size} district${k - used.size > 1 ? 's' : ''} left; ${fmtInt(st.unassignedPop)} people unassigned.` : st.unassignedUnits ? leftOut(st) : 'Every district is drawn.';
+}
+function refreshSide() {
+  const P = S.prep, k = S.k, used = usedSlots();
+  S.stats.mine = statsFor(S.labels, k); S.stats.off = S.stats.off || statsFor(S.officialLabels, k);
+  showSide();
   // proposal
   const p = S.prop;
   $('prop').hidden = !p; $('noprop').hidden = !!p;
@@ -2751,9 +2766,6 @@ function refreshSide() {
       (r.splits.length ? '<br><span class="warn">splits ' + r.splits.map(s => esc(S.ctyName[s.c]) + ' Co. (' + Math.round(100 * s.inPop / s.total) + '% of its free people)').join(', ') + (S.countyMode === 'whole' ? ': no whole-county combination fits the quota' : '') + '</span>' : '<br>' + r.wholeCounties + ' whole count' + (r.wholeCounties === 1 ? 'y' : 'ies') + ', no splits');
     $('propbar').innerHTML = barHTML(r.pop, S.ideal, S.tol, ok);
   }
-  for (const key of ['state', 'geo', 'cz', 'county']) { const x = st.cross[key]; $('cx-' + key).textContent = x.total ? x.districts + ' cross' : (key === 'state' && !S.multiState ? 'one state' : (key === 'geo' || key === 'cz') && !S.layers ? 'no data' : 'none here'); }
-  const unPop = st.unassignedPop;
-  $('remain').textContent = used.size < k ? `${k - used.size} district${k - used.size > 1 ? 's' : ''} left; ${fmtInt(unPop)} people unassigned.` : (st.unassignedUnits ? leftOut(st) : 'Every district is drawn.');
   const can = used.size > 0 && !S.running;
   $('finish').disabled = !can || used.size >= k; $('polish').disabled = !can; $('randseed').disabled = $('quick').disabled = S.running || used.size >= k; $('improve').disabled = !can || used.size < k;
   $('improve').title = used.size < k ? 'Draw all ' + k + ' districts first (or use Finish)' : 'Start from your complete map; repair + boundary refinement within the movement budget';
@@ -2786,7 +2798,7 @@ function refreshScore() {
   cols.push(S.sol && S.stats.sol ? scoreCol(S.stats.sol) : null);
   cols.push(Object.assign(scoreCol(S.stats.off), { official: true }));
   const f = {
-    drawn: v => v, dev: (v, c) => v.toFixed(2) + '%' + (c.official ? k > 1 ? ' <span class="hint">rounded to whole block groups</span>' : '' : v > 100 * S.tol + 0.005 ? ' <span class="warn">not balanced</span>' : ''), pp: v => isNaN(v) ? '–' : v.toFixed(3), split: v => v,
+    drawn: v => v, dev: (v, c) => v.toFixed(2) + '%' + (c.official ? k > 1 ? ` <span class="hint">${S.multiState ? 'each state has its own equal share; ' : ''}rounded to whole block groups</span>` : '' : v > 100 * S.tol + 0.005 ? ' <span class="warn">not balanced</span>' : ''), pp: v => isNaN(v) ? '–' : v.toFixed(3), split: v => v,
     eg: v => isNaN(v) || k === 1 ? '–' : (Math.abs(v) < 0.0005 ? '0.0%' : (Math.abs(v) * 100).toFixed(1) + '% ' + (v > 0 ? 'R' : 'D')),
     seats: v => v ? `<span class="dem">${v[0]} D</span> – <span class="rep">${v[1]} R</span>` : '–', contig: (v, c) => c.official ? '– <span class="hint">not measurable at this scale</span>' : v ? 'yes' : 'no',
     xgeo: xfmt, xcz: xfmt, xstate: xfmt
@@ -2802,13 +2814,13 @@ function refreshScore() {
   $('scorenote').innerHTML = (open ? '<b>' + open + '</b><br>' : '') + `Votes: ${esc(el.label)}. Official: ` + (plan ? esc(plan.label) + (/^\d/.test(plan.as_of) ? ', ' + esc(plan.as_of) : '') : S.multiState ? 'the maps of ' + esc(S.data.states.join(', ')) : 'the map in the data file') + '.';
 }
 
-function refreshAll() { refreshSide(); S.stats.off = S.stats.off || statsFor(S.officialLabels, S.k); refreshScore(); render(); }
+function refreshAll() { refreshSide(); refreshScore(); render(); }
 
 /* ---------------- views ---------------- */
 function setView(v, quiet) {
   S.view = v;
   $('v-mine').setAttribute('aria-pressed', v === 'mine'); $('v-sol').setAttribute('aria-pressed', v === 'sol'); $('v-off').setAttribute('aria-pressed', v === 'off');
-  if (!quiet) render();
+  if (!quiet) { render(); showSide(); }
 }
 
 /* ---------------- solver hand-off ---------------- */
@@ -2849,7 +2861,7 @@ async function runGen(gen, mode) {
       // painting and waiting would take longer than solving a large state.
       if (!s.partial && (TRAIL_STAGE.test(s.stage) || performance.now() - lastPaint > 200 / Math.max(1, SOLVER_SPEEDS[+$('solver-speed').value]))) {
         S.sol = { labels: s.labels, colors: greedyColors(s.labels, cols), mode, stage: s.stage, trails };
-        $('v-sol').disabled = false; $('v-sol').textContent = SOLNAME[mode]; setView('sol', true); render(); await tick(); lastPaint = performance.now();
+        $('v-sol').disabled = false; $('v-sol').textContent = SOLNAME[mode]; const turned = S.view !== 'sol'; setView('sol', true); render(); if (turned) showSide(); await tick(); lastPaint = performance.now();
       } else await breathe();
     }
     const fin = r.value || last;
