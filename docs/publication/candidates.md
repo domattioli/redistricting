@@ -48,10 +48,11 @@ a triangulation of centre points.
 - **Venue.** Statistics and Public Policy, which published the Alaska study.
 - **The co-worker's part.** The finding that started it: 24% of this site's neighbour links are not shared borders, and
   the baseline seemed to move in some states (pull request #3). Also the true-border list used here as the reference.
-  The co-worker also first reported what it does to finished maps. The maps this site's first solver stored are all in
-  one piece on the triangulation of centre points. On Census borders with water links, 149 of their 429 districts are in
-  several pieces, in 29 of the 44 states with more than one seat. An independent count
-  ([../../tests/recount.py](../../tests/recount.py)) gives the same numbers.
+  The co-worker also first reported what it does to finished maps. The maps this site stored until 2026-12-24 were all
+  in one piece on the triangulation of centre points. On Census borders with water links, 149 of their 429 districts
+  were in several pieces, in 29 of the 44 states with more than one seat. An independent count
+  ([../../tests/recount.py](../../tests/recount.py)) gave the same numbers. Those maps have since been solved again on
+  Census borders with water links, and the same count now finds every district in one piece.
 
 ## Question 3. When neutral maps agree about a place, how sure is that?
 
