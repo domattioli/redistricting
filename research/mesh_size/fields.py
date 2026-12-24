@@ -13,7 +13,11 @@ The population part is ``h = sqrt(people per element / rho)`` with the smoothed 
   would keep ``g`` everywhere, but in Colorado it leaves room for 126 elements where 1,600 were asked for.)
 
 ``inputs`` names the inputs that take part and their weights: 0 is off, 1 is full effect. The default is population
-alone. Race, party, votes and incumbents are not inputs and must never become inputs (constitution, Principle I).
+alone. The names are in ``INPUTS``. Every other input asks for smaller elements somewhere: near a kind of line, near
+the state outline, where the state is narrow, or where the density changes fast. As in ADMESH (Conroy, Kubatko and
+West 2012) the smallest wish wins, and the field is scaled back to the asked number of elements afterwards.
+These inputs exist so that they can be tested. ``docs/mesh-size/theory.md`` has the verdict on each of them.
+Race, party, votes and incumbents are not inputs and must never become inputs (constitution, Principle I).
 
 ``state`` needs: ``k, pop, xy_km, edges, border_km, water_links, water_km, area_km2`` (see ``common.py``).
 """
@@ -24,8 +28,10 @@ from scipy import sparse
 from scipy.sparse.csgraph import dijkstra
 from scipy.sparse.linalg import splu
 
-__all__ = ["size_field", "density", "limit_gradation", "unit_size", "element_count", "links"]
+__all__ = ["INPUTS", "size_field", "lines", "density", "limit_gradation", "unit_size", "element_count", "links"]
 
+LINES = ("county", "cousub", "place", "cz", "road", "river", "lake")
+INPUTS = ("population", "gradient", "outline", "narrow", "state_line") + LINES
 POPULATION_ONLY = {"population": 1.0}
 
 
@@ -85,44 +91,99 @@ def limit_gradation(state, h, g: float | None) -> np.ndarray:
     return dijkstra(graph, directed=False, indices=n)[:n]
 
 
+def lines(state, name: str) -> np.ndarray:
+    """Which real borders lie on a line of this kind (one of ``LINES``), as one True or False per pair in ``edges``."""
+    if name not in LINES:
+        raise ValueError(f"unknown kind of line {name!r}, use one of {LINES}")
+    if name in ("county", "cz"):
+        owner = state.county if name == "county" else state.inputs["cz"]
+        return owner[state.edges[:, 0]] != owner[state.edges[:, 1]]
+    return np.asarray(state.inputs[f"edge_{name}"], bool)
+
+
+def _distance(state, start) -> np.ndarray:
+    """Distance in km from every block group to the nearest one in ``start``, along the graph."""
+    if not start.any():
+        return np.full(len(start), np.inf)
+    pairs, km = links(state)
+    return dijkstra(_matrix(len(start), pairs, km), directed=False, indices=np.flatnonzero(start), min_only=True)
+
+
+def _wish(state, name, rho, per_district, slope) -> np.ndarray:
+    """The size that one input other than population asks for. It counts only where it is the smallest wish."""
+    if name == "gradient":  # not more than the length on which the density changes by a factor of e
+        pairs, km = links(state)
+        step = np.abs(np.diff(np.log(np.maximum(rho, 1e-3))[pairs], axis=1)[:, 0]) / km
+        steepest = np.full(len(rho), 1e-9)
+        np.maximum.at(steepest, pairs.ravel(), np.repeat(step, 2))
+        return 1 / steepest
+    if name == "narrow":  # width of the state: distance to the outline plus distance to the middle line
+        rim = _distance(state, state.outer_km > 0)
+        pairs, _ = links(state)
+        higher = np.zeros(len(rim), bool)
+        i, j = pairs.T
+        np.logical_or.at(higher, np.r_[i, j], np.r_[rim[j] > rim[i], rim[i] > rim[j]])
+        return 2 * (rim + _distance(state, ~higher)) / np.sqrt(per_district)
+    if name == "state_line":
+        away = np.asarray(state.inputs["state_line_km"], float)
+    elif name == "outline":
+        away = _distance(state, state.outer_km > 0)
+    else:
+        touching = np.zeros(len(rho), bool)
+        touching[state.edges[lines(state, name)].ravel()] = True
+        away = _distance(state, touching)
+    return unit_size(state) + slope * away
+
+
 def element_count(state, h) -> float:
     """How many elements a mesh with size ``h`` has: every block group adds its area divided by ``h ** 2``."""
     return float(np.sum(np.maximum(state.area_km2, 0.0) / np.asarray(h) ** 2))
 
 
-def size_field(state, inputs=None, per_district: float = 1.0, smooth: float = 0.3, smooth_km: float | None = None,
-               g: float | None = 0.3, units: float = 1.0) -> np.ndarray:
+def size_field(state, inputs=None, per_district: float = 1.0, smooth: float = 0.5, smooth_km: float | None = None,
+               g: float | None = 0.3, units: float = 1.0, most_people: float | None = None,
+               slope: float = 0.3) -> np.ndarray:
     """Element size ``h`` in km at every block group, for ``per_district`` elements per district.
 
     ``smooth`` is the smoothing length of the density as a share of the element size, so it is long in the country and
-    short in a city; 0.29 is the spread of a square element itself. ``smooth_km`` replaces it with a fixed length.
-    ``g`` is the gradation limit (None: no limit) and ``units`` the lower limit in block group sizes (0: no limit).
-    The field is scaled so that a mesh with these sizes has ``per_district * k`` elements, as far as the lower limit
-    allows (``element_count`` tells). Both limits take people per element away from the equal share: with one element
-    per district use ``g=None``.
+    short in a city. With 0.5 the field agrees best with the sizes of real equal-people districts (theory.md).
+    ``smooth_km`` replaces it with a fixed length. ``g`` is the gradation limit (None: no limit) and ``units`` the
+    lower limit in block group sizes (0: no limit). ``most_people`` is an upper limit: the people of an element as a
+    share of a district (None: no limit). ``slope`` is the growth of the size in km per km away from a line.
+    The weight of ``population`` is an exponent: 1 asks for equal people, 0 for equal area, 0.5 for the middle.
+
+    The field is scaled so that a mesh with these sizes has ``per_district * k`` elements, as far as the limits allow
+    (``element_count`` tells). Every limit takes people per element away from the equal share: with one element per
+    district use ``g=None``.
     """
     weights = POPULATION_ONLY if inputs is None else inputs
-    unknown = set(weights) - {"population"}
+    unknown = set(weights) - set(INPUTS)
     if unknown:
         raise ValueError(f"unknown inputs: {sorted(unknown)}")
     wanted = per_district * state.k
     area = np.maximum(state.area_km2, 0.0)
     even, largest, people = np.sqrt(area.sum() / wanted), np.sqrt(area.sum()), np.sum(state.pop) / wanted
+
     rho = np.full(len(area), np.sum(state.pop) / area.sum())
-    weight = float(weights.get("population", 0.0))
-    if weight:
-        if smooth_km is not None or not smooth:
-            rho = density(state, smooth_km or 0.0)
-        else:
-            for _ in range(4):  # the smoothing length depends on the element size and the other way round
-                h = np.minimum(np.sqrt(people / np.maximum(rho, 1e-9)), largest)
-                rho = density(state, smooth * h)
-    wish = np.minimum(np.sqrt(people / np.maximum(rho, 1e-9)), largest)
-    wish = even * (wish / even) ** weight
+    if smooth_km is not None or not smooth:
+        rho = density(state, smooth_km or 0.0)
+    else:
+        for _ in range(4):  # the smoothing length depends on the element size and the other way round
+            h = np.minimum(np.sqrt(people / np.maximum(rho, 1e-9)), largest)
+            rho = density(state, smooth * h)
+    equal = np.minimum(np.sqrt(people / np.maximum(rho, 1e-9)), largest)
+    base = even * (equal / even) ** float(weights.get("population", 0.0))
+    cut = np.zeros(len(area))
+    for name, weight in weights.items():
+        if name != "population" and weight:
+            wish = np.maximum(_wish(state, name, rho, per_district, slope), 1e-3)
+            cut = np.minimum(cut, float(weight) * np.log(np.minimum(wish / base, 1.0)))
+    base = base * np.exp(cut)
     least = units * unit_size(state)
+    most = np.inf if most_people is None else equal * np.sqrt(most_people * per_district)
 
     def field(scale):
-        return np.maximum(limit_gradation(state, scale * wish, g), least)
+        return np.maximum(limit_gradation(state, np.minimum(scale * base, most), g), least)
 
     low, high = 1e-3, 1e3
     for _ in range(40):
