@@ -102,6 +102,12 @@ Numbers behind the figures: `docs/staple/summary.json`.
   cap and are identical: the optimiser never left its random start. They are skipped as raters here
   (`mapstaple/data.py`). Details: `docs/reviews/PR3_PR4.md`.
 
+- The six solver maps per state (`data/staple/<ST>.solver.json`) were drawn on a triangulation of block-group
+  centres, before the solver knew the real borders. On real borders and water links 168 of the 264 maps have at least
+  one district in more than one piece; in 8 states all six are whole. This study used them as they are. A repair on
+  real borders moves 0.07% of people in the median map (mean 0.9%, most 27%, in one Rhode Island map). The numbers in
+  this document were not computed again with repaired maps.
+
 ## Not done
 
 - **Enacted maps over time** (113th-119th Congress, PA 2018, NC 2016/2019, ...): not done. The Census TIGER /
