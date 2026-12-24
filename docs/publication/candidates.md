@@ -14,6 +14,16 @@ compactness and sometimes counties. "In one piece" always depends on a list of n
 each time: Census borders with water links, or the triangulation of centre points. An official map is
 called unusual when few maps in that set give the same number of seats.
 
+## What is left, in one line each
+
+Nobody is working on these. The owner decides whether one of them is started.
+
+| Candidate | What would have to be true |
+| --- | --- |
+| Neutral rules decide which official maps look unusual (question 1, the co-worker's) | The verdict changes in clearly more than the 10 of 132 cases seen so far, and still does with at least four runs per baseline. |
+| Neighbour lists decide the baseline for state legislatures (question 2, on smaller districts) | An ordinary choice of list matters in at least 3 of 10 states that the first pilot did not use, by a plan written beforehand. |
+| Agreement between neutral maps is claimed with too much certainty (question 3) | The gap between claimed and real agreement stays when the methods that are put in are exchanged. |
+
 ## Question 1. Does the choice of neutral rules decide which maps look unusual?
 
 This is Paper 1 of the co-worker's research plan (pull request #5). The data exist: seven rule sets in 44 states, all by
