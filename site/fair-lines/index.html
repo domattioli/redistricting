@@ -2634,14 +2634,14 @@ async function natSolve() {
   if (S.nn && S.nn.running) return;
   await setNatView("mos");
   let N; try { N = await ensureNational(); } catch (e) { return; }
-  if (!document.querySelector(".nation").classList.contains("mos")) return;
+  if (N.running || !document.querySelector(".nation").classList.contains("mos")) return;   // a second click may have started a solve during the download
   document.getElementById("natMosPanel").scrollIntoView({ block: "nearest", behavior: "auto" });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const start = randomCenters(N, NAT_K, makeRng(Date.now()));
   let worker;
   try { worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("engineSrc").textContent, "\n(", natWorkerMain.toString(), ")();"], { type: "text/javascript" }))); }
   catch (err) { $("natLog").textContent = "This browser can't start the background solver (" + err.message + ")."; return; }
-  N.worker = worker; N.freeLab = null; N.res = null; N.trail = []; N.centers = start; N.cols = null; N.tStart = performance.now();
+  N.worker = worker; N.last = null; N.freeLab = null; N.res = null; N.trail = []; N.centers = start; N.cols = null; N.tStart = performance.now();
   natSetRunning(true); $("natShowFree").disabled = true; $("natProgBar").style.width = "0%";
   N.lab = N.fairLab; $("natShowFair").setAttribute("aria-pressed", "true"); $("natShowFree").setAttribute("aria-pressed", "false"); $("natChip").textContent = "solving"; N.show = "fair";
   natUpdateScore(); natDraw();
@@ -2666,7 +2666,7 @@ async function natSolve() {
 function natStop() {
   const N = S.nn; if (!N || !N.running) return;
   const last = N.last; N.worker && N.worker.terminate(); N.worker = null;
-  if (!last) { natSetRunning(false); N.centers = null; natDraw(); $("natLog").textContent = "Stopped before the first map was ready."; return; }
+  if (!last) { natSetRunning(false); N.centers = null; setNatShow("fair"); $("natLog").textContent = "Stopped before the first map was ready."; return; }
   natFinish({ labels: last.labels, whole: last.whole, contiguous: last.contiguous, t: last.t }, true);
 }
 
