@@ -78,4 +78,4 @@ def test_a_dense_disc_grows_until_its_density_is_even(squares):
     at, _ = tc.equal_density_map(squares, squares.pop, n=192, steps=40)
     middle = at[away < 5].mean(axis=0)
     grown = np.hypot(*(at - middle).T)[away < 5].mean() / away[away < 5].mean()
-    assert grown == pytest.approx(np.sqrt(150 / squares.pop.mean()), rel=0.05)
+    assert grown == pytest.approx(np.sqrt(150 / squares.pop.mean()), rel=0.01)
