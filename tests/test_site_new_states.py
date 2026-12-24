@@ -114,7 +114,8 @@ def test_todays_sizes_keep_seats_and_most_people(visit):  # noqa: F811
     assert np.bincount(grouping(page), minlength=50).tolist() == [s[2] for s in d["states"]]
     check_against_recount(page, 50)
     order = [country()["states"].index(s[0]) for s in d["states"]]
-    share, _ = kept_people(np.array(order)[grouping(page)[plan()]], country())
+    share, each = kept_people(np.array(order)[grouping(page)[plan()]], country())
+    assert min(each) > 25, "no state stands somewhere else than its people"
     assert page.inner_text("#tCut") == f"{share:.1f}%"
     assert share > 80
     assert sorted(page.locator("#rows button").all_inner_texts()) == sorted(s[1] for s in d["states"])
