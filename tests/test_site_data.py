@@ -152,7 +152,7 @@ def test_data_folder_holds_exactly_the_expected_files():
     expected = {f"{s}.json" for s in STATES} | {f"layers/{s}.json" for s in STATES}
     expected |= {f"regions/{s}.json" for s in REGIONS}
     expected |= {f"graphs/{s}.json" for s in STATES} | {f"shapes/{s}.json" for s in STATES}
-    expected |= {"us.json", "national.json", "national_borders.json", "us_sizefn.json"}
+    expected |= {"us.json", "national.json", "national_borders.json", "us_sizefn.json", "cities.json"}
     assert found == expected
 
 
@@ -402,9 +402,11 @@ def test_region_file_is_the_union_of_its_states(region):
     assert d["states"] == REGIONS[region]
     assert d["state_seats"] == [OFFICIAL[s][3] for s in d["states"]]
     assert d["seats"] == sum(d["state_seats"])
-    edges = pairs(d["edges"])
+    # Neighbours are shared borders; islands hang on the listed links across water.
+    edges = np.vstack([pairs(d["edges"]), pairs(d["water_links"])])
     check_graph(edges, n)
-    for key in ("x", "y", "pop", "cty", "ustate", "current"):
+    assert len(d["border_km"]) == len(d["edges"]) // 2
+    for key in ("x", "y", "pop", "cty", "ustate", "current", "area_km2", "outer_km"):
         assert len(d[key]) == n, key
     assert sorted(set(d["cty"])) == list(range(len(d["counties"])))
     owner = np.asarray(d["ustate"])
