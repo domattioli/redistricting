@@ -278,7 +278,7 @@ def test_draw_opens_the_state_in_the_link(visit, state):
     page = visit(f"draw/?state={state}")
     d = state_data(state)
     assert page.evaluate("[S.data.abbr, S.prep.n, S.k]") == [state, d["n"], d["seats"]]
-    assert page.text_content("#sub").startswith(f"{d['name']}: {d['seats']} districts")
+    assert page.text_content("#sub").startswith(f"{d['name']}: {d['seats']} district{'s' if d['seats'] > 1 else ''}, ")
     assert page.evaluate("Array.from(S.officialLabels)") == d["current"]
     assert page.problems == []
 
@@ -291,9 +291,10 @@ def test_unknown_state_code_leaves_fair_lines_usable(visit):
 
 def test_unknown_state_code_leaves_draw_usable(visit):
     page = visit("draw/?state=ZZ")
-    assert "could not load state ZZ" in page.text_content("#log")
+    assert page.text_content("#msg") == "This link names no known state, so this is Pennsylvania."
     assert page.evaluate("[S.data.abbr, S.k]") == ["PA", 17]
-    assert page.problems and all("404" in p for p in page.problems), page.problems
+    # An unknown code goes into no request, so nothing fails.
+    assert not [u for u in page.urls if "ZZ.json" in u] and page.problems == []
 
 
 # ---------------------------------------------------------------- fair-lines: solver and slider

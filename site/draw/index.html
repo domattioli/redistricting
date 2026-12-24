@@ -2708,6 +2708,7 @@ async function boot() {
   } else if (q && (!data || data.abbr !== q)) {
     try { data = await getState(q); } catch (e) { lost(US_STATES[q], e); }
   }
+  if (!q && !qr && (qs.get('state') || qs.get('region'))) failed = 'This link names no known state, so this is ' + data.name + '.';
   statePicker(data);
   init(data);
   say(failed);
