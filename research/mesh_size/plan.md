@@ -59,12 +59,12 @@ mesh elements of a wanted size and cuts the graph of elements into districts. `c
 
 | Name | Size of an element | Lines that no element crosses |
 |---|---|---|
-| `elements-30/people` | equal people, 30 elements per district | none |
-| `elements-30/people+county` | equal people | county lines |
+| `elements-30/people+county` | equal people, 30 elements per district | county lines |
+| `elements-30/people` | equal people; the control for county lines | none |
 | `elements-30/even` | equal area, at most 10% of a district's people | none |
 | `elements-30/even+county` | equal area with the same limit | county lines |
-| `elements-100/people`, `/even`, `/even+county` | as above with 100 elements per district | |
-| `elements-30/even+county+gradation` | as `even+county`, and the size changes by at most 0.3 km per km | county lines |
+| `elements-100/people`, `/people+county`, `/even` | as above with 100 elements per district | |
+| `elements-30/people+county+gradation` | as `people+county`, and the size changes by at most 0.3 km per km | county lines |
 | `cells/none` | the control: cells balanced by people, no size function | |
 | `cells/people` | cells of the size that gives equal people | |
 | `cells/people+direction` | the same, and stretched along nearby county lines | |
@@ -98,7 +98,10 @@ with Holm's method inside each family. The verdicts are:
 - **unclear:** neither. This is reported as "not shown", never as a trend.
 
 **Family A, question 2 (cost at `pol`).** Each route has one candidate, named now:
-`elements-30/even+county` and `cells/people`. Each is compared with `metis` and with `page`: four tests.
+`elements-30/people+county` and `cells/people`. Each is compared with `metis` and with `page`: four tests. An earlier
+draft named `elements-30/even+county`. It was replaced before any held-out run, because the claim behind it (that equal
+people is the worst size rule) did not survive the better measure on the tuning states, see family C. Equal people is
+the simpler rule, and its elements leave districts closer to equal people. `even+county` stays in as a comparison.
 
 **Family B, question 1 (cost at `fin` and at `pol`).** Each input is switched on or off with everything else equal:
 
@@ -107,9 +110,9 @@ with Holm's method inside each family. The verdicts are:
 | B1 | `elements-30/people` against `elements-30/even` | population density as size |
 | B2 | the same with 100 elements per district | |
 | B3 | `elements-30/people+county` against `elements-30/even+county` | population density as size, with county lines |
-| B4 | `elements-30/even+county` against `elements-30/even` | county lines as hard edges |
+| B4 | `elements-30/people+county` against `elements-30/people` | county lines as hard edges |
 | B5 | the same with 100 elements per district | |
-| B6 | `elements-30/even+county+gradation` against `elements-30/even+county` | gradation limit |
+| B6 | `elements-30/people+county+gradation` against `elements-30/people+county` | gradation limit |
 | B7 | `cells/people` against `cells/none` | population density as size, one cell per district |
 | B8 | `cells/people+direction` against `cells/people` | direction of county lines |
 
@@ -187,7 +190,7 @@ DRAFT: the estimate follows from the tuning run.
   named in the report. The code is not repaired and run again on that state, except for a crash that gives no result
   line at all; then the repair and its reason are listed below.
 - If the run takes more than twice the estimate, methods are cut in this order, for all states: `rcb`,
-  `elements-30/even+county+gradation`, `cells/people+direction`. Families A and D are never cut.
+  `elements-30/people+county+gradation`, `cells/people+direction`. Families A and D are never cut.
 
 ## Commands
 

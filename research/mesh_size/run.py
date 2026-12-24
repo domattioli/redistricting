@@ -47,7 +47,7 @@ PAGE = "page/none"
 HELDOUT = [  # the methods of plan.md; the held-out run takes no other ones
     "rough/none", "rcb/none", "random/none", "metis/none", "metis-county/none", PAGE,
     "elements-30/people", "elements-30/people+county", "elements-30/even", "elements-30/even+county",
-    "elements-100/people", "elements-100/even", "elements-100/even+county", "elements-30/even+county+gradation",
+    "elements-30/people+county+gradation", "elements-100/people", "elements-100/people+county", "elements-100/even",
     "cells/none", "cells/people", "cells/people+direction",
 ]
 LARGE = 12_000  # held-out states with more block groups than this run the first half of the seeds (CA, FL, NY, TX)
