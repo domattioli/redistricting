@@ -236,6 +236,24 @@ def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
     assert score(page, "Districts drawn")[1] == "all 15"
 
 
+SOLVE = """slow => { const real = performance.now.bind(performance); let t = 0;
+  if (slow) performance.now = () => t += 45;       // every look at the clock finds the time slice used up, as on a very slow device
+  try { const run = DX.polishGen(S.pprep, S.data, new Int32Array(S.prep.n).fill(-1), S.k, Object.assign(solverOpts(), { randomSeed: 1182021248 }));
+    let r; do r = run.next(); while (!r.done); return Array.from(r.value.labels); } finally { performance.now = real; } }"""
+
+
+@pytest.mark.parametrize("state", ["CA", "TX", "PA", "NY", "AL", "CO", "GA", "HI", "MD", "MI", "NC", "OH", "WA"])
+def test_a_slow_device_gets_the_same_map(visit, state):  # noqa: F811
+    """The solver stops after a number of steps, not after a time. A time limit once left a gap of 0.8% in California when
+    the processor was slowed down. This start is a hard one there: the centres stop with a gap of 38%."""
+    page = visit(f"draw/?state={state}")
+    slow = page.evaluate(SOLVE, True)
+    r = recount(state, slow)
+    assert r["all_in_one_piece"] and not r["missed_units"] and r["worst_deviation_pct"] <= 0.5
+    if state in ("CA", "PA", "HI"):
+        assert page.evaluate(SOLVE, False) == slow
+
+
 def test_stop_works_at_once_in_the_largest_state(visit):  # noqa: F811
     page = visit("draw/?state=CA")
     page.click("#quick")

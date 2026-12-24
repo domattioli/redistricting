@@ -1106,7 +1106,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
   // The best map seen is returned. The input must have whole districts.
   //
   // Additions of the draw page: with constraint layers, neighbours joined across a line (prep.edgePen) cost extra km;
-  // opts.maxMs cuts the number of rounds on a slow device; opts.movable freezes units, opts.fixed keeps whole districts out of the pair steps, and opts.orig with
+  // opts.movable freezes units, opts.fixed keeps whole districts out of the pair steps, and opts.orig with
   // opts.budgetPop limits how many people (of opts.countMask) may end in another district than in orig.
   function countyKm(prep, k) {              // km of border that one split county is worth: depends on the state and on k only
     var c = rcbCached(prep, k);
@@ -1124,13 +1124,18 @@ td.best { color: var(--ok-ink); font-weight: 600; }
   }
   var LINE_KM = 1;
 
+  // How many rounds of the search a map gets. It depends on the size of the map only, never on a clock: the same start
+  // gives the same map on a fast and on a slow device.
+  function roundsFor(n) { return Math.max(4, Math.min(30, Math.round(TIDY_WORK / n))); }
+  var TIDY_WORK = 400000;      // block groups times rounds
+
   function* tidyGen(prep, ws, labels, k, opts, ck, rng, onRound) {
     var n = prep.n, w = prep.w, x = prep.x, y = prep.y, cid = prep.cty, nct = prep.ncty;
     var indptr = prep.indptr, indices = prep.indices, km = lineKm(prep), er = prep.er, ec = prep.ec, ne = prep.nedges;
     var mov = opts.movable || null, fixed = opts.fixed || null, orig = opts.orig || null, cmask = opts.countMask || null, budget = opts.budgetPop, moved = 0;
     var target = prep.totalPop / k, tol = opts.tol, lam = opts.countyKm, lamX = lam / 2, i, j, e, ee, u, v, t;
     labels = Int32Array.from(labels);
-    var pops = new Float64Array(k), cc = new Int32Array(nct * k), parts = new Int32Array(nct), cut = 0, split = 0, extra = 0, strict = 0;
+    var pops = new Float64Array(k), cc = new Int32Array(nct * k), parts = new Int32Array(nct), cut = 0, split = 0, extra = 0, strict = 0, pull = opts.pull || null;      // pull(unit, district): km that this unit costs in this district
     function count() {
       pops.fill(0); cc.fill(0); parts.fill(0); cut = split = extra = 0;
       for (i = 0; i < n; i++) { pops[labels[i]] += w[i]; if (w[i] > 0) cc[cid[i] * k + labels[i]]++; }
@@ -1145,27 +1150,44 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     var clist = new Int32Array(nct), ckey = new Float64Array(nct), cpop = new Float64Array(nct), cseen = new Int32Array(nct), cst = 0;
     var cside = new Uint8Array(nct), n1 = new Int32Array(nct), n2 = new Int32Array(nct), kmTo = new Float64Array(k), near = [];
 
-    function cost() { return cut + lam * split + lamX * extra; }
+    function cost() { var c = cut + lam * split + lamX * extra; if (pull) for (var q = 0; q < n; q++) c += pull(q, labels[q]); return c; }
     function countyCost(p) { return p > 1 ? lam + lamX * (p - 1) : 0; }     // a county in p districts
     // Populations cost too: normally only what is outside the tolerance; while evening out (strict > 0) every deviation, squared.
     function over(p) { var z = Math.abs(p / target - 1); return strict ? strict * lam * z * z / (tol * tol) : z > tol ? lam * (z / tol - 1) : 0; }
     function worst() { var z = 0; for (var q = 0; q < k; q++) z = Math.max(z, Math.abs(pops[q] / target - 1)); return z; }
 
-    function pairStep(T) {
-      var q = -1, m = 0, nc = 0, W = 0, t, s = 0, z;
-      for (t = 0; t < 2000; t++) { z = (rng() * ne) | 0; if (labels[er[z]] !== labels[ec[z]] && !(fixed && (fixed[labels[er[z]]] || fixed[labels[ec[z]]])) && (!strict || Math.abs(pops[labels[er[z]]] - pops[labels[ec[z]]]) > 0.15 * tol * target)) { q = z; break; } }
+    function pairStep(T, edge) {               // on the border that this edge crosses, else on a random one
+      var q = edge === undefined ? -1 : edge, m = 0, nc = 0, W = 0, t, s = 0, z;
+      if (q < 0) for (t = 0; t < 2000; t++) { z = (rng() * ne) | 0; if (labels[er[z]] !== labels[ec[z]] && !(fixed && (fixed[labels[er[z]]] || fixed[labels[ec[z]]])) && (!strict || Math.abs(pops[labels[er[z]]] - pops[labels[ec[z]]]) > 0.15 * tol * target)) { q = z; break; } }
       if (q < 0) return;
       var a = labels[er[q]], b = labels[ec[q]], st = ++stamp[0];
       // the units of both districts, by a walk that starts on their border (both districts are whole)
       mem[m++] = er[q]; seen[er[q]] = st;
       for (t = 0; t < m; t++) for (u = mem[t], e = indptr[u], ee = indptr[u + 1]; e < ee; e++) { v = indices[e]; if (seen[v] !== st && (labels[v] === a || labels[v] === b)) { seen[v] = st; mem[m++] = v; } }
       function undo() { for (var g = 0; g < m; g++) side[mem[g]] = 0; }
+      function hanging(u, from) {              // u and all pieces, but the largest, into which its side falls without it
+        var st = ++stamp[0], parts = [], e, h, f, q, v, people; seen[u] = st;
+        for (e = indptr[u]; e < indptr[u + 1]; e++) {
+          if (side[indices[e]] !== from || seen[indices[e]] === st) continue;
+          q = [indices[e]]; seen[q[0]] = st; people = 0;
+          for (h = 0; h < q.length; h++) for (people += w[q[h]], f = indptr[q[h]]; f < indptr[q[h] + 1]; f++) { v = indices[f]; if (side[v] === from && seen[v] !== st) { seen[v] = st; q.push(v); } }
+          parts.push({ people: people, units: q });
+        }
+        parts.sort(function (p, r) { return r.people - p.people; });
+        return parts.slice(1).reduce(function (all, p) { return all.concat(p.units); }, [u]);
+      }
 
-      // order counties, then units, along a random direction
+      // order counties, then units, along a random direction. While evening out there are two more ways, for islands and for land
+      // that hangs on one crossing: by the number of steps from a random unit, or keep the border of now and only move units over it
+      var way = strict > 0 ? (pull && rng() < 0.9 ? 2 : rng() * 3 | 0) : 0, hops = way === 1, keepLine = way === 2;
       var th = rng() * Math.PI, ax = Math.cos(th), ay = Math.sin(th), before = 0, after = 0;
       cst++;
+      if (hops) {
+        st = ++stamp[0]; queue[0] = mem[(rng() * m) | 0]; seen[queue[0]] = st;
+        for (t = 0, s = 1; t < s; t++) for (u = queue[t], key[u] = t, e = indptr[u], ee = indptr[u + 1]; e < ee; e++) { v = indices[e]; if (seen[v] !== st && (labels[v] === a || labels[v] === b)) { seen[v] = st; queue[s++] = v; } }
+      }
       for (t = 0; t < m; t++) {
-        u = mem[t]; i = cid[u]; W += w[u]; key[u] = x[u] * ax + y[u] * ay;
+        u = mem[t]; i = cid[u]; W += w[u]; if (!hops) key[u] = x[u] * ax + y[u] * ay;
         if (cseen[i] !== cst) { cseen[i] = cst; ckey[i] = cpop[i] = 0; clist[nc++] = i; }
         ckey[i] += (w[u] + 1e-6) * key[u]; cpop[i] += w[u] + 1e-6;
       }
@@ -1180,6 +1202,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       else if (half - sum <= slack) onLine = -1;
       for (t = 0, s = 0; t < m; t++) { u = mem[t]; i = cid[u]; side[u] = cside[i]; if (i === onLine) list[s++] = u; }
       if (onLine >= 0) { sortByKey(list, key, s); for (t = 0; t < s; t++) { u = list[t]; if (sum + w[u] / 2 > half) break; side[u] = 1; sum += w[u]; } }
+      if (keepLine) for (t = 0; t < m; t++) side[mem[t]] = labels[mem[t]] === a ? 1 : 2;
 
       // make both sides whole: the smaller pieces change sides
       for (var round = 0, whole = false; round < 4 && !whole; round++) {
@@ -1203,7 +1226,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       if (Math.abs(one - half) > 0.08 * target) { undo(); return; }
       for (var g = 0; Math.abs(one - half) > slack; g++) {
         var from = one > half ? 1 : 2, gap = Math.abs(one - half), tries = [], hit = -1;
-        if (g > 80) { undo(); return; }
+        if (g > 80) { if (strict) break; undo(); return; }                // while evening out, a small step is good too: the cost decides
         for (t = 0; t < m; t++) {
           u = mem[t]; if (side[u] !== from || !(w[u] > 0) || w[u] >= 2 * gap) continue;
           var stay = 0, go = 0, touch = false;
@@ -1211,9 +1234,12 @@ td.best { color: var(--ok-ink); font-weight: 600; }
           if (touch) tries.push([stay - go - lam * w[u] / target, u]);
         }
         tries.sort(function (p, r) { return p[0] - r[0] || p[1] - r[1]; });
-        for (t = 0; t < tries.length && t < 12 && hit < 0; t++) if (connectedWithout(tries[t][1], from, side, indptr, indices, seen, goal, queue, stamp)) hit = tries[t][1];
-        if (hit < 0) { undo(); return; }
-        side[hit] = 3 - from; one += from === 1 ? -w[hit] : w[hit];
+        for (t = 0; t < tries.length && (strict || t < 12) && hit < 0; t++) if (connectedWithout(tries[t][1], from, side, indptr, indices, seen, goal, queue, stamp)) hit = tries[t][1];
+        var group = hit < 0 ? null : [hit];
+        // every border unit holds others in place: while evening out, take one together with what hangs on it
+        for (t = 0; strict && !group && t < tries.length && t < 40; t++) { group = hanging(tries[t][1], from); for (s = 0, z = 0; s < group.length; s++) z += w[group[s]]; if (z >= 2 * gap) group = null; }
+        if (!group) { if (strict) break; undo(); return; }
+        for (s = 0; s < group.length; s++) { side[group[s]] = 3 - from; one += from === 1 ? -w[group[s]] : w[group[s]]; }
       }
 
       // keep the new line if the cost drops, or by chance while T > 0
@@ -1226,9 +1252,10 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       }
       function partsAfter(c) { return parts[c] - (cc[c * k + a] > 0) - (cc[c * k + b] > 0) + (n1[c] > 0) + (n2[c] > 0); }
       for (t = 0; t < nc; t++) after += countyCost(partsAfter(clist[t]));
+      var L1 = same >= 0 ? a : b, L2 = same >= 0 ? b : a;       // each side keeps the number that most of its people have now
+      if (pull) for (t = 0; t < m; t++) { u = mem[t]; z = side[u] === 1 ? L1 : L2; if (z !== labels[u]) after += pull(u, z) - pull(u, labels[u]); }
       var d = now_ - old + after - before + over(one) + over(W - one) - over(pops[a]) - over(pops[b]);
       if (!(d < -1e-9) && !(T > 0 && d > 1e-9 && rng() < Math.exp(-d / T))) { undo(); return; }
-      var L1 = same >= 0 ? a : b, L2 = same >= 0 ? b : a;       // each side keeps the number that most of its people have now
       if (orig) {
         var dm = 0;
         for (t = 0; t < m; t++) { u = mem[t]; if (!cmask || cmask[u]) dm += ((side[u] === 1 ? L1 : L2) !== orig[u] ? w[u] : 0) - (labels[u] !== orig[u] ? w[u] : 0); }
@@ -1255,6 +1282,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
         if (Math.abs(pops[b] + wu - target) > Math.max(tol * target, Math.abs(pops[b] - target))) continue;
         if (wu > 0) d += countyCost(parts[c] - (cc[c * k + a] === 1) + (cc[c * k + b] === 0)) - countyCost(parts[c]);
         d += over(pops[a] - wu) + over(pops[b] + wu) - over(pops[a]) - over(pops[b]);
+        if (pull) d += pull(u, b) - pull(u, a);
         if (d < bd) { bd = d; to = b; }
       }
       if (to < 0 || (!(bd < -1e-9) && !(T > 0 && rng() < Math.exp(-Math.max(0, bd) / T)))) return;
@@ -1267,24 +1295,47 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       labels[u] = to; pops[a] -= wu; pops[to] += wu; cut += own - kmTo[to];
     }
 
+    // An edge between the two neighbours whose populations differ most. A random border is not enough: Alaska touches the
+    // rest of the country in one water crossing only. Pairs that could not be evened out before have to wait longer.
+    var failed = new Map();
+    function steepest() {
+      var most = 0, at = -1, la = -1, lb = -1, wait = 1;
+      for (e = 0; e < ne; e++) {
+        i = labels[er[e]]; j = labels[ec[e]]; if (i === j || (fixed && (fixed[i] || fixed[j]))) continue;
+        var dif = Math.abs(pops[i] - pops[j]); if (dif <= most) continue;
+        if (i !== la || j !== lb) { la = i; lb = j; wait = 1 + (failed.get(i < j ? i * k + j : j * k + i) || 0); }
+        if (dif / wait > most) { most = dif / wait; at = e; }
+      }
+      return at;
+    }
     // Districts in a row, such as on Long Island, can only pass people on from one to the next: when the populations
     // are not within the tolerance, even out pairs of neighbours all over the map until they are.
     function* evenOut() {
-      var most = (opts.evenSteps || 200) * k;
-      for (var g = 0; g < most && worst() > tol; g++) { strict = 1 + 99 * g / most; pairStep(0); if (ck.due()) yield; }
+      var most = opts.evenSteps * k;
+      for (var g = 0; g < most && worst() > tol; g++) {
+        strict = 1 + 99 * g / most;
+        if ((g & 3) === 3) pairStep(0);
+        else {
+          var q = steepest(); if (q < 0) break;
+          var a = labels[er[q]], b = labels[ec[q]], pair = Math.min(a, b) * k + Math.max(a, b), dif = Math.abs(pops[a] - pops[b]);
+          pairStep(0, q);
+          if (Math.abs(pops[a] - pops[b]) < 0.9 * dif) failed.delete(pair); else failed.set(pair, (failed.get(pair) || 0) + 1);
+        }
+        if (onRound && g % 500 === 499) yield onRound(0, labels);           // takes long for the whole country only
+        if (ck.due()) yield;
+      }
       strict = 0;
     }
 
     yield* evenOut();
-    var tRound = now(), rounds = opts.rounds, T0 = opts.heat * lam / 0.15, bestCost = cost(), bestGap = worst(), best = Int32Array.from(labels), r;
+    var rounds = opts.rounds, T0 = opts.heat * lam / 0.15, bestCost = cost(), bestGap = worst(), best = Int32Array.from(labels), r;
     for (r = 0; r < rounds; r++) {
       var f = 1 - r / Math.max(1, rounds - 1), T = T0 * f * f;
       for (t = 0; t < opts.pairs; t++) { pairStep(T); if (ck.due()) yield; }
       for (var sweep = 0; sweep < 3; sweep++) for (i = 0; i < n; i++) { borderStep(i, T * 0.05); if ((i & 1023) === 0 && ck.due()) yield; }
       var gapNow = Math.max(worst(), opts.tol), was = Math.max(bestGap, opts.tol);
       if (gapNow < was - 1e-9 || (gapNow < was + 1e-9 && cost() < bestCost - 1e-9)) { bestGap = gapNow; bestCost = cost(); best.set(labels); }
-      if (r === 0 && opts.maxMs) rounds = Math.max(4, Math.min(rounds, Math.floor(opts.maxMs / Math.max(1, now() - tRound))));   // slow device: fewer rounds, same cooling
-      if (onRound) { var sn = onRound(r + 1, labels, rounds); if (sn) yield sn; }
+      if (onRound) { var sn = onRound(r + 1, labels); if (sn) yield sn; }
     }
     if (bestGap > tol) { labels.set(best); count(); yield* evenOut(); if (worst() < bestGap) { best.set(labels); bestCost = cost(); } }
     return { labels: best, cost: bestCost };
@@ -1417,8 +1468,11 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       return fin1;
     }
 
-    var centers, labels;
-    if (opts.initialCenters) {
+    var centers, labels, prev = null, v = null, hist = [], it = 0, iters = 0;
+    if (opts.initialLabels) {                    // start from a map with about equal people: no centres to move
+      labels = Int32Array.from(opts.initialLabels); centers = centroids(prep, labels, k, new Float64Array(2 * k)); maxIter = 0;
+      yield snap('seed', 0, labels, centers);
+    } else if (opts.initialCenters) {
       centers = Float64Array.from(opts.initialCenters);
       if (centers.length !== 2 * k) throw new RangeError('initialCenters must have length 2k');
       separateCenters(centers, k, opt(opts, 'minSeparationKm', 0.5));
@@ -1431,7 +1485,6 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     ck.reset();
 
     // ---- lloyd_power
-    var prev = null, v = null, hist = [], it = 0;
     for (it = 1; it <= maxIter; it++) {
       var D = yield* pump(dist2Gen(prep, ws, centers, k, geodesic, ck));
       var res = yield* pump(balancedAssignGen(prep, ws, D, k, v, Math.max(lloydTol, 0.01), ck));
@@ -1445,13 +1498,15 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       ck.reset();
       if (shift < tolKm || stable || (it >= 8 && Math.abs(hist[hist.length - 2] - hist[hist.length - 1]) < 1e-4 * hist[hist.length - 1])) break;
     }
-    var iters = Math.min(it, maxIter);
-    D = yield* pump(dist2Gen(prep, ws, centers, k, geodesic, ck));
-    res = yield* pump(balancedAssignGen(prep, ws, D, k, v, lloydTol, ck));
-    labels = res.labels;
-    hist.push(inertia(prep, labels, centers));
-    yield snap('balance', 0, labels, centers, { inertia: hist[hist.length - 1] });
-    ck.reset();
+    if (maxIter > 0) {
+      iters = Math.min(it, maxIter);
+      D = yield* pump(dist2Gen(prep, ws, centers, k, geodesic, ck));
+      res = yield* pump(balancedAssignGen(prep, ws, D, k, v, lloydTol, ck));
+      labels = res.labels;
+      hist.push(inertia(prep, labels, centers));
+      yield snap('balance', 0, labels, centers, { inertia: hist[hist.length - 1] });
+      ck.reset();
+    }
 
     // ---- contiguity
     labels = yield* pump(contiguityGen(prep, ws, labels, k, null, true, ck));
@@ -1468,11 +1523,11 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     labels = yield* pump(contiguityGen(prep, ws, rr.labels, k, null, true, ck));
 
     // ---- tidy
-    var rounds = opt(opts, 'tidyRounds', 30), st1 = stats(prep, labels, k), tidyCost = null;
+    var rounds = opt(opts, 'tidyRounds', roundsFor(prep.n)), st1 = stats(prep, labels, k), tidyCost = null;
     if (rounds > 0 && st1.allContiguous) {
       ck.reset();
-      var td = yield* pump(tidyGen(prep, ws, labels, k, { tol: tol, countyKm: countyKm(prep, k), rounds: rounds, pairs: opt(opts, 'tidyPairs', 10 * k), heat: opt(opts, 'tidyHeat', 0.1), maxMs: opts.tidyMs }, ck,
-        opts.rng || makeRng(opt(opts, 'seed', 1)), function (round, lab, of) { return snap('tidy ' + round + '/' + of, round, lab, centroids(prep, lab, k, centers)); }));
+      var td = yield* pump(tidyGen(prep, ws, labels, k, { tol: tol, countyKm: countyKm(prep, k), rounds: rounds, pairs: opt(opts, 'tidyPairs', 10 * k), heat: opt(opts, 'tidyHeat', 0.1), evenSteps: opt(opts, 'evenSteps', 200) }, ck,
+        opts.rng || makeRng(opt(opts, 'seed', 1)), function (round, lab) { return snap(round ? 'tidy ' + round + '/' + rounds : 'refine', round, lab, centroids(prep, lab, k, centers)); }));
       labels = td.labels; tidyCost = td.cost;
     }
     centers = centroids(prep, labels, k, centers);
@@ -1508,6 +1563,12 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     var out = new Float64Array(2 * k);
     chosen.forEach(function (a, q) { out[2 * q] = x[a]; out[2 * q + 1] = y[a]; });
     return out;
+  }
+  // Cut the whole area in two again and again, along lines at a random angle: a quick start with equal people.
+  function bisect(prep, k, rng) {
+    var th = rng() * Math.PI, a = Math.cos(th), b = Math.sin(th), n = prep.n, x = new Float64Array(n), y = new Float64Array(n);
+    for (var i = 0; i < n; i++) { x[i] = a * prep.x[i] - b * prep.y[i]; y[i] = b * prep.x[i] + a * prep.y[i]; }
+    return rcb({ n: n, x: x, y: y, w: prep.w }, k);
   }
   // The better of two finished maps: more whole districts, then a smaller population gap (below 0.15% all gaps count as equal),
   // then a lower cost, that is shorter borders and fewer split counties.
@@ -1570,6 +1631,14 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     };
   }
 
+  // Shorten the borders of a map with whole districts, in slices of opts.budgetMs, for a page that must stay responsive.
+  // opts.pull(unit, district) is what a unit costs in a district, in km of border: with it a map can stay close to another one.
+  function* tidySteps(prep, labels, k, opts) {
+    var all = Object.assign({ tol: 0.001, countyKm: countyKm(prep, k), rounds: 8, pairs: 5 * k, heat: 0.02, evenSteps: 50 }, opts), ck = new Clock(opt(opts, 'budgetMs', 25));
+    var gen = tidyGen(prep, new Workspace(), labels, k, all, ck, makeRng(1)), r;
+    while (!(r = gen.next()).done) { yield; ck.reset(); }
+    return r.value.labels;
+  }
   // Make a map whole: loose pieces join a neighbouring district, an empty district gets half of the largest one.
   function repair(prep, labels, k) {
     var ws = new Workspace();
@@ -1590,12 +1659,12 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       orig: orig, countMask: opts.countMask || null, budgetPop: opts.budgetPop }, ck,
       function (pass, lab) { return pass % every === 0 ? snap('refine', lab) : null; }), r;
     while (!(r = g.next()).done) { ck.reset(); yield r.value || snap('refine', cur, true); }
-    var moves = r.value.moves, rounds = opt(opts, 'tidyRounds', 30);
+    var moves = r.value.moves, rounds = opt(opts, 'tidyRounds', roundsFor(prep.n));
     cur = drain(contiguityGen(prep, ws, r.value.labels, k, null, true, NO_BUDGET));
     if (rounds > 0 && stats(prep, cur, k).allContiguous) {
-      g = tidyGen(prep, ws, cur, k, { tol: tol, countyKm: countyKm(prep, k), rounds: rounds, pairs: opt(opts, 'tidyPairs', 10 * k), heat: opt(opts, 'tidyHeat', 0.1), maxMs: opts.tidyMs,
+      g = tidyGen(prep, ws, cur, k, { tol: tol, countyKm: countyKm(prep, k), rounds: rounds, pairs: opt(opts, 'tidyPairs', 10 * k), heat: opt(opts, 'tidyHeat', 0.1), evenSteps: opt(opts, 'evenSteps', 200),
         movable: opts.movable || null, fixed: opts.fixed || null, orig: orig, countMask: opts.countMask || null, budgetPop: opts.budgetPop === undefined ? Infinity : opts.budgetPop }, ck,
-        makeRng(opt(opts, 'seed', 1)), function (round, lab, of) { return snap('tidy ' + round + '/' + of, lab); });
+        makeRng(opt(opts, 'seed', 1)), function (round, lab) { return snap(round ? 'tidy ' + round + '/' + rounds : 'refine', lab); });
       while (!(r = g.next()).done) { ck.reset(); yield r.value || snap('tidy', cur, true); }
       cur = r.value.labels;
     }
@@ -1608,10 +1677,12 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     version: '0.2.0',
     repair: repair,
     improve: improveGen,
+    tidySteps: tidySteps,
     prepare: prepare,
     run: run,
     solve: solve,
     randomCenters: randomCenters,
+    bisect: bisect,
     startsFor: startsFor,
     rebalance: rebalance,
     stats: stats,
@@ -2151,7 +2222,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     yield { labels: Int32Array.from(cur), stage: 'fixed', partial: false, centers: snapC(), absorbed: plan.absorbed };
     for (var ci = 0; ci < ctxs.length; ci++) {
       var cx = ctxs[ci], sd = subPrep(prep, subData(data, prep, cx.ids, cx.kc), cx.ids);
-      var gen = DE.run(sd, cx.kc, { budgetMs: opts.budgetMs || 40, tol: opts.tol || 0.001, countyWeight: opts.countyWeight, maxIter: opts.maxIter, tidyMs: opts.tidyMs });
+      var gen = DE.run(sd, cx.kc, { budgetMs: opts.budgetMs || 40, tol: opts.tol || 0.001, countyWeight: opts.countyWeight, maxIter: opts.maxIter });
       var r;
       while (!(r = gen.next()).done) {
         var s = r.value; paint(cx, s.labels);
@@ -2184,7 +2255,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     for (var i = 0; i < prep.n; i++) used[lab[i]] = 1;
     for (var j = 0; j < k; j++) if (!used[j]) throw new Error('Improve needs all ' + k + ' districts drawn (use Finish to have the solver draw the rest).');
     var g = DE.improve(prep, k, lab, { budgetPop: (opts.budgetFrac === undefined ? 0.1 : opts.budgetFrac) * prep.totalPop,
-      tol: opts.tol || 0.001, countyWeight: opts.countyWeight, budgetMs: opts.budgetMs || 40, tidyHeat: opts.tidyHeat, tidyMs: opts.tidyMs, seed: opts.seed }), r;
+      tol: opts.tol || 0.001, countyWeight: opts.countyWeight, budgetMs: opts.budgetMs || 40, tidyHeat: opts.tidyHeat, seed: opts.seed }), r;
     while (!(r = g.next()).done) yield { labels: r.value.labels, stage: r.value.stage, partial: r.value.partial, centers: r.value.centers };
     var res = { labels: r.value.labels, stage: 'done', partial: false, centers: r.value.centers, mode: 'improve', movedPop: r.value.movedPop };
     yield res; return res;
@@ -2218,7 +2289,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
         centers[2 * slot] = prep.x[u]; centers[2 * slot + 1] = prep.y[u]; chosen.push([prep.x[u], prep.y[u]]);
       });
     }
-    var runOpts = { initialCenters: centers, budgetMs: opts.budgetMs || 40, tol: opts.tol || 0.001, countyWeight: opts.countyWeight, seed: opts.randomSeed, tidyRounds: opts.tidyRounds, tidyHeat: opts.tidyHeat, tidyMs: opts.tidyMs };
+    var runOpts = { initialCenters: centers, budgetMs: opts.budgetMs || 40, tol: opts.tol || 0.001, countyWeight: opts.countyWeight, seed: opts.randomSeed, tidyRounds: opts.tidyRounds, tidyHeat: opts.tidyHeat };
     if (opts.maxIter) runOpts.maxIter = opts.maxIter;
     var gen = DE.run(prep, k, runOpts), r;
     while (!(r = gen.next()).done) yield { labels: r.value.labels, stage: r.value.stage, partial: r.value.partial, centers: r.value.centers };
@@ -2820,7 +2891,7 @@ function renumber(lab, colF, trails) {
   }
   return { labels: nb.labels, colors, trails: tr, remap, changed };
 }
-const solverOpts = () => ({ budgetMs: 40, countyWeight: 0.5, tol: S.tol, tidyMs: 10000 });
+const solverOpts = () => ({ budgetMs: 40, countyWeight: 0.5, tol: S.tol });
 function finish() { try { runGen(DX.finishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { nudgeFrac: budgetFrac() })), 'finish'); } catch (e) { say(e.message); } }
 function improve() { try { runGen(DX.improveFullGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { budgetFrac: budgetFrac() })), 'improve'); } catch (e) { say(e.message); } }
 function randseed() { const sd = (Math.random() * 4294967296) >>> 0; say('Random seed ' + sd + '.'); runGen(DX.polishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { randomSeed: sd })), 'randseed'); }
