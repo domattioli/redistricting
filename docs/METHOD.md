@@ -73,7 +73,8 @@ borders that cross a state line and 2 water links (to Alaska and to Hawaii). The
 files were made by GitHub user Meme-Bo22 (pull request 3). We read the Census file again
 with separate code and got the same 647,160 borders, none missing and none extra.
 `redistricting/borders.py` has the reader and the check (`pieces`).
-`tests/test_stored_plans.py` fails if any stored plan is not in one piece by this rule.
+`tests/test_stored_plans.py` (state plans) and `tests/test_borderless_plan.py` (the 435
+districts without state lines) fail if a stored plan is not in one piece by this rule.
 
 What this rule does not say:
 
