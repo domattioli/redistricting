@@ -7,7 +7,8 @@ site/
   index.html            optional landing page
   fair-lines/index.html state solver + borderless US   (uses a Blob Web Worker)
   draw/index.html       draw your own districts
-  regions/index.html    re-draw the states             (one data file, 0.3 MB)
+  regions/index.html    re-draw the states             (one data file, 0.3 MB; a second, 0.02 MB,
+                                                     when a visitor opens the votes)
   skin.css, fonts/      shared colours and web fonts, loaded by the three toys as ../skin.css
   data/                 shared JSON, 57.7 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
                         national.json, national_borders.json, us.json, us_sizefn.json, borderless.json and
