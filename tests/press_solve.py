@@ -84,17 +84,12 @@ def draw_improve(page, state, seed):
 
 # ---------------------------------------------------------------- fair-lines/
 
-RECORD = """() => { if (window.scored) return; window.scored = {}; const stats = DistrictEngine.stats;
-  DistrictEngine.stats = function (prep, labels, k) { window.scored = { labels: Array.from(labels), k }; return stats.apply(this, arguments); }; }"""
-
-
 def fair_fresh(page, state, seed):
-    page.evaluate(RECORD)
     page.evaluate("seed => { Date.now = () => 1e6 + 7919 * seed; }", seed)      # the page takes its start from the clock
     page.click("#btnGen")
-    page.wait_for_selector("#logList li.done", timeout=LIMIT)
+    page.wait_for_selector("#logList li.done", state="attached", timeout=LIMIT)      # the steps are inside a closed fold
     page.wait_for_function("!document.getElementById('btnGen').textContent.includes('Stop')", timeout=LIMIT)
-    return page.evaluate("window.scored.labels")
+    return page.evaluate("onScreen.state().labels")
 
 
 WAYS = {
