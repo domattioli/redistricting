@@ -34,17 +34,17 @@ Block-group adjacency graph, then a recursive coordinate bisection (RCB) seed, t
 
 ## What "fair" means here
 
-Equal population, contiguous, compact and county-respecting. No party, race or incumbent data enters the solver. Voting Rights Act compliance and communities of interest are out of scope.
+Equal population, contiguous, compact and county-respecting. No party, race or incumbent data enters the solver. Race data may be used to measure finished plans, never to draw or choose them. Voting Rights Act compliance and communities of interest are out of scope.
 
 ## Data
 
 2020 Census block groups (population and population-weighted centroids). Election data used today: 2016 and 2020 presidential returns from precinct results disaggregated to blocks, plus 2024 presidential county totals spread over block groups by the 2020 pattern. Planned: 2024 precinct-level, and 2026 when certified. Full provenance is in the toy's `SOURCES.md` (see `toys/README.md`).
 
-## Site layout and sync
+## Site layout
 
 `site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/fair-lines/`, `site/draw/`, `site/regions/` (one `index.html` each), `site/data/` (all shared JSON, about 39 MB: the 50 state files, `national.json` at 9.3 MB, `us.json`, `us_sizefn.json`, `layers/`, `regions/`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `?data-base=`, else `../data/`. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
 
-Refreshing from research: `python scripts/sync_from_research.py /path/to/SegmentAnyMesh` copies the built pages, data, solver package (`redistricting/`, `tests/`) and `docs/METHOD.md`, rewrites the pages' data fetches to the data-base config (it aborts if the upstream strings changed), and records the source commit in `site/SYNC.json`. It is idempotent and read-only on the source. The synced files are generated copies: edit them in SegmentAnyMesh, not here, until migration is complete.
+This repository is the source of the pages, the data and the solver package: edit them here. They were first copied from the SegmentAnyMesh research repo, and `site/SYNC.json` records the commit of the last copy. The scripts that build the site data (`build_*.py`) are still in SegmentAnyMesh.
 
 Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium; set `PW_CHROMIUM` to a browser binary if needed). It serves `site/` under the subpath `/projects/redistricting/`, loads every page, runs a PA solve and a draw Finish, checks the `REDISTRICTING_DATA_BASE` / `?data-base=` override against a second server, checks the iframe snippets, and fails on any console error or 404. Python tests: `pytest tests` (needs numpy, scipy, shapely).
 

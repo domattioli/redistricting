@@ -1,8 +1,8 @@
 # Redistricting Constitution
 
-**Version**: 1.0.0  
+**Version**: 2.0.0  
 **Ratification Date**: 2026-12-12  
-**Last Amended**: 2026-12-12  
+**Last Amended**: 2026-12-24  
 **Status**: Ratified
 
 ---
@@ -17,7 +17,9 @@ Redistricting builds fair-lines toys: equal-population, contiguous, compact dist
 
 The solver MUST optimize equal population, contiguity, compactness and county respect only. No party, race or incumbent data MAY enter the solver. Voting Rights Act compliance and communities of interest are out of scope and MUST be stated so.
 
-**Rationale**: README "What fair means here" fixes this definition.
+Race data MAY be used to measure finished plans. It MUST NOT influence which plan is drawn, refined or chosen. Every such measurement MUST name its data source and vintage, and MUST NOT be presented as a finding on Voting Rights Act compliance.
+
+**Rationale**: README "What fair means here" fixes this definition. Measuring a finished plan shows an effect of the party-blind and race-blind method; it does not change the method.
 
 ---
 
@@ -45,11 +47,13 @@ Every data source MUST be listed with its vintage and provenance in the toy's `S
 
 ---
 
-## Principle V — Synced Files Are Edited Upstream
+## Principle V — This Repository Is the Source
 
-Files copied by `scripts/sync_from_research.py` MUST be edited in SegmentAnyMesh, not here, until migration is complete. The sync MUST stay idempotent and record the source commit in `site/SYNC.json`.
+The solver package, the toy pages and the site data MUST be edited here. Nothing MAY copy over them from SegmentAnyMesh. `site/SYNC.json` records the commit of the last copy and MUST stay as it is.
 
-**Rationale**: Editing generated copies makes them diverge from the research source.
+The scripts that build the site data (`build_*.py`) are still in SegmentAnyMesh. Until they move here, new output from them MUST arrive as a reviewed change that keeps the fixes made here.
+
+**Rationale**: Fixes land here. A copy from the old source would overwrite them without a warning.
 
 ---
 
