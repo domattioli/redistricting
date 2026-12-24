@@ -19,6 +19,29 @@ tools to Census population:
 | 6. Refinement | Batched Fiduccia–Mattheyses boundary moves (as in METIS) | Balance to about 0.1%; cheapest moves by moment of inertia and border length, with a penalty for each new county split. Block groups that hang on a moving one move along, and two districts may swap one block group each. A move that would disconnect a district is never taken |
 | 7. Several starts | The cuts of step 2 are turned by a fixed angle for each further start | The finished plan with the shortest district borders and the fewest split counties is kept (both count equally) |
 
+**The plans stored on the site** come from the solver inside the state page (`site/fair-lines/`),
+which runs the same steps in the browser and adds one more, a clean-up:
+
+- Each start uses random centres instead of step 2. The random numbers come from a fixed seed, the same for every
+  state, so a second run gives the same maps.
+- The clean-up joins two neighbouring districts and cuts them again along a straight line in a random direction, with
+  whole counties on each side of the line, or moves one block group across a border. It keeps a change when the map
+  gets shorter borders and fewer split counties. Early on it also accepts some changes for the worse, so that it does
+  not get stuck (simulated annealing). Every map on the way has whole districts.
+- One split county counts as much as 15% of the border length per district of a plain bisection map of that state. The
+  formula is the same for every state.
+- Out of 8 finished maps per state, the one with the lowest cost is kept. Population differences below 0.15% count as
+  equal. The votes in the data files are removed before the solver starts, and it does not use the official map.
+
+```bash
+node scripts/solve_plans.js plans/ --starts 8 --seed 1     # draw the maps (Node 22, no packages)
+python scripts/store_plans.py --from plans/                # check them, store them, rewrite every number
+python scripts/store_plans.py --check                      # do the stored plans and numbers agree?
+```
+
+The Python package below has steps 1 to 7 without the clean-up, so its maps differ from the stored ones: with one start
+per state they split 846 counties in total instead of 252, and the district borders are 37% longer.
+
 **Novelty: none claimed.** Every step above is an established method (see
 References). Balanced centroidal power diagrams for districting go back to
 Hess et al. (1965) and Cohen-Addad, Klein & Young (2018), and capacitated
@@ -79,9 +102,8 @@ population, other block-group files); the output then says so.
 The plan is a function of population counts,
 their locations, the borders between block groups, county membership and the state outline. **No** election results, party
 registration, incumbent addresses, race or ethnicity data enter the process,
-so the plan cannot be tuned for a partisan or racial outcome. The seed is
-fixed per state (its FIPS code) and the default start is deterministic (RCB), so anyone can rerun the generator and get the
-same plan. The audit reports the neutral criteria that courts and commissions
+so the plan cannot be tuned for a partisan or racial outcome. The seeds are
+fixed, so anyone can rerun the generator and get the same plan. The audit reports the neutral criteria that courts and commissions
 use: population deviation, contiguity, Polsby-Popper, Reock and county splits.
 
 ## Usage
@@ -93,8 +115,6 @@ python -m redistricting --all --out plans/     # all 50 states (about a minute)
 python -m redistricting --state TX --pop-year 2010                    # 2010 population instead of 2020
 python -m redistricting --state PA --init random --seed 7            # random start (seed ensembles)
 python -m redistricting --state OH --districts 33                    # e.g. a state senate
-python -m redistricting --all --no-render --out plans/                 # the plans stored on the site
-python scripts/store_plans.py --check                                # do the stored plans and numbers agree?
 ```
 
 ```python
@@ -135,63 +155,77 @@ before using a plan for anything official.
 
 ## Results (2020 block groups, 2020 seats)
 
-All 50 states (435 districts, 239,209 block groups), solved on real shared borders with one start per state. Every district is one piece on real borders and the listed water links.
-Largest difference from equal population: 0.11% (NY). Mean Polsby-Popper of the 44 states with more than one district: 0.30. Split counties in total: 846. District borders in total: 89,216 km.
+All 50 states (435 districts, 239,209 block groups), solved on real shared borders by the state page's solver with 8 starts per state. Every district is one piece on real borders and the listed water links.
+Largest difference from equal population: 0.10% (CT). Mean Polsby-Popper of the 44 states with more than one district: 0.40. Split counties in total: 252. District borders in total: 65,271 km.
 `scripts/store_plans.py` writes the table and the line above it from the stored plans.
 
-Polsby-Popper is 4π × area / perimeter². Here it is measured on the Census outlines, so a jagged coast lowers it: Alaska as one single district scores 0.01. Earlier versions of this table measured it on the drawn cells, which are smoother; those numbers (mean 0.42) cannot be compared with these. The earlier plans measured this way had a mean of 0.29. Reock (area / area of the smallest circle around it) is still measured on the drawn cells. Alaska has one district, so nothing is drawn there. The earlier tables are in the git history.
+Polsby-Popper is 4π × area / perimeter². Here it is measured on the Census outlines, so a jagged coast lowers it: Alaska as one single district scores 0.01. Earlier versions of this table measured it on the drawn cells, which are smoother; those numbers (mean 0.42) cannot be compared with these. Reock (area / area of the smallest circle around it) is still measured on the drawn cells. Alaska has one district, so nothing is drawn there. The earlier tables are in the git history.
+
+The 44 states with more than one district, all maps measured in the same way on the same borders:
+
+| | Earlier plans (triangulation) | Stored plans | Official maps |
+|---|--:|--:|--:|
+| Districts in more than one piece | 149 | 0 | not counted, see above |
+| Difference from equal population, mean of states / worst state | 0.08% / 0.20% | 0.08% / 0.10% | not comparable |
+| Mean Polsby-Popper | 0.29 | 0.40 | 0.26 |
+| District borders | 93,999 km | 65,271 km | 103,767 km |
+| Split counties | 866 | 252 | 401 |
+
+Official maps are drawn from census blocks, which are smaller than block groups, and must meet rules that this solver does
+not know, such as the Voting Rights Act and state law. The table shows what the measures give. It does not say that one map
+is lawful or right.
 
 | State | Seats | Block groups | Max \|dev\| % | Mean Polsby-Popper | Mean Reock | Counties split | Contiguous | District borders km |
 |---|--:|--:|--:|--:|--:|--:|:-:|--:|
-| AL | 7 | 3,925 | 0.075 | 0.307 | 0.552 | 22 | yes | 2,040 |
+| AL | 7 | 3,925 | 0.097 | 0.390 | 0.487 | 5 | yes | 1,749 |
 | AK | 1 | 504 | 0.000 | 0.011 | 0.146 | 0 | yes | 0 |
-| AZ | 9 | 4,773 | 0.079 | 0.340 | 0.474 | 8 | yes | 2,639 |
-| AR | 4 | 2,294 | 0.100 | 0.348 | 0.512 | 9 | yes | 1,193 |
-| CA | 52 | 25,607 | 0.105 | 0.235 | 0.436 | 44 | yes | 11,714 |
-| CO | 8 | 4,058 | 0.097 | 0.345 | 0.422 | 13 | yes | 2,112 |
-| CT | 5 | 2,716 | 0.099 | 0.355 | 0.465 | 6 | yes | 393 |
+| AZ | 9 | 4,773 | 0.099 | 0.458 | 0.480 | 4 | yes | 1,862 |
+| AR | 4 | 2,294 | 0.079 | 0.392 | 0.512 | 2 | yes | 1,035 |
+| CA | 52 | 25,607 | 0.099 | 0.417 | 0.481 | 22 | yes | 6,493 |
+| CO | 8 | 4,058 | 0.098 | 0.485 | 0.482 | 7 | yes | 1,577 |
+| CT | 5 | 2,716 | 0.100 | 0.405 | 0.456 | 3 | yes | 335 |
 | DE | 1 | 706 | 0.000 | 0.346 | 0.258 | 0 | yes | 0 |
-| FL | 28 | 13,388 | 0.083 | 0.296 | 0.449 | 30 | yes | 4,036 |
-| GA | 14 | 7,446 | 0.098 | 0.309 | 0.550 | 48 | yes | 3,045 |
-| HI | 2 | 1,083 | 0.015 | 0.137 | 0.090 | 1 | yes | 41 |
-| ID | 2 | 1,284 | 0.001 | 0.284 | 0.380 | 4 | yes | 712 |
-| IL | 17 | 9,898 | 0.098 | 0.361 | 0.544 | 30 | yes | 2,645 |
-| IN | 9 | 5,290 | 0.100 | 0.360 | 0.501 | 29 | yes | 1,802 |
-| IA | 4 | 2,703 | 0.040 | 0.398 | 0.511 | 15 | yes | 1,163 |
-| KS | 4 | 2,461 | 0.096 | 0.417 | 0.443 | 13 | yes | 1,131 |
-| KY | 6 | 3,581 | 0.086 | 0.271 | 0.451 | 20 | yes | 1,407 |
-| LA | 6 | 4,294 | 0.068 | 0.200 | 0.397 | 16 | yes | 1,640 |
-| ME | 2 | 1,184 | 0.072 | 0.110 | 0.408 | 3 | yes | 288 |
-| MD | 8 | 4,079 | 0.086 | 0.254 | 0.439 | 7 | yes | 490 |
-| MA | 9 | 5,116 | 0.087 | 0.292 | 0.460 | 10 | yes | 673 |
-| MI | 13 | 8,386 | 0.089 | 0.315 | 0.464 | 29 | yes | 2,299 |
-| MN | 8 | 4,706 | 0.059 | 0.335 | 0.475 | 18 | yes | 1,685 |
-| MS | 4 | 2,445 | 0.090 | 0.261 | 0.490 | 16 | yes | 1,165 |
-| MO | 8 | 5,031 | 0.053 | 0.334 | 0.494 | 24 | yes | 2,283 |
-| MT | 2 | 900 | 0.090 | 0.410 | 0.499 | 3 | yes | 829 |
-| NE | 3 | 1,648 | 0.032 | 0.333 | 0.386 | 9 | yes | 677 |
-| NV | 4 | 1,963 | 0.098 | 0.436 | 0.419 | 3 | yes | 1,245 |
-| NH | 2 | 997 | 0.017 | 0.249 | 0.271 | 3 | yes | 259 |
-| NJ | 12 | 6,599 | 0.089 | 0.334 | 0.496 | 16 | yes | 899 |
-| NM | 3 | 1,614 | 0.078 | 0.355 | 0.418 | 7 | yes | 1,582 |
-| NY | 26 | 16,070 | 0.110 | 0.234 | 0.444 | 36 | yes | 3,054 |
-| NC | 14 | 7,111 | 0.086 | 0.319 | 0.481 | 35 | yes | 2,601 |
+| FL | 28 | 13,388 | 0.097 | 0.401 | 0.423 | 19 | yes | 3,007 |
+| GA | 14 | 7,446 | 0.099 | 0.405 | 0.481 | 10 | yes | 2,476 |
+| HI | 2 | 1,083 | 0.031 | 0.144 | 0.090 | 1 | yes | 23 |
+| ID | 2 | 1,284 | 0.026 | 0.304 | 0.345 | 0 | yes | 674 |
+| IL | 17 | 9,898 | 0.095 | 0.487 | 0.503 | 8 | yes | 2,082 |
+| IN | 9 | 5,290 | 0.096 | 0.478 | 0.461 | 6 | yes | 1,503 |
+| IA | 4 | 2,703 | 0.083 | 0.520 | 0.513 | 1 | yes | 952 |
+| KS | 4 | 2,461 | 0.077 | 0.605 | 0.542 | 2 | yes | 771 |
+| KY | 6 | 3,581 | 0.078 | 0.376 | 0.506 | 4 | yes | 1,106 |
+| LA | 6 | 4,294 | 0.100 | 0.253 | 0.410 | 4 | yes | 1,342 |
+| ME | 2 | 1,184 | 0.086 | 0.119 | 0.486 | 1 | yes | 255 |
+| MD | 8 | 4,079 | 0.085 | 0.306 | 0.437 | 4 | yes | 448 |
+| MA | 9 | 5,116 | 0.099 | 0.318 | 0.480 | 8 | yes | 565 |
+| MI | 13 | 8,386 | 0.096 | 0.476 | 0.461 | 7 | yes | 1,596 |
+| MN | 8 | 4,706 | 0.080 | 0.442 | 0.489 | 4 | yes | 1,422 |
+| MS | 4 | 2,445 | 0.064 | 0.345 | 0.455 | 3 | yes | 912 |
+| MO | 8 | 5,031 | 0.096 | 0.450 | 0.490 | 5 | yes | 1,673 |
+| MT | 2 | 900 | 0.019 | 0.446 | 0.500 | 1 | yes | 734 |
+| NE | 3 | 1,648 | 0.080 | 0.508 | 0.518 | 2 | yes | 397 |
+| NV | 4 | 1,963 | 0.066 | 0.501 | 0.420 | 2 | yes | 804 |
+| NH | 2 | 997 | 0.090 | 0.337 | 0.333 | 1 | yes | 159 |
+| NJ | 12 | 6,599 | 0.096 | 0.425 | 0.508 | 8 | yes | 759 |
+| NM | 3 | 1,614 | 0.081 | 0.505 | 0.460 | 2 | yes | 914 |
+| NY | 26 | 16,070 | 0.100 | 0.422 | 0.448 | 15 | yes | 1,952 |
+| NC | 14 | 7,111 | 0.095 | 0.430 | 0.506 | 7 | yes | 2,348 |
 | ND | 1 | 632 | 0.000 | 0.530 | 0.537 | 0 | yes | 0 |
-| OH | 15 | 9,472 | 0.075 | 0.329 | 0.497 | 41 | yes | 2,723 |
-| OK | 5 | 3,374 | 0.086 | 0.317 | 0.453 | 20 | yes | 1,619 |
-| OR | 6 | 2,970 | 0.044 | 0.314 | 0.423 | 11 | yes | 2,220 |
-| PA | 17 | 10,173 | 0.098 | 0.357 | 0.513 | 34 | yes | 2,839 |
-| RI | 2 | 792 | 0.007 | 0.173 | 0.222 | 1 | yes | 69 |
-| SC | 7 | 3,408 | 0.084 | 0.275 | 0.486 | 22 | yes | 1,735 |
+| OH | 15 | 9,472 | 0.093 | 0.462 | 0.505 | 10 | yes | 2,126 |
+| OK | 5 | 3,374 | 0.052 | 0.467 | 0.511 | 2 | yes | 1,100 |
+| OR | 6 | 2,970 | 0.084 | 0.446 | 0.528 | 4 | yes | 1,246 |
+| PA | 17 | 10,173 | 0.087 | 0.453 | 0.496 | 11 | yes | 2,370 |
+| RI | 2 | 792 | 0.083 | 0.199 | 0.237 | 1 | yes | 41 |
+| SC | 7 | 3,408 | 0.099 | 0.382 | 0.505 | 4 | yes | 1,389 |
 | SD | 1 | 694 | 0.000 | 0.577 | 0.494 | 0 | yes | 0 |
-| TN | 9 | 4,562 | 0.089 | 0.290 | 0.465 | 27 | yes | 1,950 |
-| TX | 38 | 18,638 | 0.080 | 0.268 | 0.470 | 74 | yes | 10,041 |
-| UT | 4 | 2,020 | 0.085 | 0.479 | 0.508 | 5 | yes | 1,179 |
+| TN | 9 | 4,562 | 0.084 | 0.390 | 0.440 | 6 | yes | 1,596 |
+| TX | 38 | 18,638 | 0.098 | 0.408 | 0.503 | 23 | yes | 7,529 |
+| UT | 4 | 2,020 | 0.074 | 0.534 | 0.478 | 3 | yes | 798 |
 | VT | 1 | 552 | 0.000 | 0.384 | 0.379 | 0 | yes | 0 |
-| VA | 11 | 5,963 | 0.091 | 0.267 | 0.430 | 35 | yes | 1,899 |
-| WA | 10 | 5,311 | 0.100 | 0.213 | 0.395 | 15 | yes | 2,904 |
-| WV | 2 | 1,639 | 0.047 | 0.233 | 0.512 | 5 | yes | 372 |
-| WI | 8 | 4,692 | 0.090 | 0.340 | 0.533 | 29 | yes | 1,925 |
+| VA | 11 | 5,963 | 0.098 | 0.348 | 0.456 | 7 | yes | 1,607 |
+| WA | 10 | 5,311 | 0.085 | 0.280 | 0.428 | 7 | yes | 1,885 |
+| WV | 2 | 1,639 | 0.045 | 0.254 | 0.524 | 1 | yes | 314 |
+| WI | 8 | 4,692 | 0.098 | 0.480 | 0.508 | 5 | yes | 1,346 |
 | WY | 1 | 457 | 0.000 | 0.773 | 0.617 | 0 | yes | 0 |
 
 ## Research experiments
@@ -206,7 +240,7 @@ The `research/` folders and `docs/REDISTRICTING_LITERATURE.md` named here are in
 ## Limitations (read before citing a plan)
 
 - **Granularity.** Block groups average about 1,400 people, so plans are
-  balanced to roughly 0.1–0.3%. Congressional plans are held to "as nearly
+  balanced to about 0.1%. Congressional plans are held to "as nearly
   equal as practicable" (*Karcher v. Daggett*), which in practice means
   near-zero deviation at **block** level. Refining these plans to blocks
   (PL 94-171 data) is the next step and is not implemented.
@@ -218,14 +252,14 @@ The `research/` folders and `docs/REDISTRICTING_LITERATURE.md` named here are in
   partisans are not spread evenly across a state, compact neutral maps can
   still favour one party (Chen & Rodden 2013). The generator guarantees
   process neutrality; it does not measure outcomes.
-- **Other criteria.** Counties are a soft preference during refinement only
-  (a much stronger county-aware variant is in `research/redistricting_county/`).
+- **Other criteria.** Counties are a preference with a fixed price, not a rule. Some
+  splits cannot be avoided, because whole counties rarely add up to equal districts.
   Municipalities, communities of interest and VTDs are not modelled.
   The drawn state outlines are 1:10M generalisations, so district polygons are
   for display; the block-group assignment is the plan.
 - **Optimality.** Lloyd iteration finds a local optimum of population-weighted
   moment of inertia. `--n-init` keeps the best of several starts, chosen by
-  border length and split counties and never by votes. Better plans exist.
+  border length and split counties and never by votes. Better plans can exist.
 
 ## References
 

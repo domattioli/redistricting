@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Put a set of state plans on the site, and bring every number that depends on them up to date.
 
-    python scripts/store_plans.py --solve            # solve the 44 states with more than one seat and store the plans;
-                                                     # same as python -m redistricting --all --graph borders --n-init 8
+    node scripts/solve_plans.js FOLDER --starts 8 --seed 1    # the solver of the state page draws the maps
     python scripts/store_plans.py --from FOLDER      # store FOLDER/<ST>.json: a list of district numbers 0..k-1 in the
                                                      # unit order of site/data/<ST>.json, or {"plan": [...]}
     python scripts/store_plans.py                    # measure the stored plans again and rewrite the numbers only
@@ -29,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 from redistricting.borders import load_graph, load_shapes, pieces, polsby_popper  # noqa: E402
 from redistricting.data import STATES, load_state_outline, load_units  # noqa: E402
 from redistricting.metrics import plan_stats, district_stats  # noqa: E402
-from redistricting.plan import _number_districts, generate_plan  # noqa: E402
+from redistricting.plan import _number_districts  # noqa: E402
 
 DATA = ROOT / "site" / "data"
 METHOD = ROOT / "docs" / "METHOD.md"
@@ -99,8 +98,6 @@ def measure(st, d, limit):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--solve", action="store_true")
-    ap.add_argument("--starts", type=int, default=8, help="starts per state for --solve (default 8)")
     ap.add_argument("--from", dest="folder", type=Path)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--max-deviation", type=float, default=0.15, help="percent (default 0.15)")
@@ -110,9 +107,7 @@ def main():
     for st in STATES:
         d = states[st.abbr] = read(DATA / f"{st.abbr}.json")
         plan = d["plan"]
-        if a.solve and d["seats"] > 1:
-            plan = generate_plan(st, graph="borders", n_init=a.starts).labels
-        elif a.folder and d["seats"] > 1:
+        if a.folder and d["seats"] > 1:
             plan = read(a.folder / f"{st.abbr}.json")
             plan = plan["plan"] if isinstance(plan, dict) else plan
         d["plan"] = numbered(plan, d).tolist()
