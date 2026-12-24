@@ -54,13 +54,13 @@ def log_shows(page, text):
 
 def test_a_stop_before_the_first_map_does_not_show_the_solve_before_it(page):
     page.click("#btnNatSolve")
-    log_shows(page, "worst gap")
+    log_shows(page, "Making people equal")
     page.click("#btnNatStop")
-    log_shows(page, "stopped in")
+    log_shows(page, "Stopped early.")
     page.click("#btnNatSolve")
-    log_shows(page, "preparing the national mesh")
+    log_shows(page, "Drawing…")
     page.click("#btnNatStop")
-    assert page.text_content("#natLog") == "Stopped before the first map was ready."
+    assert page.text_content("#natLog") == "Stopped before the first map."
     assert page.text_content("#natChip") == "fair map in each state"
     assert page.is_disabled("#natShowFree")  # no borderless map to show
     assert page.evaluate("window.solvers") == 0
@@ -68,7 +68,7 @@ def test_a_stop_before_the_first_map_does_not_show_the_solve_before_it(page):
 
 def test_two_clicks_during_the_download_start_one_solve(page):
     page.evaluate("() => { const b = document.getElementById('btnNatSolve'); b.click(); setTimeout(() => b.click(), 20); }")
-    log_shows(page, "worst gap")
+    log_shows(page, "Making people equal")
     assert page.evaluate("window.solvers") == 1
     page.click("#btnNatStop")
     assert page.evaluate("window.solvers") == 0  # Stop leaves no solver behind

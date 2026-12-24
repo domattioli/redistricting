@@ -62,7 +62,7 @@ def watch(pg, errs):
 
 
 def solve(frame):
-    """Press "Draw it fresh" on fair-lines and wait for the last step. True if the page then ended the run."""
+    """Press "Draw a new fair map" on fair-lines and wait for the last step. True if the page then ended the run."""
     frame.click("#btnGen")
     frame.wait_for_selector("#logList li.done", state="attached", timeout=180000)
     frame.wait_for_timeout(500)
@@ -105,7 +105,7 @@ def main():
         pg.wait_for_timeout(1500)
         check(not pg.errs, f"fair-lines: loads clean {pg.errs}")
         ended = solve(pg)
-        txt = pg.inner_text("#logList")
+        txt = pg.text_content("#logList")
         check(ended and not pg.errs, f"fair-lines: PA solve ends without errors {pg.errs}")
         check("PA" in pg.inner_text("body") and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
         if SHOTS:

@@ -142,6 +142,6 @@ def test_page_works_under_the_documented_policy(strict_site, path, ready, data):
         until(page, "document.getElementById('natSfLegend').hidden === false")
         page.click("#natViewMos")
         page.click("#btnNatSolve")
-        until(page, "/random centres/.test(document.getElementById('natLog').textContent)")
+        until(page, "/Making people equal/.test(document.getElementById('natLog').textContent)")
         assert problems == []
     page.close()

@@ -39,11 +39,9 @@ def visit():
 
 @pytest.fixture
 def virginia(visit):
-    """Virginia, the state with the largest gaps before the fix; `scored` is the map on screen."""
+    """Virginia, the state with the largest gaps before the fix."""
     page = visit("fair-lines/#VA")
     page.wait_for_function("document.getElementById('loading').hidden")
-    page.evaluate("""() => { const stats = DistrictEngine.stats;
-        DistrictEngine.stats = (prep, labels, k) => { window.scored = Array.from(labels); return stats(prep, labels, k); }; }""")
     yield page
     page.close()
 
@@ -52,7 +50,7 @@ def largest_gap(page):
     """The population gap of the map on screen in percent, counted from the data file."""
     data = json.loads((SITE / "data" / "VA.json").read_text())
     people = [0] * data["seats"]
-    for label, count in zip(page.evaluate("window.scored"), data["pop"]):
+    for label, count in zip(page.evaluate("onScreen.state().labels"), data["pop"]):
         people[label] += count
     equal = sum(people) / len(people)
     gap = max(abs(p / equal - 1) for p in people) * 100
