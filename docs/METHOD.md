@@ -69,11 +69,14 @@ Each `out/<ST>/` directory holds:
 | Seats | 2010 and 2020 House apportionment (435 each) | in code |
 
 Downloads are cached in `~/.cache/redistricting` (or `$REDISTRICTING_CACHE`);
-the 2020 file is copied there from the repository and hash-checked. Any other
-Centers-of-Population block-group file can be passed with `--cenpop` (same
-format). The default run combines 2020 population with 2020 seat counts. The
-2020 file comes from a mirror, not census.gov directly; verify it against the
-Bureau's `CenPop2020_Mean_BG.txt` before using a plan for anything official.
+the 2020 file is copied there from the repository and hash-checked. If the
+checkout has no copy, the Bureau's own `CenPop2020_Mean_BG.txt` is downloaded
+from census.gov and checked against its own pinned sha256, so the first run
+needs network. Any other Centers-of-Population block-group file can be passed
+with `--cenpop` (same format). The default run combines 2020 population with
+2020 seat counts. The repository's 2020 copy comes from a mirror, not
+census.gov directly; verify it against the Bureau's `CenPop2020_Mean_BG.txt`
+before using a plan for anything official.
 
 ## Results (2020 block groups, 2020 seats)
 
