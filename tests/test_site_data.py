@@ -153,6 +153,7 @@ def test_data_folder_holds_exactly_the_expected_files():
     expected |= {f"regions/{s}.json" for s in REGIONS}
     expected |= {f"graphs/{s}.json" for s in STATES} | {f"shapes/{s}.json" for s in STATES}
     expected |= {"us.json", "national.json", "national_borders.json", "us_sizefn.json", "cities.json"}
+    expected |= {"borderless.json", "borderless_plan.json", "borderless_votes.json"}
     assert found == expected
 
 
@@ -421,17 +422,17 @@ def test_region_file_is_the_union_of_its_states(region):
 
 
 def test_regions_page_table_matches_the_census_and_adds_up():
-    page = (ROOT / "site" / "regions" / "index.html").read_text()
-    body = re.search(r'<script id="regions-data" type="application/json">(.*?)</script>', page, re.S)
-    d = json.loads(body.group(1))
-    assert sorted(d["abbrs"]) == STATES
-    assert d["seats"] == [OFFICIAL[s][3] for s in d["abbrs"]]
-    assert np.bincount(d["district_new"], minlength=50).tolist() == d["seats"]
-    listed = []
-    for i, row in enumerate(d["rows"]):
-        assert (row["abbr"], row["seats"]) == (d["abbrs"][i], d["seats"][i])
-        assert row["pop"] == OFFICIAL[row["abbr"]][1]
-        assert [j for j, s in enumerate(d["district_new"]) if s == i] == sorted(row["districts"])
-        listed += row["districts"]
-    assert sorted(listed) == list(range(435))
-    assert sum(r["new_pop"] for r in d["rows"]) == US_POPULATION - DC_POPULATION
+    """The blocks of "Re-draw the states". The block groups behind them: tests/test_borderless_plan.py."""
+    d = load("borderless")
+    assert sorted(s[0] for s in d["states"]) == STATES
+    for abbr, _, seats, pop, *_ in d["states"]:
+        assert (pop, seats) == (OFFICIAL[abbr][1], OFFICIAL[abbr][3])
+    assert len(d["pop"]) == d["k"] == 435
+    held = np.zeros(50, np.int64)
+    for people, flat in zip(d["pop"], d["from"]):
+        assert sum(flat[1::2]) == people
+        np.add.at(held, flat[::2], flat[1::2])
+    assert held.tolist() == [s[3] for s in d["states"]]
+    assert sum(d["pop"]) == US_POPULATION - DC_POPULATION
+    links = np.concatenate([pairs(d["pair"]), np.array([w[:2] for w in d["water"]])])
+    check_graph(links, 435)

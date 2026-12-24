@@ -431,35 +431,43 @@ def test_draw_finish_completes_a_started_map(visit):
 
 
 def regions_map(page):
-    """The new state of each of the 435 districts, and the seats and pieces of each new state."""
-    owner, neighbours = page.evaluate("[Array.from(dnew), G.nb]")
-    links = np.array([(a, b) for a, near in enumerate(neighbours) for b in near if owner[a] == owner[b]])
+    """The new state of each of the 435 districts, and the districts and pieces of each new state."""
+    d = json.loads((SITE / "data" / "borderless.json").read_text())
+    owner = np.array(page.evaluate("Array.from(S.map)"))
+    links = np.array(d["pair"] + [v for a, b, _ in d["water"] for v in (a, b)]).reshape(-1, 2)
+    links = links[owner[links[:, 0]] == owner[links[:, 1]]]
     graph = coo_matrix((np.ones(len(links)), (links[:, 0], links[:, 1])), shape=(435, 435))
     return np.bincount(owner, minlength=50).tolist(), connected_components(graph, directed=False)[0]
 
 
 def test_regions_page_controls_and_simulator_work(visit):
+    """More about this page, with an independent recount: tests/test_site_new_states.py."""
     page = visit("regions/")
-    seats = page.evaluate("R.seats")
+    seats = page.evaluate("D.states.map(s => s[2])")
     assert sum(seats) == 435
+    page.click("#sizeToday")
+    page.wait_for_function("S.run === 0", timeout=30_000)
     assert regions_map(page) == (seats, 50), "each new state keeps its seats and is one piece"
 
-    picture = "document.getElementById('map').toDataURL().length + ':' + document.getElementById('legend').textContent"
-    before = page.evaluate(picture)
-    page.click("#l-both")
-    assert page.get_attribute("#l-both", "aria-pressed") == "true"
-    assert page.get_attribute("#l-new", "aria-pressed") == "false"
-    assert page.evaluate(picture) != before
+    lines = "document.getElementById('l-old').getAttribute('d') + document.getElementById('l-new').getAttribute('d')"
+    before = page.evaluate(lines)
+    page.check("#oldLines")
+    assert page.evaluate(lines) != before
+    page.click("#showToday")
+    assert page.get_attribute("#showToday", "aria-pressed") == "true"
+    assert page.get_attribute("#showNew", "aria-pressed") == "false"
+    page.click("#showNew")
 
-    page.locator("#tbl tbody tr").first.click()
-    assert page.locator("#tbl tbody tr.hi").count() == 1
+    page.locator("#rows button").first.click()
+    assert page.locator("#rows tr.hi").count() == 1
 
-    page.click("#run")
-    page.wait_for_function("SIM.done === true", timeout=30_000)
-    assert "Every state meets its seat count." in page.text_content("#total")
+    drawn = page.evaluate("Array.from(S.map)")
+    page.click("#draw")
+    page.wait_for_function("S.run === 0", timeout=30_000)
+    assert page.evaluate("Array.from(S.map)") != drawn
     assert regions_map(page) == (seats, 50)
-    page.click("#reset")
-    assert page.evaluate("Array.from(dnew)") == page.evaluate("R.district_new")
+    page.click("#undo")
+    assert page.evaluate("Array.from(S.map)") == drawn
     assert page.problems == []
 
 
@@ -471,10 +479,13 @@ def test_regions_page_controls_and_simulator_work(visit):
     ("fair-lines/#WY", {"themeBtn", "natViewMos", "statePick", "btnGen", "kMinus", "kPlus", "showCur",
                         "btnReset", "swing"}),
     ("draw/?state=WY", {"theme", "t-seed", "t-pan", "cmode", "tol", "el", "v-mine", "v-off", "budget"}),
-    ("regions/", {"theme", "l-old", "l-new", "l-both", "f-lost", "run", "undo", "reset", "m-move", "seeds"}),
+    ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "oldLines",
+                  "compare", "county", "year", "scroll"}),
 ], ids=["landing", "fair-lines", "draw", "regions"])
 def test_tab_key_reaches_the_main_controls(visit, path, wanted):
     page = visit(path)
+    if path == "regions/":
+        page.locator("#votes").evaluate("e => { e.open = true; }")
     reached, links = set(), set()
     for _ in range(100):
         page.keyboard.press("Tab")
@@ -490,6 +501,7 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
 
 def test_a_focused_button_works_with_the_enter_key(visit):
     page = visit("regions/")
-    page.focus("#l-old")
+    page.focus("#draw")
     page.keyboard.press("Enter")
-    assert page.get_attribute("#l-old", "aria-pressed") == "true"
+    page.wait_for_function("S.map !== null && S.run === 0", timeout=30_000)
+    assert page.get_attribute("#showNew", "aria-pressed") == "true"

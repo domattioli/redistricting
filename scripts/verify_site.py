@@ -150,8 +150,11 @@ def main():
 
         # regions
         pg = page("regions/")
-        pg.wait_for_timeout(2500)
-        check(not pg.errs, f"regions: loads clean {pg.errs}")
+        pg.wait_for_function("window.__ready === true", timeout=60000)
+        check(any(u.endswith("/data/borderless.json") for u in pg.reqs) and not pg.errs, f"regions: loads clean {pg.errs}")
+        pg.click("#draw")
+        pg.wait_for_function("S.map !== null && S.run === 0", timeout=60000)
+        check(pg.inner_text("#tPiece") == "50 of 50" and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/regions.png"))
 
