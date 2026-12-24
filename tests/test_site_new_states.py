@@ -10,7 +10,7 @@ import re
 import numpy as np
 import pytest
 
-from recount import kept_people, recount
+from recount import DATA, components, kept_people, recount
 from test_borderless_plan import DIVISIONS, REGIONS, VOTES, counted, country, plan, stored
 from test_site_pages import PHONE, chromium, data_url, site_url, visit  # noqa: F401  (fixtures)
 
@@ -35,6 +35,20 @@ def old_state_of_units():
     return np.array([abbr.index(s) for s in country()["states"]])[country()["state"]]
 
 
+@functools.lru_cache(maxsize=None)
+def land_parts():
+    """Part of each block group within its district when only shared land borders count, not the listed water links."""
+    borders = country()["borders"]
+    return components(len(plan()), borders[plan()[borders[:, 0]] == plan()[borders[:, 1]]])
+
+
+def own_share(page):
+    """Percent of its people that each of today's states keeps on the map in view, in the page's order."""
+    order = [country()["states"].index(s[0]) for s in stored("borderless.json")["states"]]
+    each = kept_people(np.array(order)[grouping(page)[plan()]], country())[1]
+    return np.array(each)[order]
+
+
 def check_against_recount(page, n):
     """Count the drawn map again and compare every number on the page with it."""
     states = grouping(page)[plan()]
@@ -42,7 +56,8 @@ def check_against_recount(page, n):
     assert r["missed_units"] == 0 and r["empty"] == [] and not r["pieces_unknown"]
     assert set(r["pieces"]) == {1}, r["loose_pieces"][:3]
     people = np.array(r["people"])
-    assert page.inner_text("#tRatio") == f"{people.max() / people.min():.2f}×" or people.max() > 10 * people.min()
+    ratio = people.max() / people.min()
+    assert page.inner_text("#tRatio") == (f"{ratio:.2f}×" if ratio < 10 else f"{ratio:.1f}×")
     assert page.inner_text("#tPiece") == f"{n} of {n}"
     listed = [int(t.replace(",", "")) for t in page.locator("#rows td:nth-child(2)").all_inner_texts()]
     assert sorted(listed) == sorted(people.tolist())
@@ -51,6 +66,11 @@ def check_against_recount(page, n):
     if "cut up" in page.inner_text("#tCutName"):
         assert page.inner_text("#tCut") == f"{sum(h > 1 for h in held)} of 50"
         assert page.inner_text("#tCutSub").endswith(f"{max(held)} parts")
+    colors, neighbours = page.evaluate("[G.colors, G.next.map(x => [...x])]")
+    borders = country()["borders"]
+    touch = np.unique(states[borders], axis=0)
+    assert all(b in neighbours[a] for a, b in touch.tolist() if a != b)
+    assert not any(colors[a] == colors[b] for a in range(n) for b in neighbours[a]), "neighbours have different colours"
     return people
 
 
@@ -69,6 +89,8 @@ def test_one_press_draws_50_equal_states_in_one_piece(visit):  # noqa: F811
     assert sorted(sizes) == [8] * 15 + [9] * 35, "whole districts, one more or less"
     people = check_against_recount(page, 50)
     assert people.max() / people.min() < 1.2
+    made_of = page.locator("#rows td:nth-child(3)").all_inner_texts()
+    assert any(re.search(r", \+\d+\smore$", t) for t in made_of) and not any(re.search(r"\+\d+$", t) for t in made_of)
     names = page.locator("#rows button").all_inner_texts()
     assert len(set(names)) == 50 and "" not in names
     assert page.problems == []
@@ -81,6 +103,43 @@ def test_any_number_of_states_is_equal_and_in_one_piece(visit, n, seed):  # noqa
     assert sizes.max() - sizes.min() <= 1
     check_against_recount(page, n)
     assert page.problems == []
+
+
+def test_the_page_says_that_water_links_join_states_and_draws_them(visit):  # noqa: F811
+    """On shared land borders alone many states fall apart, so the page must not claim those."""
+    page = visit("regions/#states=50&map=1")
+    d, us, states = stored("borderless.json"), country(), grouping(page)[plan()]
+    borders = us["borders"]
+    root = components(len(states), borders[states[borders[:, 0]] == states[borders[:, 1]]])
+    on_land = sum(len(np.unique(root[states == s])) == 1 for s in range(50))
+    assert on_land == 15
+    assert page.inner_text("#tPiece") == "50 of 50"
+    assert page.inner_text("#tPieceSub") == "over land or listed water links"
+    page.locator("#method").evaluate("e => { e.closest('details').open = true; }")
+    text = page.inner_text("#method")
+    assert "true" not in text and "true borders" not in page.evaluate("document.documentElement.outerHTML")
+    water = plan()[np.unique(np.sort(us["water"], axis=1), axis=0)]
+    inside = water[:, 0] == water[:, 1]
+    apart = sum(len(np.unique(land_parts()[plan() == k])) > 1 for k in range(435))
+    assert f"{inside.sum()} links join shores and islands inside {apart} of the 435 districts" in text
+    assert (~inside).sum() == 2 == len(d["water"])
+    assert re.search(r"half are under 7 km, the longest is 1,687 km \(Hawaii\)", text)
+    # Every line that the data file lists is on the map, as dots.
+    drawn = page.get_attribute("#l-sea", "d")
+    for _, x, y, u, v in d["links"]["lines"]:
+        assert f"M{round(x * 20)} {round(y * 20)}L{round(u * 20)} {round(v * 20)}" in drawn
+    assert page.evaluate("getComputedStyle(document.getElementById('l-sea')).strokeDasharray") != "none"
+
+
+def test_a_state_has_the_name_of_its_largest_city(visit):  # noqa: F811
+    page = visit("regions/#states=50&map=1")
+    owner, names, cities = grouping(page), page.evaluate("G.names"), stored("borderless.json")["cities"]
+    for s in range(50):
+        here = [c for c in cities if owner[c[3]] == s]
+        top = max(here, key=lambda c: c[2])
+        assert names[s] in (top[0], f"{top[0]}, {top[1]}")
+    assert {"Queens", "New York"} <= set(names), "boroughs give names too, and the page says so"
+    assert "largest city or borough" in page.locator("#method").evaluate("e => e.textContent")
 
 
 def test_the_engine_never_leaves_a_state_in_two_pieces(visit):  # noqa: F811
@@ -120,9 +179,113 @@ def test_todays_sizes_keep_seats_and_most_people(visit):  # noqa: F811
     assert share > 80
     assert sorted(page.locator("#rows button").all_inner_texts()) == sorted(s[1] for s in d["states"])
     page.click("#less")
-    page.wait_for_function(IDLE)
     assert page.get_attribute("#sizeEqual", "aria-pressed") == "true", "49 states cannot have today's sizes"
+    draw(page)
     assert len(set(grouping(page))) == 49
+
+
+@pytest.mark.parametrize("seed", [7, 20])
+def test_todays_sizes_never_lose_a_state(visit, seed):  # noqa: F811
+    """With these two numbers the first search ends with a state that has none of its own people."""
+    page = visit(f"regions/#states=50&size=today&map={seed}")
+    assert own_share(page).min() > 25
+    check_against_recount(page, 50)
+    assert sorted(page.locator("#rows button").all_inner_texts()) == sorted(s[1] for s in stored("borderless.json")["states"])
+
+
+@pytest.mark.parametrize("seed, stop", [(1, 60), (1, 5), (3, 1210), (7, 4195)])
+def test_a_stopped_map_names_no_state_after_people_who_live_elsewhere(visit, seed, stop):  # noqa: F811
+    page = visit(f"regions/#states=50&size=today&map={seed}&stop={stop}&data={stored('borderless.json')['build']}")
+    names, today = page.evaluate("G.names"), [s[1] for s in stored("borderless.json")["states"]]
+    share, people = own_share(page), np.array([s[3] for s in stored("borderless.json")["states"]])
+    named = np.array([name == old for name, old in zip(names, today)])
+    assert (share[named] >= 25).all() and (share[~named] < 25).all() and not named.all()
+    assert not set(today) & {n for n, own in zip(names, named) if not own}
+    assert len(set(names)) == 50
+    kept = (share / 100 * people)[named].sum() / people.sum()
+    assert page.inner_text("#tCut") == f"{100 * kept:.1f}%"
+    check_against_recount(page, 50)
+    assert page.problems == []
+
+
+def test_todays_sizes_are_not_claimed_after_land_was_added(visit):  # noqa: F811
+    page = visit("regions/#states=50&size=today&map=1")
+    assert page.inner_text("#say") == "50 states with today’s sizes."
+    page.evaluate("""() => { S.sel = D.states.findIndex(s => s[0] === 'WY');
+      for (let d = 0; d < 435 && S.plan.moves.length < 3; d++) if (S.map[d] !== S.sel) add(d); }""")
+    page.click("#showToday")
+    page.click("#showNew")
+    assert "today’s sizes" not in page.inner_text("#say") and page.inner_text("#say").startswith("50 states, ")
+    assert "moves=" in page.url
+    page.reload()
+    page.wait_for_function("window.__ready === true")
+    assert "today’s sizes" not in page.inner_text("#say")
+
+
+# ---------------------------------------------------------------- while it draws
+
+
+WATCH = """() => { window.frames_ = []; const land = document.getElementById('newLand');
+  const old = S.view === 'new' ? null : D.from.map(f => S.today.colors[f[0]]).map(c => COLORS[c]);
+  new MutationObserver(list => frames_.push([performance.now(), list.filter(m => m.target.getAttribute('fill') !==
+    (m.oldValue || old && old[m.target.dataset.d])).map(m => +m.target.dataset.d)]))
+    .observe(land, { subtree: true, attributes: true, attributeFilter: ['fill'], attributeOldValue: true }); }"""
+
+
+@pytest.mark.parametrize("button", ["#draw", "#sizeToday"])
+def test_colours_change_seldom_while_drawing(visit, button):  # noqa: F811
+    """WCAG 2.3.1 allows three flashes a second. A flash is two changes, so at most three changes a second are safe."""
+    page = visit("regions/", **MOVING)
+    page.evaluate(WATCH)
+    draw(page, button)
+    frames = page.evaluate("frames_")
+    assert len(frames) >= 5, "the visitor sees the map grow"
+    for block in range(435):
+        times = np.array([at for at, changed in frames if block in changed])
+        assert all(((times >= t) & (times < t + 1000)).sum() <= 3 for t in times), block
+    share = [len(changed) / 435 for _, changed in frames[1:]]
+    assert np.median(share) < 0.2, "most of the land keeps its colour from frame to frame"
+
+
+def test_old_numbers_are_not_shown_while_drawing(visit):  # noqa: F811
+    page = visit("regions/", **MOVING)
+    page.click("#draw")
+    page.wait_for_function("S.map !== null && S.now > 0")
+    seen = page.evaluate("[S.run !== 0, document.getElementById('rows').checkVisibility({ visibilityProperty: true })]")
+    assert seen == [True, False]
+    page.wait_for_function(IDLE, timeout=60_000)
+    assert page.is_visible("#rows") and page.inner_text("thead th:nth-child(3)") == "Made of"
+
+
+def test_a_link_is_drawn_in_short_slices(visit):  # noqa: F811
+    """The page stays alive while it draws the map of a link: a timer keeps running and the words stay."""
+    count = """window.beats = 0; setInterval(() => { const e = document.getElementById('loading');
+      if (typeof S !== 'undefined' && S.plan && e && !e.hidden && /Loading the map/.test(e.textContent)) beats++; }, 5);"""
+    page = visit("regions/#states=50&size=today&map=1", init=count)
+    assert page.evaluate("beats") >= 5
+    assert page.is_hidden("#loading") and page.is_enabled("#draw")
+    check_against_recount(page, 50)
+
+
+def test_a_second_link_during_the_first_one_wins(visit):  # noqa: F811
+    page = visit("regions/#states=50&size=today&map=1", ready="typeof S !== 'undefined' && S.plan !== null")
+    page.evaluate("location.hash = 'states=4&map=2'")
+    page.wait_for_function("window.__ready === true && S.run === 0 && S.plan.n === 4")
+    assert page.is_enabled("#draw") and page.is_hidden("#loading") and "states=4" in page.url
+    check_against_recount(page, 4)
+
+
+def test_the_number_of_states_waits_for_the_draw_button(visit):  # noqa: F811
+    page = visit("regions/#states=20&map=1", **MOVING)
+    before = grouping(page)
+    page.locator("#count").fill("30")
+    page.click("#less")
+    page.wait_for_timeout(100)
+    assert page.evaluate("S.run") == 0 and np.array_equal(grouping(page), before)
+    assert page.inner_text("#draw") == "Draw 29 states" and page.inner_text("#countOut") == "29"
+    draw(page)
+    assert "stop=" not in page.url and "states=29" in page.url
+    check_against_recount(page, 29)
 
 
 # ---------------------------------------------------------------- stop, undo, reload
@@ -187,22 +350,51 @@ def test_fast_presses_leave_one_finished_map(visit):  # noqa: F811
 def test_a_drawing_cut_short_by_the_next_one_leaves_no_step_to_undo(visit):  # noqa: F811
     page = visit("regions/#states=20&map=2", **MOVING)
     before = grouping(page)
-    for _ in range(3):
-        page.click("#more")
+    for button in ("#sizeToday", "#sizeEqual", "#sizeToday"):
+        page.click(button)
         page.wait_for_timeout(150)
     page.wait_for_function(IDLE, timeout=60_000)
-    assert page.evaluate("S.plan.n") == 23
+    assert page.evaluate("S.plan.n") == 50
     page.click("#undo")
     assert page.inner_text("#countOut") == "20" and np.array_equal(grouping(page), before)
     assert page.is_disabled("#undo")
 
 
-@pytest.mark.parametrize("bad", ["states=999&map=-4", "states=50&map=x&stop=99999999", "states=7&moves=1.2.3_x_900.2",
-                                 "states=7&moves=0.99", "size=today&states=3", "states=", "nothing", "states=5&moves=" + "0.1_" * 3000])
-def test_a_broken_link_still_gives_a_valid_page(visit, bad):  # noqa: F811
+@pytest.mark.parametrize("bad, n", [
+    ("states=999&map=-4", 50), ("states=50&map=x&stop=99999999", 50), ("states=7&moves=1.2.3_x_900.2", 7), ("states=7&moves=0.99", 7),
+    ("size=today&states=3", 50), ("states=", 50), ("nothing", 0), ("size=today", 0), ("states=5&moves=" + "0.1_" * 3000, 5),
+    ("states=9&map=2&moves=1.4_9.4", 9)])
+def test_a_broken_link_still_gives_a_valid_page_and_says_so(visit, bad, n):  # noqa: F811
     page = visit("regions/#" + bad)
-    if page.evaluate("S.view") == "new":
-        check_against_recount(page, page.evaluate("S.plan.n"))
+    assert page.evaluate("S.view === 'new' ? S.plan.n : 0") == n
+    if n:
+        check_against_recount(page, n)
+        assert "moves=" not in page.url
+        whole = visit(f"regions/#states={n}&size={'today' if 'today' in bad else 'equal'}&map={page.evaluate('S.plan.seed')}")
+        assert np.array_equal(grouping(whole), grouping(page)), "the readable part of the link counts"
+        assert "not readable" not in whole.inner_text("#say")
+    assert page.inner_text("#say").startswith("Part of link not readable.") == (bad != "nothing")
+    assert page.problems == []
+
+
+def test_undo_after_the_arrow_keys_leaves_no_broken_panel(visit):  # noqa: F811
+    """The cursor is a block on a new map and a state on today's map; the one must not be taken for the other."""
+    page = visit("regions/")
+    draw(page)
+    for back in ("#undo", "#showToday"):
+        page.focus("#map")
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        assert page.evaluate("S.cur") >= 50
+        page.click(back)
+        page.focus("#map")
+        page.keyboard.press("Enter")
+        assert page.is_hidden("#pick") and page.problems == []
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("Enter")
+        assert page.inner_text("#pName") in [s[1] for s in stored("borderless.json")["states"]]
+        assert re.fullmatch(r"[\d,]+ people, \d+ House seats?", page.inner_text("#pPeople"))
+        page.click("#redo" if back == "#undo" else "#showNew")
     assert page.problems == []
 
 
@@ -258,6 +450,33 @@ def test_a_visitor_adds_land_with_the_mouse(visit):  # noqa: F811
     check_against_recount(page, 12)
     page.click("#undo")
     assert np.array_equal(grouping(page), before)
+
+
+def test_a_visitor_adds_land_by_touch_without_leaving_the_map(visit):  # noqa: F811
+    page = visit("regions/#states=9", **PHONE)
+    assert page.is_hidden("#take")
+    aim = """want => { const m = document.getElementById('map').getScreenCTM();
+      for (let d = 0; d < 432; d++) {
+        const own = G.members[S.map[d]].filter(x => x !== d), touch = [...near[d].keys()].some(i => i % 2 === 0 && S.map[near[d][i]] === S.sel);
+        const free = S.map[d] !== S.sel && touch && Engine.onePiece(own, S.map.map((s, x) => x === d ? -1 : s), S.map[d], near);
+        if (D.spot[d][2] > 8 && (want === 'state' ? D.from[d][0] === 12 : free)) return [D.spot[d][0] * m.a + m.e, D.spot[d][1] * m.d + m.f, d];
+      } }"""
+    page.touchscreen.tap(*page.evaluate(aim, "state")[:2])
+    assert page.inner_text("#take") == "Add land"
+    words = page.inner_text("#pPeople")
+    assert words.endswith(f", {(grouping(page) == page.evaluate('S.sel')).sum()} of 435 blocks") and "district" not in words
+    for state in ("Add land", "Done"):
+        stage, take = (page.locator(e).bounding_box() for e in ("#stage", "#take"))
+        assert page.inner_text("#take") == state and stage["y"] >= 0
+        assert take["y"] >= stage["y"] + stage["height"] and take["y"] + take["height"] <= 844, "the map and the button share one screen"
+        if state == "Add land":
+            page.tap("#take")
+    assert page.evaluate("scrollY") == 0 and page.inner_text("#say").startswith("Pick land next to")
+    x, y, block = page.evaluate(aim, "land")
+    before = grouping(page)
+    page.touchscreen.tap(x, y)
+    assert np.flatnonzero(before != grouping(page)).tolist() == [block]
+    check_against_recount(page, 9)
 
 
 # ---------------------------------------------------------------- official regions, counties, votes
@@ -375,7 +594,7 @@ def test_the_map_works_from_the_keyboard(visit):  # noqa: F811
     assert len(reached) > 8
     page.focus("#count")
     page.keyboard.press("ArrowRight")
-    page.wait_for_function(IDLE)
+    draw(page)
     assert page.inner_text("#countOut") == "21" and len(set(grouping(page))) == 21
 
 
@@ -427,5 +646,6 @@ def test_the_page_says_what_the_numbers_rest_on(visit):  # noqa: F811
     gap = float(re.search(r"within ([\d.]+)%", text).group(1))
     assert abs(gap - 100 * np.abs(lower / lower.mean() - 1).max()) < 0.006
     assert "District of Columbia" in text and "Fair Lines" in text and "Census Bureau" in text
+    assert "again and again" in text and "thousands of times" not in text, "two states take 240 steps, not thousands"
     shown = page.evaluate("document.querySelector('main').innerText")
     assert len(shown.split("Method and sources")[0].split()) < 330, "almost no prose outside the fold"
