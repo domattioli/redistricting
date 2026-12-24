@@ -137,9 +137,9 @@ def test_neighbouring_districts_do_not_look_alike(engine):
 # ---------------------------------------------------------------- finished maps, counted again
 
 
-@pytest.mark.parametrize("state", ["PA", "OH", "MD", "HI"])
+@pytest.mark.parametrize("state", ["PA", "OH", "MD", "HI", "CA+", "TX+", "PA+"])
 def test_a_solver_map_is_whole_on_real_borders_and_scored_right(visit, state):  # noqa: F811
-    page = visit(f"draw/?state={state}")
+    page = visit(WAYS["draw"][0](state))
     r = recount(state, solve(page))
     assert r["pieces"] == [1] * r["districts"]
     assert r["worst_deviation_pct"] <= 0.5 and not r["missed_units"]
@@ -147,9 +147,11 @@ def test_a_solver_map_is_whole_on_real_borders_and_scored_right(visit, state):  
     assert score(page, "Worst population deviation")[1] == f"{r['worst_deviation_pct']:.2f}%"
     assert score(page, "Counties split")[1] == str(r["counties_split"])
     assert float(score(page, "Compactness")[1]) == pytest.approx(r["mean_polsby_popper"], abs=6e-4)
+    official = recount(state, page.evaluate("Array.from(S.officialLabels)"))
+    assert score(page, "Worst population deviation")[2].startswith(f"{official['worst_deviation_pct']:.2f}%")
+    assert score(page, "Counties split")[2] == str(official["counties_split"])
     # The search for short borders and few split counties must do its work: without it PA splits 34 counties, OH 41.
     if state in ("PA", "OH"):
-        official = recount(state, page.evaluate("Array.from(S.officialLabels)"))
         assert r["mean_polsby_popper"] > official["mean_polsby_popper"] and r["counties_split"] <= official["counties_split"]
     assert page.problems == []
 
@@ -213,17 +215,108 @@ def test_a_broken_map_of_yours_is_called_broken(visit):  # noqa: F811
 def test_nothing_is_said_about_pieces_of_the_official_map(visit, state):  # noqa: F811
     """It is rebuilt from whole block groups, so a loose piece says nothing about the real district (OH has some, PA none)."""
     page = visit(f"draw/?state={state}")
-    page.evaluate("S.labels.fill(0); S.stats.mine.assignedDistricts = S.k; refreshScore()")
+    page.evaluate("S.labels.set(S.officialLabels); refreshAll()")
     assert recount(state, page.evaluate("Array.from(S.officialLabels)"))["all_in_one_piece"] == (state == "PA")
     assert score(page, "All contiguous")[2] == "– not measurable at this scale"
+
+
+def test_a_map_that_leaves_people_out_is_not_scored(visit):  # noqa: F811
+    """Counties as a hard stop: three districts, but half of New Mexico has none. It once got a full scorecard with green marks."""
+    page = visit("draw/?state=NM")
+    page.select_option("#cmode", "stop")
+    page.evaluate("for (let d = 0; d < S.k; d++) { onPoint(S.labels.indexOf(-1), 'new'); accept(); }")
+    left = page.evaluate("[S.stats.mine.unassignedPop, S.stats.mine.unassignedUnits]")
+    assert left[0] > 100_000 and page.inner_text("#dbig") == "All 3 drawn"
+    sentence = f"{left[0]:,} people in {left[1]:,} block groups are without a district."
+    assert not page.is_visible("#score") and sentence in page.inner_text("#scorenote")
+    solve(page, "#improve")
+    assert score(page, "Districts drawn")[:2] == ["–", "all 3"] and score(page, "All contiguous")[0] == "–"
+    assert sentence in page.inner_text("#scorenote")
+
+
+def test_the_official_population_gap_is_not_judged(visit):  # noqa: F811
+    """It comes from rounding the real districts to whole block groups: 3.1% in New York."""
+    page = visit("draw/?state=NY")
+    solve(page)
+    row = page.locator("#score tbody tr", has_text="Worst population deviation").locator("td")
+    assert row.nth(3).inner_text().endswith("rounded to whole block groups")
+    assert ["best" in (row.nth(i).get_attribute("class") or "") for i in range(1, 4)] == [False] * 3
+    assert "population gap looks larger than it is, a few more counties may look split, and pieces cannot be judged" in page.text_content("#method")
+    assert "2024 enacted plan" in page.inner_text("#scorenote") and "2024-02-28" in page.inner_text("#scorenote")
+
+
+def test_the_last_proposal_is_measured_against_an_equal_share(visit):  # noqa: F811
+    """It takes what is left, which can be far from a district. The panel once said +0.00%."""
+    page = visit("draw/?state=NM")
+    page.evaluate("""() => { const w = S.prep.w, few = d => { let s = 0; for (let u = 0; u < S.prep.n; u++) if (S.officialLabels[u] === d && s < S.ideal / 3) { S.labels[u] = d; s += w[u]; } };
+      few(0); few(1); S.colors = [0, 1, -1]; refreshAll(); onPoint(S.labels.indexOf(-1), 'new'); }""")
+    gap = page.evaluate("(S.prop.res.pop / S.ideal - 1) * 100")
+    assert gap > 20
+    assert f"+{gap:.2f}% from an equal share" in page.inner_text("#propinfo")
+    assert page.locator("#propbar i").get_attribute("class") == "bad"
+
+
+def test_one_seat_has_no_efficiency_gap(visit):  # noqa: F811
+    page = visit("draw/?state=AK")
+    solve(page)
+    assert score(page, "Efficiency gap")[1:] == ["–", "–"]
 
 
 # ---------------------------------------------------------------- using the page
 
 
-def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_county_lines_have_the_colour_of_their_label(visit, scheme):  # noqa: F811
+    page = visit("draw/?state=OH", color_scheme=scheme)
+    page.check("#ov-county")
+    label, line = page.evaluate("""() => { const V = S.V, px = $('map').getContext('2d').getImageData(0, 0, V.pw, V.ph).data, c = S.data.cty;
+      for (let p = V.pw * (V.ph >> 1); ; p++) { const a = V.pix[p], b = V.pix[p + 1]; if (a >= 0 && b >= 0 && c[a] !== c[b])
+        return [getComputedStyle(document.querySelector('#ly-county .sw2')).borderTopColor, `rgb(${px[4 * p]}, ${px[4 * p + 1]}, ${px[4 * p + 2]})`]; } }""")
+    assert line == label
+
+
+def test_space_works_on_a_control_while_the_mouse_rests_on_the_map(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.focus("#ov-county")
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
+    box = page.locator("#stage").bounding_box()
+    page.mouse.move(box["x"] + 200, box["y"] + 200)
+    page.keyboard.press("Space")
+    assert page.is_checked("#ov-county")
+
+
+def test_the_tolerance_stays_during_a_run(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.click("#quick")
+    page.wait_for_function("S.sol")
+    assert page.is_disabled("#tol")
+    page.click("#stop")
+    page.wait_for_function(DONE)
+    assert page.is_enabled("#tol")
+
+
+def test_undo_brings_the_solver_map_back_after_accept(visit):  # noqa: F811
     page = visit("draw/?state=OH")
     first = solve(page)
+    page.click("#v-mine")
+    page.evaluate("onPoint(5000, 'new')")
+    page.click("#accept")
+    assert page.inner_text("#msg").endswith("The solver map is closed; Undo brings it back.")
+    assert page.is_disabled("#v-sol") and page.inner_text("#v-sol") == "Solver from your map"
+    page.click("#undo")
+    assert page.evaluate("Array.from(S.sol.labels)") == first and page.is_enabled("#v-sol")
+    assert page.inner_text("#v-sol") == "Solved from random seeds" and score(page, "Districts drawn")[1] == "all 15"
+    page.click("#redo")
+    assert page.inner_text("#dcount").lower() == "1 of 15" and page.is_disabled("#redo")
+
+
+def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate("for (const u of [5000, 200]) { onPoint(u, 'new'); accept(); }")
+    first = solve(page, "#finish")
+    drawn = "[Array.from(S.labels), S.colors, S.undo.length, S.redo.length, $('undo').disabled]"
+    before = page.evaluate(drawn)
     page.evaluate("$('solver-speed').value = 0")
     page.click("#randseed")
     page.wait_for_function("S.running && S.sol && S.sol.stage.startsWith('lloyd')")
@@ -231,8 +324,15 @@ def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
     assert page.is_visible("#stop")
     page.click("#stop")
     page.wait_for_function(DONE)
+    assert page.inner_text("#msg") == "Stopped. The earlier solver map is back."
     assert page.evaluate("Array.from(S.sol.labels)") == first
-    assert "Stopped" in page.inner_text("#msg") and not page.is_visible("#stop")
+    assert page.evaluate(drawn) == before and page.inner_text("#dcount").lower() == "2 of 15"
+    page.click("#undo")
+    assert page.inner_text("#dcount").lower() == "1 of 15"
+    page.click("#redo")
+    assert page.evaluate(drawn) == before
+    assert page.evaluate("Array.from(S.sol.labels)") == first
+    assert not page.is_visible("#stop")
     assert score(page, "Districts drawn")[1] == "all 15"
 
 
@@ -447,6 +547,38 @@ def test_a_map_that_does_not_arrive_is_reported(visit, lost):  # noqa: F811
     page = visit("draw/?state=OH", before=lambda c: c.route(f"**/data/{lost}", lambda r: r.fulfill(status=503, body="")))
     assert "map of Ohio could not be loaded, so this is Pennsylvania" in page.inner_text("#msg")
     assert page.evaluate("S.data.abbr") == "PA" and page.input_value("#statepick") == "state=PA"
+
+
+OLD_REGION = {k: v for k, v in json.loads((SITE / "data" / "regions" / "PA.json").read_text()).items() if k not in ("border_km", "area_km2", "outer_km")}
+
+
+@pytest.mark.parametrize("answer", [{"status": 503, "body": ""}, {"json": OLD_REGION}, {"body": "<html>"}], ids=["503", "old file", "a web page"])
+def test_a_region_map_that_is_lost_or_out_of_date_is_reported(visit, answer):  # noqa: F811
+    page = visit("draw/?region=PA", before=lambda c: c.route("**/data/regions/PA.json", lambda r: r.fulfill(**answer)))
+    assert "map of the region around Pennsylvania could not be loaded, so this is Pennsylvania" in page.inner_text("#msg")
+    assert page.evaluate("S.data.abbr") == "PA" and page.is_enabled("#quick")
+
+
+def test_an_old_file_in_the_browser_is_fetched_again(visit):  # noqa: F811
+    asked = []
+
+    def old_first(route):
+        asked.append(route.request.url)
+        route.fulfill(json=OLD_REGION) if len(asked) == 1 else route.continue_()
+    page = visit("draw/?region=PA", before=lambda c: c.route("**/data/regions/PA.json", old_first))
+    assert page.evaluate("S.data.abbr") == "PA+" and len(asked) == 2 and page.inner_text("#msg") == ""
+
+
+def test_a_fault_at_the_start_is_not_silent(visit):  # noqa: F811
+    page = visit("draw/?state=OH", ready="document.getElementById('msg').textContent !== 'Loading the map…'",
+                 init="Object.defineProperty(window, 'DistrictEngine', { set(e) { e.prepare = () => { throw new Error('made up'); }; Object.defineProperty(window, 'DistrictEngine', { value: e }); }, configurable: true });")
+    assert page.inner_text("#msg") == "The map could not be loaded. Reload the page to try again."
+
+
+def test_a_state_without_a_region_map_opens_alone(visit):  # noqa: F811
+    page = visit("draw/?region=OH")
+    assert page.inner_text("#msg") == "There is no map of several states around Ohio, so this is Ohio alone."
+    assert page.evaluate("S.data.abbr") == "OH" and page.input_value("#statepick") == "state=OH"
 
 
 def test_city_names_that_do_not_arrive_are_reported(visit):  # noqa: F811
