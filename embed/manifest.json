@@ -24,7 +24,7 @@
   ],
   "totals": {
     "site_mb": 60.8,
-    "site_data_mb": 57.7,
+    "site_data_mb": 57.8,
     "site_without_data_mb": 3.1
   },
   "toys": [
@@ -73,13 +73,19 @@
             "note": "fetched together with national.json"
           },
           {
+            "path": "site/data/national_counties.json",
+            "mb": 0.07,
+            "required": "national view only",
+            "note": "fetched together with national.json; only for the number of split counties"
+          },
+          {
             "path": "site/data/us_sizefn.json",
             "mb": 0.6,
             "required": "national mesh-size overlay only"
           }
         ],
-        "total_mb": 47.08,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,national_borders,us_sizefn,<ST>,graphs/<ST>,shapes/<ST>}.json"
+        "total_mb": 47.15,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,national_borders,national_counties,us_sizefn,<ST>,graphs/<ST>,shapes/<ST>}.json"
       },
       "iframe": {
         "width": "100%",

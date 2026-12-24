@@ -57,8 +57,10 @@ def test_a_stop_before_the_first_map_does_not_show_the_solve_before_it(page):
     log_shows(page, "Making people equal")
     page.click("#btnNatStop")
     log_shows(page, "Stopped early.")
+    page.evaluate("Worker.prototype.postMessage = () => {}")  # the solver never gets its work, so there is no first map
     page.click("#btnNatSolve")
     log_shows(page, "Drawing…")
+    page.wait_for_timeout(600)  # an earlier press would count as the second half of a double press
     page.click("#btnNatStop")
     assert page.text_content("#natLog") == "Stopped before the first map."
     assert page.text_content("#natChip") == "fair map in each state"

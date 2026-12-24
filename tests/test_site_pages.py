@@ -374,7 +374,7 @@ def test_scorecard_counts_votes_and_seats_correctly(visit):
         assert page.text_content("#stD") == str((dem > rep).sum())
         assert page.text_content("#stR") == str((rep > dem).sum())
         share = 100 * dem.sum() / (dem + rep).sum()
-        assert page.text_content("#kvVote") == f"D {share:.1f}%"
+        assert page.text_content("#kvVote") == f"D {share:.1f}% · R {100 - share:.1f}%"  # of the two parties; the label says so
         # Wasted votes: all votes for the loser, and the winner's votes above half.
         half = (dem + rep) / 2
         wasted_dem = np.where(dem > rep, dem - half, dem).sum()

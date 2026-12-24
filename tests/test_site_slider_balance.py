@@ -65,7 +65,7 @@ def test_slider_maps_have_equal_districts(virginia, position):
     page.wait_for_function("document.getElementById('lcPlot').hasAttribute('hidden') === false", timeout=60000)
     page.wait_for_timeout(300)
     assert page.text_content("#mapState") != "fair map"
-    assert largest_gap(page) < 1
+    assert largest_gap(page) < 0.15  # the page says "within 0.10%", give or take a block group
 
 
 def test_a_moved_centre_leaves_equal_districts(virginia):
@@ -88,4 +88,4 @@ def test_a_moved_centre_leaves_equal_districts(virginia):
     page.mouse.move(x - 60, y + 20, steps=3)
     page.mouse.up()
     page.wait_for_timeout(500)
-    assert largest_gap(page) < 1
+    assert largest_gap(page) < 0.15  # the page says "within 0.10%", give or take a block group

@@ -10,9 +10,9 @@ site/
   regions/index.html    re-draw the states             (one data file, 0.3 MB; a second, 0.02 MB,
                                                      when a visitor opens the votes)
   skin.css, fonts/      shared colours and web fonts, loaded by the three toys as ../skin.css
-  data/                 shared JSON, 57.7 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
-                        national.json, national_borders.json, us.json, us_sizefn.json, borderless.json and
-                        borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw).
+  data/                 shared JSON, 57.8 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+                        national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
+                        borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw).
                         No page reads borderless_plan.json: it is there for recounts.
   img/                  screenshots
 ```
@@ -117,6 +117,6 @@ If your site sets a CSP, the framed pages need:
 
 ## Notes
 
-- Sizes: `site/` is 60.8 MB, of which `site/data/` is 57.7 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
+- Sizes: `site/` is 60.8 MB, of which `site/data/` is 57.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
 - Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.

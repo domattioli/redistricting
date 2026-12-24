@@ -102,6 +102,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; }
 .btn.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .btn:disabled { opacity: .45; cursor: default; }
+#btnGen::after { content: "▶ Draw a new fair map"; display: block; height: 0; overflow: hidden; visibility: hidden; }      /* as wide with "Stop" on it, so nothing moves under the pointer */
 .chips { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
 .chips button { border: 0; background: var(--panel-2); padding: 5px 11px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
 .chips button + button { border-left: 1px solid var(--rule); }
@@ -153,7 +154,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 .score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .score th, .score td { padding: 6px 0 6px 10px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
 .score tr > :first-child { text-align: left; padding-left: 0; }
-.score tbody th { font-weight: 400; color: var(--ink-2); }
+.score tbody th { font-weight: 400; color: var(--ink-2); } .score small { display: block; font-size: 12px; }
 .score thead th { font-size: 13px; font-weight: 600; white-space: nowrap; } .score thead th.off { color: var(--official); }
 .score td { font-family: var(--font-mono); white-space: nowrap; }
 .score td.best { font-weight: 700; } .score td.best::before { content: "✓ "; color: var(--ok-ink); }
@@ -254,15 +255,6 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 .lcplot .now { fill: var(--official); stroke: var(--panel); stroke-width: 1.5; }
 
 /* ---------- notes ---------- */
-.bench { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 12.5px; }
-.bench caption { text-align: left; color: var(--ink-2); font-size: 12px; padding-bottom: 6px; }
-.bench th, .bench td { padding: 4px 8px 4px 0; text-align: right; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
-.bench th:first-child, .bench td:first-child { text-align: left; font-family: var(--font-body); }
-.bench td { font-family: var(--font-mono); }
-.bench thead th { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; }
-.bench tbody th { text-align: left; font-family: var(--font-mono); font-size: 11px; color: var(--accent); padding-top: 12px; border-bottom-color: var(--accent); letter-spacing: .06em; }
-.bench tr.ours td, .bench tr.ours th { color: var(--accent); }
-.bench td:first-child { font-family: var(--font-body); font-size: 13px; }
 .notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border-top: 1px solid var(--rule); padding-top: 16px; font-size: 13px; color: var(--ink-2); }
 .notes p { max-width: 90ch; }
 /* fingers: every control at least 44 px high */
@@ -379,14 +371,14 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
             <tr><th scope="row">All in one piece</th><td id="offContig"><span aria-label="not measured">–</span></td><td id="kvContig">–</td></tr>
             <tr><th scope="row">Shape, 0 to 1</th><td id="offPP">–</td><td id="kvPP">–</td></tr>
             <tr><th scope="row">Borders between districts</th><td id="offCut">–</td><td id="kvCut">–</td></tr>
-            <tr><th scope="row">Counties split</th><td id="offCty">–</td><td id="kvCty">–</td></tr>
+            <tr><th scope="row">Counties split<small id="offCtyNote" hidden>official: may be a few too many</small></th><td id="offCty">–</td><td id="kvCty">–</td></tr>
           </tbody>
         </table>
         <p class="hint" id="offNote">Official map: counted on whole block groups.</p>
         <details class="fold"><summary>What do these mean?</summary>
           <dl class="words">
             <dt>Population gap</dt><dd>How far the most unequal district is from an equal share of people.</dd>
-            <dt>In one piece</dt><dd>You can cross the district without leaving it. Islands count over a short listed water crossing.</dd>
+            <dt>In one piece</dt><dd>You can cross the district without leaving it. Islands count over a listed water crossing.</dd>
             <dt>Shape</dt><dd>1 is a circle. Near 0 is long and stringy. Average of all districts (Polsby-Popper score).</dd>
             <dt>Counties split</dt><dd>Counties with people in two or more districts.</dd>
             <dt>Block group</dt><dd>A Census area of about 1,400 people. Every map here is built from whole ones.</dd>
@@ -414,7 +406,8 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <div class="label" id="scoreTitle">Districts won · 2020 votes</div>
         <div class="seats"><span class="d num"><span id="stD">–</span> D</span><span class="r num"><span id="stR">–</span> R</span><span class="delta" id="stDelta"></span></div>
         <dl class="kv">
-          <dt>All votes in the state</dt><dd id="kvVote">–</dd>
+          <dt>Votes for the two big parties</dt><dd id="kvVote">–</dd>
+          <dt>Other votes, left out here</dt><dd id="kvOther">–</dd>
           <dt>Wasted-vote gap</dt><dd id="kvEG">–</dd>
         </dl>
         <div class="ladder"><svg id="ladder" viewBox="0 0 320 150" role="img" aria-label="Lead in each district"></svg></div>
@@ -423,7 +416,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
           <dl class="words">
             <dt>Districts won</dt><dd>Districts where this party had more votes for president. Real House races differ.</dd>
             <dt>Swing</dt><dd>What if every place voted a few points more for one party?</dd>
-            <dt>Wasted-vote gap</dt><dd>Votes for losers, and votes winners did not need, as a share of all votes. The letter is the party that wastes fewer.</dd>
+            <dt>Wasted-vote gap</dt><dd>Votes for losers, and votes winners did not need, as a share of the votes for the two big parties. The letter is the party that wastes fewer.</dd>
           </dl>
         </details>
       </section>
@@ -463,6 +456,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
           <dt>Biggest population gap</dt><dd id="nsDev">–</dd>
           <dt>Districts in one piece</dt><dd id="nsContig">–</dd>
           <dt>Borders between districts</dt><dd id="nsCut">–</dd>
+          <dt>Counties split</dt><dd id="nsCty">–</dd>
           <dt>Districts across a state line</dt><dd id="nsCross">–</dd>
         </dl>
         <p class="hint" id="nsNote"></p>
@@ -495,39 +489,16 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <li>In smaller states, start again a few times and keep the best map.</li>
       </ol>
       <p>Input: head counts, locations, borders, county names. No votes, no party, no race, no names of representatives. Starts are random, so most presses give another map. In a small state the best map is often the same one.</p>
-      <p>The whole country starts with straight cuts instead of steps 1 and 2: in two, again and again, until there are 435 parts.</p>
+      <p>The whole country starts with straight cuts instead of steps 1 and 2: in two, again and again, until there are 435 parts. It does not look at counties.</p>
       <p>Published ideas: Hess (1965); Cohen-Addad, Klein and Young (2018); border swaps as in METIS; redrawing pairs as in GerryChain. The mesh view comes from ocean models (ADMESH, CHILmesh); the solver does not use it.</p>
     </details>
     <details class="fold"><summary>How the slider works</summary>
-      <p>It starts at the official map and shortens borders in ten steps. Every person who changes district has a price, and the price falls from step to step. The last steps pull toward the fair map. Every step has equal people and whole districts.</p>
+      <p>It starts at the official map and mostly shortens borders, in ten steps. Every person who changes district has a price, and the price falls from step to step. The last steps pull toward the fair map. Every step has equal people and whole districts.</p>
       <p>This is not the fewest possible moves. Official districts are built here from whole block groups, so they look up to about 3% from equal. The first step also joins parts that this cuts off, or that only a crossing missing from our list connects.</p>
     </details>
     <details class="fold"><summary>Data and limits</summary>
-      <p>People: 2020 Census block groups; 2020 seat counts. Borders and areas: Census 2020 boundary file (1:500,000, public domain); neighbour lists by GitHub user Meme-Bo22. Votes: presidential results <span id="elecMethod">estimated down to block groups</span>, from VEST precinct data spread by the ALARM Project (CC BY 4.0 / CC BY-SA 4.0) and 2024 county totals from Dave&rsquo;s Redistricting and the Redistricting Data Hub (CC BY-SA 4.0).</p>
+      <p>People: 2020 Census block groups; 2020 seat counts. Borders and areas: Census 2020 boundary file (1:500,000, public domain); neighbour lists by GitHub user Meme-Bo22. Official districts: Census Bureau block list for the 120th Congress, simplified by GitHub user jbeuckm; plan names and dates by GitHub user rpivo. Votes: presidential results <span id="elecMethod">estimated down to block groups</span>, from VEST precinct data spread by the ALARM Project (CC BY 4.0 / CC BY-SA 4.0) and 2024 county totals from Dave&rsquo;s Redistricting and the Redistricting Data Hub (CC BY-SA 4.0).</p>
       <p>A thought experiment, not a legal map: courts need nearly exact equality, and nothing here checks the Voting Rights Act.</p>
-    </details>
-    <details class="fold"><summary>Compared with other methods</summary>
-      <div class="scroll"><table class="bench">
-        <caption>Measured with the first version of this solver, all methods on the same block groups and scoring code. GerryChain: the most compact of 5,000 random steps.</caption>
-        <thead><tr><th scope="col">Method</th><th scope="col">Population gap %</th><th scope="col">Shape, 0 to 1</th><th scope="col">Seconds</th></tr></thead>
-        <tbody>
-          <tr><th colspan="4" scope="colgroup">PA · 17 districts</th></tr>
-          <tr class="ours"><td>This solver, first version</td><td>0.107</td><td>0.451</td><td>1.8</td></tr>
-          <tr><td>GerryChain&rsquo;s random-map sampler</td><td>0.955</td><td>0.256</td><td>278</td></tr>
-          <tr><td>Shortest splitline</td><td>0.121</td><td>0.475</td><td>3.6</td></tr>
-          <tr><td>Graph partitioning (METIS)</td><td>0.099</td><td>0.344</td><td>0.1</td></tr>
-          <tr><th colspan="4" scope="colgroup">NC · 14 districts</th></tr>
-          <tr class="ours"><td>This solver, first version</td><td>0.094</td><td>0.413</td><td>1.1</td></tr>
-          <tr><td>GerryChain&rsquo;s random-map sampler</td><td>0.986</td><td>0.250</td><td>315</td></tr>
-          <tr><td>Shortest splitline</td><td>0.213</td><td>0.454</td><td>3.0</td></tr>
-          <tr><td>Graph partitioning (METIS)</td><td>0.104</td><td>0.330</td><td>0.1</td></tr>
-          <tr><th colspan="4" scope="colgroup">CA · 52 districts</th></tr>
-          <tr class="ours"><td>This solver, first version</td><td>0.204</td><td>0.293</td><td>26</td></tr>
-          <tr><td>GerryChain&rsquo;s random-map sampler</td><td>0.990</td><td>0.248</td><td>296</td></tr>
-          <tr><td>Shortest splitline (one district in pieces)</td><td>0.310</td><td>0.418</td><td>23</td></tr>
-          <tr><td>Graph partitioning (METIS)</td><td>2.538</td><td>0.155</td><td>1.1</td></tr>
-        </tbody>
-      </table></div>
     </details>
     <p class="byline">By Dominik Mattioli</p>
   </section>
@@ -2591,6 +2562,8 @@ function updateCompare() {
 /* ---------------- scorecard ---------------- */
 let statsCache = null;
 const KIND = { first: "fair map", fresh: "new fair map", stopped: "stopped early", hand: "your map", seats: "drawing", mix: "between the two", official: "official map", edited: "official map, changed" };
+/* A map that did not come out equal is not called fair. */
+const kindName = () => { const kind = kindNow(); return kind === "fresh" && statsCache.maxAbsDevPct > 1 ? "new map" : KIND[kind]; };
 function kindNow() { const t = S.lcActive && S.lc ? S.lc.tNow : 1; return S.runner ? "seats" : t === 0 ? "official" : t < 1 ? "mix" : S.kind; }
 function updateScore() { if (S.data) renderScore(DistrictEngine.stats(S.prep, S.labels, S.k)); }
 const isComplete = (st) => !S.runner && st.allContiguous && st.maxAbsDevPct <= 1;
@@ -2599,8 +2572,10 @@ function renderScore(st) {
   statsCache = st;
   const off = S.k === S.data.seats ? officialStats() : null, kind = kindNow(), whole = contigCount(st);
   const noClaim = kind === "official" || kind === "edited";
-  $("mapState").textContent = KIND[kind];
-  $("kvDev").innerHTML = `${st.maxAbsDevPct.toFixed(2)}%${st.maxAbsDevPct <= 1 ? "" : ` <span class="pill bad">unequal</span>`}`;
+  // a gap that the official map has only because it is built from whole block groups is no fault
+  const unequal = kind !== "official" && st.maxAbsDevPct > (kind === "edited" && off ? Math.max(1, off.maxAbsDevPct) : 1);
+  $("mapState").textContent = kindName();
+  $("kvDev").innerHTML = `${st.maxAbsDevPct.toFixed(2)}%${unequal ? ` <span class="pill bad">unequal</span>` : ""}`;
   // the official map is only known on whole block groups, so nobody can say from it whether a district is in one piece
   $("kvContig").textContent = noClaim ? "–" : st.allContiguous ? "yes" : "no"; $("kvContig").title = noClaim ? "" : `${whole} of ${S.k}`;
   $("kvPP").textContent = st.compactness.toFixed(2); $("kvCut").textContent = km(st.cutKm); $("kvCty").textContent = st.countiesSplit;
@@ -2611,7 +2586,8 @@ function renderScore(st) {
   const mark = (a, b, x, y, d) => { const p = x.toFixed(d), q = y.toFixed(d); $(a).classList.toggle("best", judge && +p < +q); $(b).classList.toggle("best", judge && +q < +p); };
   const o = off || st; mark("offPP", "kvPP", -o.compactness, -st.compactness, 2);
   mark("offCut", "kvCut", o.cutKm, st.cutKm, 0); mark("offCty", "kvCty", o.countiesSplit, st.countiesSplit, 0);
-  $("offNote").textContent = S.k !== S.data.seats ? `The official map has ${S.data.seats} district${S.data.seats > 1 ? "s" : ""}.` : S.data.seats < 2 ? "One district: the whole state." : `Official map: ${officialName()}. Counted on whole block groups, so its gap may look larger than it is.${judge ? " ✓ marks the better number." : ""}`;
+  $("offCtyNote").hidden = !off || S.k < 2;
+  $("offNote").textContent = S.k !== S.data.seats ? `The official map has ${S.data.seats} district${S.data.seats > 1 ? "s" : ""}.` : S.data.seats < 2 ? "One district: the whole state." : `Official map: ${officialName()}. Source: Census Bureau, 120th Congress. Built from whole block groups, so its gap may look larger than it is.${judge ? " ✓ marks the better number." : ""}`;
   renderVotes(); renderDistricts(); updateCompare();
 }
 function renderVotes() {
@@ -2620,7 +2596,9 @@ function renderVotes() {
   $("stD").textContent = d; $("stR").textContent = r; $("stDelta").textContent = "";
   if (info && S.k === info.k) { const w = districtVotes(S.data, info.lab, info.k, S.election), [od, or_] = seatsOf(sharesFromVotes(w.D, w.R), S.swing); $("stDelta").textContent = `official map: ${od} D · ${or_} R`; }
   let TD = 0, TR = 0; for (let j = 0; j < S.k; j++) { TD += v.D[j]; TR += v.R[j]; }
-  $("kvVote").textContent = `D ${((TD / (TD + TR) + S.swing / 100) * 100).toFixed(1)}%`;
+  const share = 100 * TD / (TD + TR) + S.swing, other = S.data.elections[S.election].o, TO = other ? other.reduce((a, b) => a + b, 0) : NaN;
+  $("kvVote").textContent = `D ${share.toFixed(1)}% · R ${(100 - share).toFixed(1)}%`;
+  $("kvOther").textContent = other ? `${(100 * TO / (TD + TR + TO)).toFixed(1)}% of all votes` : "–";
   const eg = efficiencyGap(v.D, v.R, S.swing);
   $("kvEG").textContent = S.k < 2 ? "–" : Math.abs(eg) < 0.005 ? "≈ 0" : `${(Math.abs(eg) * 100).toFixed(1)}% → ${eg > 0 ? "R" : "D"}`;     // one district: nothing to compare
   drawLadder(sh);
@@ -2633,13 +2611,13 @@ function renderDistricts() {
 function signed(x) { return (x > 0.005 ? "+" : x < -0.005 ? "−" : "") + Math.abs(x).toFixed(2) + "%"; }
 /* One or two short sentences: is the map good, and what changed against the official map? */
 function verdict() {
-  const st = statsCache, kind = kindNow(), whole = contigCount(st), off = S.k === S.data.seats ? officialStats() : null;
+  const st = statsCache, gap = st.maxAbsDevPct, kind = kindNow(), whole = contigCount(st), off = S.k === S.data.seats ? officialStats() : null;
   if (kind === "official") return "This is the official map.";
   if (kind === "mix") return "A map between the official one and this one.";
   if (kind === "edited") return `The official map with your changes, people off by up to ${st.maxAbsDevPct.toFixed(2)}%.`;
   if (S.k === 1) return S.data.seats === 1 ? `<b>One seat:</b> all of ${esc(S.us.states[S.data.abbr].name)} is one district. Press + to try more.` : "One district: the whole state.";
   const head = kind === "stopped" ? "<b>Stopped early.</b> " : kind === "fresh" ? "<b>New map.</b> " : "";
-  const shape = `${S.k} districts, ${whole === S.k ? "all in one piece" : `<b>${S.k - whole} not in one piece</b>`}, people ${st.maxAbsDevPct <= 1 ? "equal" : "<b>not equal</b>, off"} by up to ${st.maxAbsDevPct.toFixed(2)}%.`.replace("equal by up to", "equal within");
+  const shape = `${S.k} districts, ${whole === S.k ? "all in one piece" : `<b>${S.k - whole} not in one piece</b>`}, people ${gap > 1 ? "<b>not equal</b>, off by up to" : kind === "first" || kind === "fresh" ? "equal within" : "off by up to"} ${gap.toFixed(2)}%.`;
   let vs = "";
   if (off && isComplete(st)) {
     const b = Math.round(100 * (st.cutKm / off.cutKm - 1)), c = st.countiesSplit - off.countiesSplit;
@@ -2748,7 +2726,7 @@ function setReady(on) {
   if (on) { syncTools(); return; }
   // nothing of the state before may stay on screen
   S.data = S.view = S.prep = S.labels = S.lc = statsCache = null; S.lcActive = false; S.k = 0;
-  for (const id of ["kOut", "mapState", "kvDev", "kvContig", "kvPP", "kvCut", "kvCty", "offDev", "offPP", "offCut", "offCty", "stD", "stR", "kvVote", "kvEG"]) $(id).textContent = "–";
+  for (const id of ["kOut", "mapState", "kvDev", "kvContig", "kvPP", "kvCut", "kvCty", "offDev", "offPP", "offCut", "offCty", "stD", "stR", "kvVote", "kvOther", "kvEG"]) $(id).textContent = "–";
   for (const id of ["stateKicker", "verdict", "stDelta", "distBody", "ladder", "shareNote", "offNote"]) $(id).innerHTML = "";
   for (const td of document.querySelectorAll(".score .best")) td.classList.remove("best");
   $("btnUndo").disabled = true; $("lcPanel").hidden = true; $("curLegend").hidden = true; $("tip").hidden = true; logClear();
@@ -2765,16 +2743,17 @@ function show(labels, k) {
   S.k = k; S.labels = Int32Array.from(labels); S.centers = centroids(S.labels, k); S.rebalV = null; S.lockCols = null; S.paintD = Math.min(S.paintD, k - 1);
   $("kOut").textContent = `${k} seat${k > 1 ? "s" : ""}`; buildPaintbar(); draw();
 }
-/* The map on screen is now the visitor's map of this state: count it, keep it, say what it is. */
-function commitMap(kind, seed = null) {
-  const abbr = S.data.abbr;
+/* The map on screen is now the map of this state: count it, keep it, say what it is.
+   save = false: the visitor has not made or changed it (just opened, or from a link), so his or her own stored map stays. */
+function commitMap(kind, seed = null, save = true) {
+  const abbr = S.data.abbr; S.saved = save;
   S.kind = isFairNow() ? "first" : kind; S.seed = S.kind === "fresh" ? seed : null;
-  if (S.kind === "first") { delete S.edited[abbr]; keep("map." + abbr, null); }
+  if (S.kind === "first") { delete S.edited[abbr]; if (save) keep("map." + abbr, null); }
   else {
     const shares = {};
     for (const el of Object.keys(ELECTION_LABEL)) { const v = districtVotes(S.data, S.labels, S.k, el); shares[el] = Array.from(sharesFromVotes(v.D, v.R)); }
     S.edited[abbr] = { k: S.k, labels: Int32Array.from(S.labels), kind: S.kind, seed: S.seed, shares };
-    keep("map." + abbr, { k: S.k, kind: S.kind, seed: S.seed, shares, map: pack(S.labels) });
+    if (save) keep("map." + abbr, { k: S.k, kind: S.kind, seed: S.seed, shares, map: pack(S.labels) });
   }
   $("shareNote").textContent = ""; renderNation(); lcInit(); updateScore(); syncTools(); say(verdict());
 }
@@ -2788,10 +2767,13 @@ function undo() {
   endRun(); endKeys(); lcDetach(true); const m = u.pop(); show(m.labels, m.k); commitMap(m.kind, m.seed); logClear(); logLine(null, "undo", statsCache);
   if (!u.length && document.activeElement === document.body) $("btnGen").focus();         // a disabled button loses the keyboard focus
 }
-/* An address: #PA is a state. #PA-17-<start>-<check> is also one map: the solver draws it again from its random start. */
+/* An address: #PA is a state. #PA-17-<start>-<check> is also one map: the solver draws it again from its random start.
+   A state with something else behind it is a link that was cut off or mistyped. */
+const BAD_LINK = "This link is not complete or has a typing error.";
 function readHash(text) {
-  const m = /^([A-Z]{2})(?:-(\d{1,2})-([0-9A-Z]{1,7})(?:-([0-9A-Z]{1,7}))?)?$/.exec(text.replace(/^#/, "").toUpperCase());
-  return m && Object.hasOwn(S.us.states, m[1]) ? { abbr: m[1], k: +m[2], seed: m[3] ? parseInt(m[3], 36) >>> 0 : null, check: m[4] || null } : null;
+  const m = /^([A-Z]{2})(-.*)?$/.exec(text.replace(/^#/, "").toUpperCase()); if (!m || !Object.hasOwn(S.us.states, m[1])) return null;
+  const map = /^-(\d{1,2})-([0-9A-Z]{1,7})(?:-([0-9A-Z]{1,7}))?$/.exec(m[2] || "");
+  return { abbr: m[1], k: map ? +map[1] : 0, seed: map ? parseInt(map[2], 36) >>> 0 : null, check: map ? map[3] || "" : null, note: m[2] && !map ? BAD_LINK : "" };
 }
 function setHash(abbr, push) { try { if (location.hash !== "#" + abbr) history[push ? "pushState" : "replaceState"](null, "", "#" + abbr); } catch (e) {} }
 let openCount = 0;   // counts the calls below, so that a slow download cannot replace a state chosen after it
@@ -2816,10 +2798,11 @@ async function openState(abbr, o = {}) {
   let ed = S.edited[abbr];
   if (ed && !ed.labels) { ed.labels = unpack(ed.packed, data.n, ed.k); if (!ed.labels) { delete S.edited[abbr]; keep("map." + abbr, null); ed = null; } }
   if (ed) show(ed.labels, ed.k); else show(S.fair, data.seats);
-  setReady(true); commitMap(ed ? ed.kind : "first", ed ? ed.seed : null);
+  setReady(true); commitMap(ed ? ed.kind : "first", ed ? ed.seed : null, false);
   logLine(null, "loaded", statsCache);
-  if (o.note) say(`${o.note} ${verdict()}`);
-  if (o.seed !== null && o.seed !== undefined && o.k >= 2 && o.k <= mostSeats()) { if (ed) remember(); lcDetach(true); const other = o.k !== S.k; if (other) show(firstCut(o.k), o.k); startRun(o.seed, other, o.check); }
+  const asked = o.seed !== null && o.seed !== undefined, fits = asked && o.k >= 2 && o.k <= mostSeats(), note = asked && !fits ? BAD_LINK : o.note;
+  if (note) say(`${note} ${verdict()}`);
+  if (fits) { if (ed) remember(); lcDetach(true); const other = o.k !== S.k; if (other) show(firstCut(o.k), o.k); startRun(o.seed, other, true, o.check); }
 }
 function calm() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
 function centroids(labels, k) {
@@ -2844,12 +2827,17 @@ function endRun() {
 function stopRun() {
   const R = S.runner; if (!R) return; endRun();
   const m = R.best || R.last;
-  if (m) { show(DistrictEngine.numberDistricts(R.best ? m.labels : DistrictEngine.repair(S.prep, m.labels, S.k), m.centers).labels, S.k); commitMap(R.best ? "fresh" : "stopped"); }
-  else if (R.seats) commitMap("stopped");
-  else { if (R.undo) S.undo[S.data.abbr].pop(); draw(); commitMap(S.kind, R.oldSeed); }
+  if (m) { show(DistrictEngine.numberDistricts(R.best ? m.labels : DistrictEngine.repair(S.prep, m.labels, S.k), m.centers).labels, S.k); commitMap(R.best ? "fresh" : "stopped", null, !R.link); }
+  else if (R.seats) commitMap("stopped", null, !R.link);
+  else { if (R.undo) S.undo[S.data.abbr].pop(); draw(); commitMap(S.kind, R.oldSeed, S.saved); }
   logLine((performance.now() - R.t0) / 1000, "stopped", statsCache);
 }
-function generate() { if (S.runner) stopRun(); else if (S.data) { endKeys(); remember(); lcDetach(); startRun(Date.now() >>> 0); S.runner.undo = true; } }
+const TWICE = 500;                                      // milliseconds: the second press of a double press does nothing
+let lastPress = -TWICE;
+function generate() {
+  const now = performance.now(); if (now - lastPress < TWICE) return; lastPress = now;
+  if (S.runner) stopRun(); else if (S.data) { endKeys(); remember(); lcDetach(); startRun(Date.now() >>> 0); S.runner.undo = true; }
+}
 function changeK(dk) {
   if (!S.data) return;
   const k = Math.max(1, Math.min(mostSeats(), S.k + dk)); if (k === S.k) return;
@@ -2858,10 +2846,10 @@ function changeK(dk) {
   if (k === 1) { commitMap("fresh"); return; }
   updateScore(); startRun(Date.now() >>> 0, true);
 }
-/* seats: the number of districts has just changed, so the map from before is gone. check: what the shared map must give. */
-function startRun(seed, seats = false, check = null) {
+/* seats: the number of districts has just changed, so the map from before is gone. link: the map comes from a link; check: what it must give. */
+function startRun(seed, seats = false, link = false, check = null) {
   setMode("view"); const it = DistrictEngine.solve(S.prep, S.k, { seed, budgetMs: 25 }), still = calm();
-  const R = S.runner = { seats, oldSeed: S.seed, timer: 0, best: null, last: null, t0: performance.now() };
+  const R = S.runner = { seats, link, oldSeed: S.seed, timer: 0, best: null, last: null, t0: performance.now() };
   $("btnGen").textContent = "■ Stop"; $("genProg").classList.add("on"); $("lcSlider").disabled = true; $("mapState").textContent = KIND.seats; $("shareNote").textContent = ""; say("Drawing…"); logClear();
   let locked = false, shown = 0;
   /* one step of the solver: how long to wait before the next one */
@@ -2894,9 +2882,9 @@ function startRun(seed, seats = false, check = null) {
     const before = R.undo ? S.undo[S.data.abbr].at(-1) : null;
     endRun(); show(DistrictEngine.numberDistricts(snap.labels, snap.centers).labels, S.k);
     const again = before && before.k === S.k && sameMap(before.labels, S.labels, S.k); if (again) S.undo[S.data.abbr].pop();
-    commitMap("fresh", seed); if (again) say(verdict().replace(/^(<b>New map\.<\/b> )?/, "<b>The same map came out again.</b> "));
+    commitMap("fresh", seed, !R.link); if (again) say(verdict().replace(/^(<b>New map\.<\/b> )?/, "<b>The same map came out again.</b> "));
     logLine((performance.now() - R.t0) / 1000, STAGE_TEXT.done, statsCache, "done");
-    if (check && check !== checkOf(S.labels)) say(`Your browser rounds numbers differently, so this is not exactly the shared map. ${verdict()}`);
+    if (link && check !== checkOf(S.labels)) say(`This may not be exactly the shared map. ${verdict()}`);
   };
   R.timer = setTimeout(tick, 0);
 }
@@ -2913,12 +2901,13 @@ async function copyLink() {
     const t = document.createElement("textarea"); t.value = link; t.setAttribute("readonly", ""); t.style.position = "fixed"; document.body.appendChild(t); t.select();
     try { ok = document.execCommand("copy"); } catch (e2) {} t.remove(); $("btnLink").focus();
   }
-  $("shareNote").textContent = !ok ? link : exact ? "Link to this map copied." : `Link to ${S.us.states[S.data.abbr].name} copied, without your own changes.`;
+  const stopped = S.kind === "stopped" || (S.kind === "fresh" && S.k > 1), name = S.us.states[S.data.abbr].name;         // a solve that was stopped cannot be drawn again
+  $("shareNote").textContent = !ok ? link : exact ? "Link to this map copied." : stopped ? `Link to ${name} copied. This map has no link of its own, because it was stopped.` : `Link to ${name} copied, without your own changes.`;
 }
 function savePicture() {
   const m = $("map"), d = S.view.dpr, pad = 16 * d, foot = 54 * d, c = document.createElement("canvas"), x = c.getContext("2d"), st = statsCache;
   c.width = m.width + 2 * pad; c.height = m.height + 2 * pad + foot; x.fillStyle = css("--map-bg"); x.fillRect(0, 0, c.width, c.height); x.drawImage(m, pad, pad);
-  const font = css("--font-body"), wide = c.width - 2 * pad, name = KIND[kindNow()];
+  const font = css("--font-body"), wide = c.width - 2 * pad, name = kindName();
   x.fillStyle = css("--ink"); x.font = `700 ${16 * d}px ${font}`; x.fillText(`${S.us.states[S.data.abbr].name}: ${name}, ${S.k} district${S.k > 1 ? "s" : ""}`, pad, m.height + pad + 22 * d, wide);
   x.fillStyle = css("--ink-2"); x.font = `${13 * d}px ${font}`; x.fillText(`Population gap ${st.maxAbsDevPct.toFixed(2)}% · counties split ${st.countiesSplit} · Fair Lines, 2020 Census block groups`, pad, m.height + pad + 44 * d, wide);
   c.toBlob((b) => {
@@ -2932,7 +2921,7 @@ function setMode(m) {
   S.mode = m; const tool = m !== "view", ov = $("overlay");
   $("btnDrag").setAttribute("aria-pressed", m === "drag"); $("btnPaint").setAttribute("aria-pressed", m === "paint");
   $("paintTools").hidden = !tool; $("stage").classList.toggle("tool", tool);
-  $("toolHint").textContent = m === "drag" ? "Drag a number. Keyboard: pick a number, then use the arrow keys on the map." : m === "paint" ? "Pick a district, then drag on the map. Keyboard: arrows move, Space paints." : "";
+  $("toolHint").textContent = m === "drag" ? "Drag a number. Every district is then drawn again. Keyboard: pick a number, then use the arrow keys on the map." : m === "paint" ? "Pick a district, then drag on the map. Keyboard: arrows move, Space paints." : "";
   if (tool) { ov.tabIndex = 0; ov.removeAttribute("aria-hidden"); ov.setAttribute("role", "application"); ov.setAttribute("aria-label", m === "drag" ? "Map. The arrow keys move the chosen centre. Escape ends." : "Map. The arrow keys move the brush, Space paints. Escape ends."); }
   else { ov.removeAttribute("tabindex"); ov.setAttribute("aria-hidden", "true"); ov.removeAttribute("role"); ov.removeAttribute("aria-label"); }
   S.brush = null; $("tip").hidden = true; $("stage").style.cursor = m === "paint" ? "crosshair" : (m === "drag" ? "grab" : "default");
@@ -2991,7 +2980,7 @@ function rebalanceNow() {
 }
 function endPaint() {                                        // a stroke that changed nothing is no new map
   const u = S.undo[S.data.abbr], was = u.at(-1); draw();
-  if (S.labels.every((l, i) => l === was.labels[i])) { u.pop(); commitMap(was.kind, was.seed); } else commitMap(S.edits);
+  if (S.labels.every((l, i) => l === was.labels[i])) { u.pop(); commitMap(was.kind, was.seed, S.saved); } else commitMap(S.edits);
 }
 function settleCentres() {                                   // the centre stays here: now take the time to make people equal
   const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined, evenOut: true });
@@ -3025,10 +3014,17 @@ function onMove(e) {
   if (painting) { paintAt(px, py); scheduleDraw(true); return; }
   if (e.pointerType !== "touch") tipAt(e);                   // a finger gets the same box with a tap
 }
+/* "Baltimore city" and "Baltimore County" are two places. A Census code from 510 up is a city that belongs to no county. */
+const ALASKA = { "Census Area": [16, 50, 63, 66, 70, 105, 158, 180, 198, 240, 290], "City and Borough": [110, 220, 275, 282], Municipality: [20, 230] };
+function countyName({ name, fips }) {
+  const state = String(fips).slice(0, 2), code = +String(fips).slice(2);
+  if (code >= 510) return /city$/i.test(name) ? name : name + " city";
+  return `${name} ${state === "22" ? "Parish" : state === "02" ? Object.keys(ALASKA).find(kind => ALASKA[kind].includes(code)) || "Borough" : "County"}`;
+}
 function tipAt(e) {
   const [px, py] = evtPx(e), u = S.view.pix[Math.floor(py) * S.view.pw + Math.floor(px)], tip = $("tip");
   if (u === undefined || u < 0 || !statsCache) { tip.hidden = true; return; }
-  const cty = S.data.counties[S.data.cty[u]], where = cty && cty.name ? esc(cty.name) + " County" : "", d = S.labels[u];
+  const cty = S.data.counties[S.data.cty[u]], where = cty && cty.name ? esc(countyName(cty)) : "", d = S.labels[u];
   if (S.colorBy === "size") {
     const sf = sizeField(S.data);
     tip.innerHTML = `<strong>${sf.h[u].toFixed(sf.h[u] < 10 ? 2 : 1)} km</strong><br>${Math.round(sf.rho[u]).toLocaleString("en-US")} people per square kilometre<br>${where}`;
@@ -3049,6 +3045,7 @@ function onUp() {
 /* ---------------- one country, no state lines ----------------
    data/national.json: every block group in one km frame (Albers USA), each unit's state and fair-plan district (global 0..434), and votes.
    data/national_borders.json: the neighbours over true shared borders and listed water crossings, also across state lines.
+   data/national_counties.json: the county of each unit, to count split counties on the finished map. The solver does not get it.
    The solve runs in a Web Worker built from the engine source of this page (a blob: URL): cut the country in two again and again along
    lines at a random angle, join loose pieces, make people equal, then shorten the borders. */
 const NAT_MS = 1.5;                                     // canvas pixels per map-frame pixel (975 x 610)
@@ -3064,6 +3061,12 @@ function varints(bytes, count) {                         // seven bits per byte,
   const out = new Float64Array(count); let p = 0;
   for (let i = 0; i < count; i++) { let v = 0, f = 1, b; do { b = bytes[p++]; v += (b & 127) * f; f *= 128; } while (b & 128); out[i] = v; }
   if (p !== bytes.length || out.some(isNaN)) throw new Error("damaged"); return out;
+}
+/* The county code of every block group: stored as runs, because neighbours in the list often share a county. */
+function natCounties(doc) {
+  const A = natArrays(doc), run = varints(A.run, A.county.length), out = new Int32Array(doc.n); let i = 0;
+  for (let q = 0; q < run.length; q++) { out.fill(A.county[q], i, i + run[q]); i += run[q]; }
+  if (i !== doc.n) throw new Error("damaged"); return out;
 }
 function natDecode(doc, bor) {
   const A = natArrays(doc), B = natArrays(bor), n = doc.n; let m = 0; for (const c of B.fwd) m += c;
@@ -3130,12 +3133,12 @@ async function ensureNational() {
   S.nnLoading = (async () => {
     text("Loading the whole country, 12 MB…");
     try {
-      const [doc, bor] = await Promise.all([getJSON("national.json", again), getJSON("national_borders.json", again)]); if (doc.n !== bor.n || doc.k !== NAT_K) throw new Error(OLD); text("Unpacking…"); await new Promise(r => setTimeout(r, 0));
+      const [doc, bor, cty] = await Promise.all(["national", "national_borders", "national_counties"].map(f => getJSON(f + ".json", again))); if (doc.n !== bor.n || doc.n !== cty.n || doc.k !== NAT_K) throw new Error(OLD); text("Unpacking…"); await new Promise(r => setTimeout(r, 0));
       const N = natDecode(doc, bor); N.base = natBase(N); await new Promise(r => setTimeout(r, 0));
-      N.prep = DistrictEngine.prepare({ n: N.n, x: N.x, y: N.y, pop: N.pop }, N.graph);
+      N.prep = DistrictEngine.prepare({ n: N.n, x: N.x, y: N.y, pop: N.pop, cty: natCounties(cty) }, N.graph);       // counties only for the scorecard
       let V = null; while (!V) V = await natPix(N, S.natZoom.z, (q) => text(`Drawing the map… ${Math.round(100 * q)}%`));
       N.view = V; N.nd = { n: N.n, elections: N.elections };
-      N.fair = natCount(N, Int32Array.from(N.plan)); N.free = null; N.map = N.fair; N.cols = null; N.centers = null; N.running = false;
+      N.fair = natCount(N, Int32Array.from(N.plan), { text: $("natLog").textContent }); N.free = null; N.map = N.fair; N.cols = null; N.centers = null; N.running = false;
       S.nn = N; loadingBox("natLoading", null); return N;
     } catch (err) {
       loadingBox("natLoading", err.message === LOST || err.message === OLD ? err.message : "This browser could not unpack the whole country.", () => setNatView("mos")); S.nnLoading = null; throw err;
@@ -3147,7 +3150,7 @@ async function ensureNational() {
 function natCount(N, labels, more) {
   const st = DistrictEngine.stats(N.prep, labels, NAT_K), seen = new Uint8Array(NAT_K * 50), states = new Int32Array(NAT_K); let crossing = 0;
   for (let i = 0; i < N.n; i++) { const q = labels[i] * 50 + N.state[i]; if (!seen[q]) { seen[q] = 1; if (++states[labels[i]] === 2) crossing++; } }
-  return Object.assign({ labels, gap: st.maxAbsDevPct, whole: contigCount(st), cut: st.cutKm, crossing }, more);
+  return Object.assign({ labels, gap: st.maxAbsDevPct, whole: contigCount(st), cut: st.cutKm, counties: st.countiesSplit, crossing }, more);
 }
 // greedy colouring of the district adjacency (cross-district mesh edges), as a palette index per district
 function natColors(N, lab, k) {
@@ -3178,14 +3181,14 @@ function natUpdateScore() {
   const m = N.map, seats = (x) => { const v = districtVotes(N.nd, x.labels, NAT_K, S.election); return seatsOf(sharesFromVotes(v.D, v.R), S.swing); }, [d, r] = seats(m), [bd, br] = m === N.fair ? [d, r] : seats(N.fair);
   $("natChip").textContent = m === N.fair ? "fair map in each state" : N.running ? "drawing" : m.stopped ? "stopped early" : "no state lines";
   $("natShowFair").setAttribute("aria-pressed", m === N.fair); $("natShowFree").setAttribute("aria-pressed", m !== N.fair); $("natShowFair").disabled = N.running; $("natShowFree").disabled = N.running || !N.free;
-  $("nsDev").textContent = `${m.gap.toFixed(2)}%`; $("nsContig").textContent = `${m.whole} of ${NAT_K}`; $("nsCut").textContent = km(m.cut); $("nsCross").textContent = m.crossing;
-  $("nsNote").textContent = m === N.fair ? "The gap is large because every state gets whole seats: states differ in people per seat." : "";
+  $("nsDev").textContent = `${m.gap.toFixed(2)}%`; $("nsContig").textContent = `${m.whole} of ${NAT_K}`; $("nsCut").textContent = km(m.cut); $("nsCty").textContent = m.counties.toLocaleString("en-US"); $("nsCross").textContent = m.crossing;
+  $("nsNote").textContent = m === N.fair ? "The gap is large because every state gets whole seats: states differ in people per seat." : "This solve does not look at counties.";
   $("natScoreTitle").textContent = `Districts won · ${ELECTION_LABEL[S.election]} votes${S.swing ? " · swing " + $("swingOut").textContent : ""}`;
   $("nsD").textContent = d; $("nsR").textContent = r; $("nsDelta").textContent = ""; $("nsBase").textContent = `${bd} D · ${br} R`;
 }
 function setNatShow(which) {
   const N = S.nn; if (!N || N.running) return;
-  N.map = which === "free" && N.free ? N.free : N.fair; N.cols = null; natDraw(); natUpdateScore();
+  N.map = which === "free" && N.free ? N.free : N.fair; $("natLog").textContent = N.map.text; N.cols = null; natDraw(); natUpdateScore();
 }
 async function setNatView(v) {
   const mos = v === "mos";
@@ -3221,8 +3224,9 @@ function natSetRunning(on) {
   const N = S.nn; if (N) N.running = on;
   $("btnNatSolve").hidden = on; $("btnNatStop").hidden = !on; $("natProg").hidden = !on; $("natProgBar").style.width = "0%";
 }
-function natEnd(text) {                                  // the solver is gone; N.map is the map to keep
-  const N = S.nn, had = document.activeElement === $("btnNatStop"); if (N.worker) { N.worker.terminate(); N.worker = null; } natSetRunning(false);
+function natEnd(text) {                                  // the solver is gone; N.map is the map to keep, with this text
+  const N = S.nn; if (N.map !== N.fair) { N.free = N.map; N.free.text = text; }
+  const had = document.activeElement === $("btnNatStop"); if (N.worker) { N.worker.terminate(); N.worker = null; } natSetRunning(false);
   if (had) $("btnNatSolve").focus(); $("natLog").textContent = text; N.cols = null; natDraw(); natUpdateScore();
 }
 async function natSolve() {
@@ -3234,14 +3238,14 @@ async function natSolve() {
   let worker, url;
   try { url = URL.createObjectURL(new Blob([document.getElementById("engineSrc").textContent, "\n(", natWorkerMain.toString(), ")();"], { type: "text/javascript" })); worker = new Worker(url); }
   catch (err) { $("natLog").textContent = "This browser cannot run the solver in the background."; return; }
-  N.worker = worker; N.free = null; N.map = N.fair; const t0 = performance.now(), secs = () => (performance.now() - t0) / 1000; let round1 = 0;
+  N.worker = worker; N.free = null; N.map = N.fair; const t0 = N.began = performance.now(), secs = () => (performance.now() - t0) / 1000; let round1 = 0;
   natSetRunning(true); natUpdateScore(); $("natLog").textContent = "Drawing… about a minute on a computer, longer on a phone.";
   worker.onmessage = (ev) => {
     const m = ev.data; URL.revokeObjectURL(url);
     if (m.type === "error") { natEnd(/memory|alloc|array/i.test(m.message) ? "Not enough memory. Try a computer." : "The solver stopped by itself. Try again."); return; }
     const old = N.map; N.map = natCount(N, m.labels, { stopped: true });
     if (m.type === "done") {
-      N.map.stopped = false; N.free = N.map;
+      N.map.stopped = false;
       natEnd(`Done in ${secs().toFixed(0)} s. ${N.map.whole} of ${NAT_K} districts in one piece, people equal within ${N.map.gap.toFixed(2)}%.`); return;
     }
     if (old === N.fair || m.step % 4 === 1) N.cols = null;                      // colours change only now and then
@@ -3256,9 +3260,9 @@ async function natSolve() {
   worker.postMessage({ n: N.n, x: N.x, y: N.y, pop: N.pop, graph: N.graph, k: NAT_K, seed: Date.now() >>> 0, rounds: NAT_ROUNDS, even: NAT_EVEN });
 }
 function natStop() {
-  const N = S.nn; if (!N || !N.running) return;
+  const N = S.nn; if (!N || !N.running || performance.now() - N.began < TWICE) return;
   if (N.map === N.fair) { natEnd("Stopped before the first map."); return; }
-  N.free = N.map; natEnd(`Stopped early. ${N.map.whole} of ${NAT_K} districts in one piece, people off by up to ${N.map.gap.toFixed(2)}%.`);
+  natEnd(`Stopped early. ${N.map.whole} of ${NAT_K} districts in one piece, people off by up to ${N.map.gap.toFixed(2)}%.`);
 }
 
 /* ---------------- from the official map to the map on screen (slider) ----------------
@@ -3434,7 +3438,7 @@ function wire() {
   $("natZreset").addEventListener("click", () => S.natZoom.reset());
   window.addEventListener("hashchange", () => {                // Back, Forward, or an address typed by hand
     if (!S.us) return; const h = readHash(location.hash), now = $("statePick").value;
-    if (h && (h.seed !== null || h.abbr !== now)) openState(h.abbr, h);
+    if (h && (h.seed !== null || h.note || h.abbr !== now)) openState(h.abbr, h);
     else if (!h) { say(`${esc(location.hash.slice(0, 20)) || "This address"} is not a state. ${S.data ? verdict() : ""}`); setHash(now); }
   });
   window.addEventListener("pagehide", endKeys);
