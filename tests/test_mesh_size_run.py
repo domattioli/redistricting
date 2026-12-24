@@ -1,5 +1,6 @@
 """The benchmark of the mesh size study: its baselines, its use of the state page's solver, and its runner."""
 import csv
+import hashlib
 import json
 import shutil
 import subprocess
@@ -94,6 +95,15 @@ def test_runner_goes_on_where_it_stopped(tmp_path, monkeypatch):
     assert all(float(r["pol_gap_pct"]) <= 0.1 and r["pol_whole"] == "1" and len(r["commit"]) >= 12 for r in rows)
 
 
+def test_a_crash_leaves_no_line_and_does_not_stop_the_others(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "RESULTS", tmp_path)
+    monkeypatch.setitem(run.baselines.STARTS, "metis", lambda state, seed: 1 / 0)
+    args = ["--set", "tuning", "--states", "CO", "--methods", "metis,metis-county", "--out", "t.csv", "--seeds", "0"]
+    assert run.main(args) == 1
+    row, = csv.DictReader((tmp_path / "t.csv").read_text().splitlines())
+    assert row["method"] == "metis-county"
+
+
 def test_the_page_solver_has_lines_of_its_own(tmp_path, monkeypatch, colorado):
     monkeypatch.setattr(run, "RESULTS", tmp_path)
     run.main(["--set", "tuning", "--states", "CO", "--methods", "page", "--out", "t.csv", "--seeds", "0"])
@@ -133,6 +143,11 @@ def test_heldout_states_need_the_reviewed_plan(tmp_path, monkeypatch):
         run.main(["--set", "heldout", "--methods", "metis", "--out", "h.csv"])
     with pytest.raises(SystemExit, match="need --plan-sha"):
         run.main(["--set", "heldout", "--methods", "metis", "--out", "h.csv", "--plan-sha", "0" * 64])
+    monkeypatch.setattr(run, "commit_now", lambda strict: "x")
+    right = ["--set", "heldout", "--plan-sha", hashlib.sha256(b"a plan").hexdigest()]
+    for wrong in (["--seeds", "0-7", "--out", "heldout.csv"], ["--seeds", "0-5", "--out", "again.csv"]):
+        with pytest.raises(SystemExit, match="one held-out run"):
+            run.main(right + wrong)
     with pytest.raises(SystemExit, match="not in the tuning set"):
         run.main(["--set", "tuning", "--states", held[0], "--methods", "metis", "--out", "h.csv"])
     assert not run.RESULTS.exists()

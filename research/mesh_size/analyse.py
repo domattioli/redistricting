@@ -139,6 +139,8 @@ def family(data: dict, tests: list, measure: str, starts: int | None = None) -> 
     """One row per test (label, method, baseline, stage). Holm's correction runs over all of them."""
     rows = []
     for label, name, against, stage in tests:
+        if name not in data or against not in data:
+            continue  # dropped by the stop rule of plan.md
         states, d = differences(data[name], data[against], measure, stage, starts)
         low, high = interval(d)
         rows.append({"label": label, "method": name, "against": against, "stage": stage, "states": len(states),
@@ -178,7 +180,9 @@ def question_1(data: dict, price: list | None = None) -> dict:
         mine = [r for r in rows if SWITCHES[r["label"]][0] == name]
         pol, fin = ([r["verdict"] for r in mine if r["stage"] == s] for s in ("pol", "fin"))
         equal = [r for label, r in claim.items() if label.startswith("C2")]
-        if "better" in pol:
+        if not mine:
+            out[name] = "not tested"
+        elif "better" in pol:
             out[name] = "sets the finished districts"
         elif ("better" in fin or name == "county lines" and claim.get("C1", {}).get("high", 0) < 0
               or name == "population density" and any(r["low"] > PRICE_MARGIN or r["high"] < -PRICE_MARGIN for r in equal)):
@@ -232,6 +236,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+", help="files in research/mesh_size/results/")
     ap.add_argument("--plan", action="store_true", help="the comparisons of plan.md")
+    ap.add_argument("--drop", default="", help="methods that the stop rule of plan.md has dropped, with commas between them")
     ap.add_argument("--price", action="store_true", help="family C; the files come from theory_checks.py price")
     ap.add_argument("--against", help="the baseline, for example metis/none")
     ap.add_argument("--methods", help="with commas between them (default: all others); this is the Holm family")
@@ -247,7 +252,7 @@ def main(argv=None):
             print(f"  {r['label']:14s} {r['measure']:19s} {r['mean']:+7.2f}  [{r['low']:+.2f}, {r['high']:+.2f}]  "
                   f"{r['states']} states  {'holds' if r['holds'] else 'does not hold'}")
         return
-    data = read(paths)
+    data = {m: states for m, states in read(paths).items() if m not in a.drop.split(",")}
     broken = failures(data)
     for name, states in broken.items():
         print(f"{name}: broken maps in {', '.join(states)}; " + ("DROPPED" if len(states) > 1 else "state left out"))

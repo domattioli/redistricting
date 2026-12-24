@@ -114,6 +114,13 @@ def test_question_1_follows_the_rules_of_the_plan():
     assert "harm in B8 at fin" in an.question_1(world({("cells/people+direction", "fin"): -6}), holds)["direction of county lines"]
 
 
+def test_a_dropped_method_takes_its_test_with_it():
+    data = world({})
+    del data["cells/people+direction"]
+    assert an.question_1(data)["direction of county lines"] == "not tested"
+    assert len(an.family(data, an.FAMILIES["B"], "cost")) == 14
+
+
 def test_a_family_is_corrected_as_a_whole():
     rows = an.family(world({}), an.FAMILIES["B"], "cost")
     assert len(rows) == 16

@@ -2,7 +2,7 @@
 """Run the benchmark of the mesh size study.
 
     python research/mesh_size/run.py --set tuning --methods rcb,metis --seeds 0-7 --out tuning.csv
-    python research/mesh_size/run.py --set heldout --plan-sha SHA256 --out heldout.csv
+    python research/mesh_size/run.py --set heldout --plan-sha SHA256 --seeds 0-5 --out heldout.csv
 
 One line per state, method, input set and seed goes to ``research/mesh_size/results/<out>``. A second run with the
 same arguments skips the lines that are there, so a stopped run goes on where it was. The same seed gives the same
@@ -50,6 +50,7 @@ HELDOUT = [  # the methods of plan.md; the held-out run takes no other ones
     "elements-30/people+county+gradation", "elements-100/people", "elements-100/people+county", "elements-100/even",
     "cells/none", "cells/people", "cells/people+direction",
 ]
+HELDOUT_SEEDS, HELDOUT_OUT = "0-5", "heldout.csv"  # one run only, with these
 LARGE = 12_000  # held-out states with more block groups than this run the first half of the seeds (CA, FL, NY, TX)
 
 
@@ -185,6 +186,8 @@ def main(argv=None) -> int:
     commit = commit_now(strict=a.set == "heldout")
     known = methods()
     if a.set == "heldout":
+        if (a.seeds, a.out) != (HELDOUT_SEEDS, HELDOUT_OUT):
+            raise SystemExit(f"plan.md has one held-out run: --seeds {HELDOUT_SEEDS} --out {HELDOUT_OUT}")
         known = {n: known[n] for n in HELDOUT}
     names = a.methods.split(",") if a.methods else list(known)
     names = [n if "/" in n else f"{n}/none" for n in names]
@@ -193,7 +196,7 @@ def main(argv=None) -> int:
 
     path = RESULTS / a.out
     path.parent.mkdir(parents=True, exist_ok=True)
-    done, fresh = read_done(path), not path.exists()
+    done, fresh, crashed = read_done(path), not path.exists(), []
     with path.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, COLUMNS)
         if fresh:
@@ -207,7 +210,12 @@ def main(argv=None) -> int:
                     state = state or load(st)
                     t0 = time.time()
                     batch = left[i:i + a.batch]
-                    lines = page_batch(state, batch) if name == PAGE else run_batch(state, known[name], batch)
+                    try:
+                        lines = page_batch(state, batch) if name == PAGE else run_batch(state, known[name], batch)
+                    except Exception as error:  # one method in one state must not stop the others
+                        crashed.append(f"{st} {name}: {type(error).__name__}: {error}")
+                        print("CRASHED", crashed[-1], flush=True)
+                        continue
                     for line in lines:
                         line.update(state=st, method=method, inputs=inputs, commit=commit, plan_sha=plan[:12])
                         writer.writerow({c: round(v, 5) if isinstance(v := line[c], float) else v for c in COLUMNS})
@@ -216,7 +224,7 @@ def main(argv=None) -> int:
                     pol = np.mean([line["pol_pp_mean"] for line in lines])
                     print(f"{st} {name}: {len(lines)} seeds, {time.time() - t0:.0f} s"
                           + (f", Polsby-Popper {pol:.3f}" if a.set == "tuning" else ""), flush=True)
-    return 0
+    return 1 if crashed else 0
 
 
 if __name__ == "__main__":
