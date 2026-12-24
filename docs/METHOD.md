@@ -84,6 +84,9 @@ What this rule does not say:
   into the water, so that they count borders in the middle of a bay. The two give different lists
   in states with much water. Lengths in km, areas and Polsby-Popper scores here
   are good for comparing maps with each other. They are not survey values.
+- **A very short border counts.** Any length above zero makes two block groups neighbours, although the file is not
+  exact to the metre. One stored district depends on that: Colorado's district 1 is held together by a border of 2 m.
+  Without all borders shorter than 100 m, 4 of the 435 stored districts would come apart (in Colorado and New York).
 - **Water links are the fewest that work.** An island has one link even if ferries or
   bridges go to several places. A real map can use a crossing that is not on our list.
 - **Official maps are drawn from smaller pieces.** This site gives each whole block group
