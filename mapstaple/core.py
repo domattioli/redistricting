@@ -61,6 +61,8 @@ def majority(D, k, w=None):
 def entropy(W, k=None):
     """Normalised Shannon entropy per unit, 0 = certain, 1 = uniform over all ``k`` districts."""
     k = W.shape[1] if k is None else k
+    if k < 2:
+        return np.zeros(len(W))     # one district: nothing to be unsure about, and log(1) = 0 cannot divide
     P = np.clip(W, 1e-300, 1)
     return -(W * np.log(P)).sum(1) / np.log(k)
 
@@ -182,6 +184,8 @@ def edge_staple(C, w=None, iters=300, tol=1e-8, ew=None, p0=0.9, q0=0.9):
     w = np.ones(M) if w is None else np.asarray(w, float)
     ew = np.ones(E) if ew is None else np.asarray(ew, float)
     P = (w[:, None] * C).sum(0) / w.sum()
+    # Maps that all agree on every pair leave one side empty. A tiny share on each side keeps 0/0 out of the sums.
+    P = np.clip(P, 1e-9, 1 - 1e-9)
     p = np.full(M, p0)
     q = np.full(M, q0)
     for _ in range(iters):

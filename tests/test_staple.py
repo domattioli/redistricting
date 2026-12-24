@@ -61,3 +61,14 @@ def test_fuse_is_label_invariant():
     L = np.stack([Sy.rater(P, C, 1.0, rng) for _ in range(5)])
     f = fuse(L, 4, np.ones(len(tru)))
     assert Sy.error(f.res.labels, tru, 4) < 0.1
+
+
+def test_entropy_is_zero_with_one_district():
+    assert np.array_equal(entropy(np.ones((3, 1))), np.zeros(3))
+
+
+def test_edge_staple_when_all_maps_agree_on_every_pair():
+    for said in (0.0, 1.0):
+        r = edge_staple(np.full((3, 5), said))
+        assert np.allclose(r["P"], said, atol=1e-5)
+        assert all(np.isfinite(r[name]).all() for name in ("p", "q", "prior"))
