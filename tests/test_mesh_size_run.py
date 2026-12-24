@@ -103,6 +103,25 @@ def test_the_page_solver_has_lines_of_its_own(tmp_path, monkeypatch, colorado):
     assert row["raw_cost"] == row["fin_cost"] == row["des_cost"] == "" and row["method"] == "page"
 
 
+def test_large_heldout_states_run_the_first_half_of_the_seeds():
+    seeds = list(range(8))
+    large = [st for st in run.heldout_states() if run.seeds_for(st, seeds, True) == seeds[:4]]
+    assert large == ["CA", "FL", "NY", "TX"]
+    assert run.seeds_for("OH", seeds, True) == seeds == run.seeds_for("PA", seeds, False)
+
+
+def test_the_plan_the_runner_and_the_method_list_name_the_same_methods():
+    known = run.methods()
+    assert set(run.HELDOUT) <= set(known) and len(set(run.HELDOUT)) == len(run.HELDOUT)
+    text = (run.HERE / "plan.md").read_text(encoding="utf-8")
+    for name in run.HELDOUT:
+        method, inputs = name.split("/")
+        short = f"`/{inputs}`" if method == "elements-100" else f"`{method}`" if inputs == "none" and method != "cells" else f"`{name}`"
+        assert short in text or f"`{name}`" in text, name
+    listed = text.split("touched once: ")[1].split(".")[0].replace("\n", " ").split(",")
+    assert [s.strip() for s in listed] == run.heldout_states()
+
+
 def test_heldout_states_need_the_reviewed_plan(tmp_path, monkeypatch):
     held = run.heldout_states()
     assert len(held) == 32 and not set(held) & set(run.TUNING)

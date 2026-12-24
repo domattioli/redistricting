@@ -1,0 +1,13 @@
+{
+  "elements-30/people": {"module": "elements", "inputs": null, "field": {"per_district": 30, "g": null}, "options": {"county_lines": false}},
+  "elements-30/people+county": {"module": "elements", "inputs": null, "field": {"per_district": 30, "g": null}, "options": {"county_lines": true}},
+  "elements-30/even": {"module": "elements", "inputs": {}, "field": {"per_district": 30, "g": null, "most_people": 0.1}, "options": {"county_lines": false}},
+  "elements-30/even+county": {"module": "elements", "inputs": {}, "field": {"per_district": 30, "g": null, "most_people": 0.1}, "options": {"county_lines": true}},
+  "elements-100/people": {"module": "elements", "inputs": null, "field": {"per_district": 100, "g": null}, "options": {"county_lines": false}},
+  "elements-100/even": {"module": "elements", "inputs": {}, "field": {"per_district": 100, "g": null, "most_people": 0.1}, "options": {"county_lines": false}},
+  "elements-100/even+county": {"module": "elements", "inputs": {}, "field": {"per_district": 100, "g": null, "most_people": 0.1}, "options": {"county_lines": true}},
+  "elements-30/even+county+gradation": {"module": "elements", "inputs": {}, "field": {"per_district": 30, "g": 0.3, "most_people": 0.1}, "options": {"county_lines": true}},
+  "cells/none": {"module": "cells", "inputs": null, "field": {"per_district": 1, "g": null}, "options": {"weight": "people"}},
+  "cells/people": {"module": "cells", "inputs": null, "field": {"per_district": 1, "g": null}, "options": {"weight": "h-4"}},
+  "cells/people+direction": {"module": "cells", "inputs": null, "field": {"per_district": 1, "g": null}, "options": {"weight": "h-4", "stretch": 1.0}}
+}

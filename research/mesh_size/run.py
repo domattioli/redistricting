@@ -44,6 +44,13 @@ COLUMNS = list(KEY) + ["k", "units", "county_km"] + [f"{s}_{m}" for s in STAGES 
 
 DESCENT = {"rounds": 10, "heat": 0.0}
 PAGE = "page/none"
+HELDOUT = [  # the methods of plan.md; the held-out run takes no other ones
+    "rough/none", "rcb/none", "random/none", "metis/none", "metis-county/none", PAGE,
+    "elements-30/people", "elements-30/people+county", "elements-30/even", "elements-30/even+county",
+    "elements-100/people", "elements-100/even", "elements-100/even+county", "elements-30/even+county+gradation",
+    "cells/none", "cells/people", "cells/people+direction",
+]
+LARGE = 12_000  # held-out states with more block groups than this run the first half of the seeds (CA, FL, NY, TX)
 
 
 def heldout_states() -> list[str]:
@@ -149,6 +156,14 @@ def seeds_of(text: str) -> list[int]:
     return out
 
 
+def seeds_for(state: str, seeds: list[int], heldout: bool) -> list[int]:
+    """The seeds that a state runs. Large held-out states take the first half, which saves a fifth of the time."""
+    if not heldout:
+        return seeds
+    units = json.loads((ROOT / "site" / "data" / f"{state}.json").read_text(encoding="utf-8"))["n"]
+    return seeds[: (len(seeds) + 1) // 2] if units > LARGE else seeds
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--set", choices=["tuning", "heldout"], required=True)
@@ -169,6 +184,8 @@ def main(argv=None) -> int:
         raise SystemExit("the held-out states need --plan-sha with the SHA-256 of the plan.md that was reviewed")
     commit = commit_now(strict=a.set == "heldout")
     known = methods()
+    if a.set == "heldout":
+        known = {n: known[n] for n in HELDOUT}
     names = a.methods.split(",") if a.methods else list(known)
     names = [n if "/" in n else f"{n}/none" for n in names]
     if set(names) - set(known):
@@ -182,10 +199,10 @@ def main(argv=None) -> int:
         if fresh:
             writer.writeheader()
         for st in states:
-            state = None
+            state, seeds = None, seeds_for(st, seeds_of(a.seeds), a.set == "heldout")
             for name in names:
                 method, inputs = name.split("/", 1)
-                left = [s for s in seeds_of(a.seeds) if (st, method, inputs, str(s)) not in done]
+                left = [s for s in seeds if (st, method, inputs, str(s)) not in done]
                 for i in range(0, len(left), a.batch):
                     state = state or load(st)
                     t0 = time.time()

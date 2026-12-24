@@ -38,12 +38,13 @@ def random_start(state: State, seed: int) -> np.ndarray:
     return lloyd_power(state.xy_km, state.pop.astype(float), state.k, rng, graph=_lengths(state), init="random")[0]
 
 
-def metis_start(state: State, seed: int, county_km: float = 0.0, recursive: bool = False,
+def metis_start(state: State, seed: int, county_km: float = 0.0, recursive: bool = True,
                 ufactor: int = 1) -> np.ndarray:
     """B3. METIS on the block-group graph: equal people, shortest real borders between districts.
 
     ``county_km`` is an extra price for every pair of neighbours in the same county that is separated, so that
-    districts follow county lines. A water link has the price of 10 m of border.
+    districts follow county lines. A water link has the price of 10 m of border. ``recursive`` halves the state again
+    and again; on the tuning states this gave shorter borders than METIS's direct cut in ``k`` parts.
     """
     import pymetis
 
@@ -62,6 +63,12 @@ def metis_start(state: State, seed: int, county_km: float = 0.0, recursive: bool
     return np.asarray(parts, np.int64)
 
 
+def metis_county_start(state: State, seed: int) -> np.ndarray:
+    """B3 with county lines: a method without elements that respects counties too, for a fair comparison with
+    elements that may not cross a county line."""
+    return metis_start(state, seed, county_km=5.0)
+
+
 def rough_start(state: State, seed: int) -> np.ndarray:
     """B0, the control. Every unit joins the nearest of ``k`` random units; people are not equal at all.
 
@@ -77,4 +84,5 @@ STARTS = {
     "rcb": rcb_start,
     "random": random_start,
     "metis": metis_start,
+    "metis-county": metis_county_start,
 }
