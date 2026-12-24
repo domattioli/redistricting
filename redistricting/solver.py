@@ -334,12 +334,16 @@ def lloyd_power(xy, w, k, rng, graph=None, max_iter: int = 40, tol_km: float = 0
     return labels, centers, it, hist
 
 
-def enforce_contiguity(labels, adj: sparse.csr_matrix, w, k, max_rounds: int = 200):
-    """Give every district a single connected piece over ``adj``."""
+def enforce_contiguity(labels, adj: sparse.csr_matrix, w, k, max_rounds: int | None = None):
+    """Give every district a single connected piece over ``adj``.
+
+    A detached piece without any neighbour in ``adj`` stays where it is.
+    """
     labels = labels.copy()
     coo = adj.tocoo()
     r, c = coo.row, coo.col
-    for _ in range(max_rounds):
+    # Every round merges one piece into another, so len(labels) rounds always suffice.
+    for _ in range(len(labels) if max_rounds is None else max_rounds):
         same = labels[r] == labels[c]
         g = sparse.csr_matrix((np.ones(same.sum()), (r[same], c[same])), shape=adj.shape)
         ncomp, comp = connected_components(g, directed=False)
@@ -353,6 +357,7 @@ def enforce_contiguity(labels, adj: sparse.csr_matrix, w, k, max_rounds: int = 2
             if cpop[ci] > best[d]:
                 best[d], main[d] = cpop[ci], ci
         orphans = np.setdiff1d(np.arange(ncomp), main[main >= 0])
+        orphans = np.intersect1d(orphans, comp[r[~same]])  # isolated in graph; leave (cannot happen on a connected mesh)
         if orphans.size == 0:
             return labels
         # Re-home the smallest orphan piece first, to its most-shared neighbour.
@@ -361,11 +366,7 @@ def enforce_contiguity(labels, adj: sparse.csr_matrix, w, k, max_rounds: int = 2
         mask = np.zeros(len(labels), bool)
         mask[members] = True
         cross = mask[r] & ~mask[c]
-        nb = labels[c[cross]]
-        nb = nb[nb != labels[members[0]]]
-        if nb.size == 0:  # isolated in graph; leave (cannot happen on a connected mesh)
-            continue
-        labels[members] = np.bincount(nb).argmax()
+        labels[members] = np.bincount(labels[c[cross]]).argmax()
     return labels
 
 
