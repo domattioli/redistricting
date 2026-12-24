@@ -84,13 +84,23 @@ def test_runner_goes_on_where_it_stopped(tmp_path, monkeypatch):
     args = ["--set", "tuning", "--states", "CO", "--methods", "metis", "--out", "t.csv", "--seeds"]
     run.main(args + ["0-1"])
     first = (tmp_path / "t.csv").read_text()
-    run.main(args + ["0-2"])
+    monkeypatch.setattr(run, "run_batch", lambda state, start, seeds, real=run.run_batch: seeds == [2] and real(state, start, seeds))
+    run.main(args + ["0-2"])  # only the missing seed runs
     both = (tmp_path / "t.csv").read_text()
     assert both.startswith(first)
     rows = list(csv.DictReader(both.splitlines()))
     assert [r["seed"] for r in rows] == ["0", "1", "2"]
     assert {(r["state"], r["method"], r["inputs"]) for r in rows} == {("CO", "metis", "none")}
     assert all(float(r["pol_gap_pct"]) <= 0.1 and r["pol_whole"] == "1" and len(r["commit"]) >= 12 for r in rows)
+
+
+def test_the_page_solver_has_lines_of_its_own(tmp_path, monkeypatch, colorado):
+    monkeypatch.setattr(run, "RESULTS", tmp_path)
+    run.main(["--set", "tuning", "--states", "CO", "--methods", "page", "--out", "t.csv", "--seeds", "0"])
+    row, = csv.DictReader((tmp_path / "t.csv").read_text().splitlines())
+    direct = engine(colorado, [{"kind": "start", "seed": 1, "nth": 0}])[0]
+    assert float(row["pol_cost"]) == pytest.approx(direct["cost"], abs=1e-4)
+    assert row["raw_cost"] == row["fin_cost"] == row["des_cost"] == "" and row["method"] == "page"
 
 
 def test_heldout_states_need_the_reviewed_plan(tmp_path, monkeypatch):
@@ -100,9 +110,9 @@ def test_heldout_states_need_the_reviewed_plan(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "PLAN", tmp_path / "plan.md")
     run.PLAN.write_text("a plan")
     monkeypatch.setattr(run, "run_batch", lambda *a: pytest.fail("a held-out state was run"))
-    with pytest.raises(SystemExit, match="held-out"):
+    with pytest.raises(SystemExit, match="need --plan-sha"):
         run.main(["--set", "heldout", "--methods", "metis", "--out", "h.csv"])
-    with pytest.raises(SystemExit, match="held-out"):
+    with pytest.raises(SystemExit, match="need --plan-sha"):
         run.main(["--set", "heldout", "--methods", "metis", "--out", "h.csv", "--plan-sha", "0" * 64])
     with pytest.raises(SystemExit, match="not in the tuning set"):
         run.main(["--set", "tuning", "--states", held[0], "--methods", "metis", "--out", "h.csv"])

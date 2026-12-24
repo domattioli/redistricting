@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
 from research.mesh_size import baselines  # noqa: E402
-from research.mesh_size.common import HERE, finish, load, polish, score  # noqa: E402
+from research.mesh_size.common import HERE, engine, finish, load, polish, score  # noqa: E402
 
 RESULTS = HERE / "results"
 PLAN = HERE / "plan.md"
@@ -43,6 +43,7 @@ KEY = ("state", "method", "inputs", "seed")
 COLUMNS = list(KEY) + ["k", "units", "county_km"] + [f"{s}_{m}" for s in STAGES for m in MEASURES] + ["commit", "plan_sha"]
 
 DESCENT = {"rounds": 10, "heat": 0.0}
+PAGE = "page/none"
 
 
 def heldout_states() -> list[str]:
@@ -55,22 +56,24 @@ def heldout_states() -> list[str]:
 def methods() -> dict:
     """name -> function(state, seed) -> labels. The name has the input set after a slash: ``cells/pop+county``.
 
-    ``methods.json`` lists the methods that use a size function: name -> {"module", "inputs", "options"}. The inputs go
-    to ``fields.size_field``; the module's ``start(state, seed, h, **options)`` makes the start.
+    ``methods.json`` lists the methods that use a size function: name -> {"module", "inputs", "field", "options"}. The
+    size function is ``fields.size_field(state, inputs, **field)``; ``start(state, seed, h, **options)`` of the module
+    makes the start.
     """
     out = {f"{name}/none": start for name, start in baselines.STARTS.items()}
     listed = HERE / "methods.json"
     if listed.exists():
         for name, what in json.loads(listed.read_text(encoding="utf-8")).items():
-            out[name] = _sized(what["module"], what["inputs"], what.get("options", {}))
+            out[name] = _sized(what["module"], what.get("inputs"), what.get("field", {}), what.get("options", {}))
+    out[PAGE] = None  # the solver of the state page makes and finishes its own starts, see page_batch
     return out
 
 
-def _sized(module: str, inputs: list, options: dict):
+def _sized(module: str, inputs, field: dict, options: dict):
     def start(state, seed):
         fields = importlib.import_module("research.mesh_size.fields")
         made = importlib.import_module(f"research.mesh_size.{module}")
-        return made.start(state, seed, fields.size_field(state, inputs), **options)
+        return made.start(state, seed, fields.size_field(state, inputs, **field), **options)
     return start
 
 
@@ -102,6 +105,18 @@ def run_batch(state, start, seeds: list[int]) -> list[dict]:
         for stage, (labels, seconds) in zip(STAGES, (raw[i], fin[i], (des[i]["labels"], des[i]["seconds"]),
                                                     (pol[i]["labels"], pol[i]["seconds"]))):
             line.update({f"{stage}_{m}": v for m, v in measure(state, labels, seconds, county_km).items()})
+        out.append(line)
+    return out
+
+
+def page_batch(state, seeds: list[int]) -> list[dict]:
+    """The same lines for whole runs of the state page's solver: start number ``seed`` of ``solve_plans.js --seed 1``.
+    Only the last stage is known; the cells of the other stages stay empty."""
+    out = []
+    for seed, r in zip(seeds, engine(state, [{"kind": "start", "seed": 1, "nth": s} for s in seeds]), strict=True):
+        line = {c: "" for c in COLUMNS}
+        line.update({"seed": seed, "k": state.k, "units": state.n, "county_km": r["county_km"]})
+        line.update({f"pol_{m}": v for m, v in measure(state, r["labels"], r["seconds"], r["county_km"]).items()})
         out.append(line)
     return out
 
@@ -174,7 +189,8 @@ def main(argv=None) -> int:
                 for i in range(0, len(left), a.batch):
                     state = state or load(st)
                     t0 = time.time()
-                    lines = run_batch(state, known[name], left[i:i + a.batch])
+                    batch = left[i:i + a.batch]
+                    lines = page_batch(state, batch) if name == PAGE else run_batch(state, known[name], batch)
                     for line in lines:
                         line.update(state=st, method=method, inputs=inputs, commit=commit, plan_sha=plan[:12])
                         writer.writerow({c: round(v, 5) if isinstance(v := line[c], float) else v for c in COLUMNS})
