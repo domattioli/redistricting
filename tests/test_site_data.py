@@ -151,7 +151,8 @@ def test_data_folder_holds_exactly_the_expected_files():
     found = {p.relative_to(DATA).as_posix() for p in DATA.rglob("*") if p.is_file()}
     expected = {f"{s}.json" for s in STATES} | {f"layers/{s}.json" for s in STATES}
     expected |= {f"regions/{s}.json" for s in REGIONS}
-    expected |= {"us.json", "national.json", "us_sizefn.json"}
+    expected |= {f"graphs/{s}.json" for s in STATES}
+    expected |= {"us.json", "national.json", "national_borders.json", "us_sizefn.json"}
     assert found == expected
 
 
