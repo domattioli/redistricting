@@ -5,6 +5,7 @@
 - Least-change slider against the official 2026 maps.
 - Borderless 435-district US plan.
 - Draw-your-own prototype: click-to-grow, county-aware selection, Finish / Improve / Solve-from-seeds, scorecard.
+- Re-draw the states: 2 to 60 new states with nearly equal people, or with today's sizes, from the borderless districts.
 - Optional edge penalties in the draw tool: state lines, rivers and lakes, commuting zones.
 
 ## Site
@@ -13,10 +14,9 @@
 - Draw page only ships constraint layers (`site/data/layers/`) for states present in SegmentAnyMesh `layers/`; the "region" datasets (`?region=XX`) ship only for CA, TX and PA (`site/data/regions/`) because the rest are gitignored upstream.
 
 ## In progress
-- Re-draw the states: grouping borderless districts into 50 contiguous new states.
 - Multi-seed runs for the headline results.
 - Election data moving to 2024 precinct-level, then 2026 when certified.
-- Migration of code out of SegmentAnyMesh: the pages, data and solver package live here now. The builders (`build_*.py`), the benchmark and the research scripts have not moved yet.
+- Migration of code out of SegmentAnyMesh: the pages, data and solver package live here now. The builders of the older data files, the benchmark and the research scripts have not moved yet.
 
 ## Known limits
 - Block-group resolution gives up to 0.1% worst population deviation in the stored state plans; the legal standard for congressional maps is 0 to 1 person (needs block-level data).

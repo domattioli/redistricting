@@ -7,7 +7,7 @@ Checks, with zero console errors and zero 4xx/failed requests:
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
-import functools, http.server, os, sys, threading
+import functools, http.server, os, re, sys, threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -15,9 +15,15 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 PREFIX = "/projects/redistricting/"
-# the exact attribute strings embed/README.md recommends
-SANDBOX = "allow-scripts allow-same-origin"
-IFRAME = '<iframe src="{src}" title="{t}" width="100%" style="aspect-ratio:4/3;min-height:640px;border:0" loading="lazy" sandbox="' + SANDBOX + '" referrerpolicy="no-referrer"></iframe>'
+
+
+def iframe(toy, src):
+    """The first iframe that embed/README.md recommends for a toy, pointed at src."""
+    guide = (ROOT / "embed" / "README.md").read_text()
+    found = re.search(r'<iframe src="/projects/redistricting/' + toy + r'/[^"]*"(.*?</iframe>)', guide, re.S)
+    return f'<iframe src="{src}"' + found.group(1)
+
+
 SHOTS = "--shots" in sys.argv
 # Google Fonts are external and optional: without them the pages fall back to system fonts
 FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
@@ -191,8 +197,7 @@ def main():
             pg.on("request", lambda r: reqs.append(r.url))
             if setting:  # the line that recipe (b) puts into the toy pages
                 pg.add_init_script(setting)
-            srcs = [f"{origin}{PREFIX}fair-lines/#PA", f"{origin}{PREFIX}draw/?state=OH", f"{origin}{PREFIX}regions/"]
-            html = "".join(IFRAME.format(src=u, t="toy") for u in srcs)
+            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", "")))
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
             fl, dr = None, None
@@ -207,7 +212,7 @@ def main():
             dr.wait_for_function("window.__ready === true", timeout=120000)
             ended = solve(fl)
             pg.wait_for_timeout(1500)
-            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in sandbox='{SANDBOX}' {errs}")
+            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in the sandbox {errs}")
             data = [u for u in reqs if u.endswith(("/PA.json", "/OH.json"))]
             check(data and all(u.startswith(dorigin if setting else origin) for u in data), f"iframe {label}: the map data comes from the right server")
             pg.close()

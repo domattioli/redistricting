@@ -10,7 +10,7 @@
       "../data/"
     ],
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
-    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 39.3 MB (37.5 MiB); the toys only fetch what the visitor opens."
+    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 57.7 MB (55.0 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
     {
@@ -23,9 +23,9 @@
     }
   ],
   "totals": {
-    "site_mb": 42.5,
-    "site_data_mb": 39.3,
-    "site_without_data_mb": 3.3
+    "site_mb": 60.8,
+    "site_data_mb": 57.7,
+    "site_without_data_mb": 3.1
   },
   "toys": [
     {
@@ -49,10 +49,28 @@
             "note": "50 files (one per state, none for DC), 0.04 to 2.4 MB each; fetched when a state is opened (PA is 0.88 MB)"
           },
           {
+            "path": "site/data/graphs/<ST>.json",
+            "mb": 10.25,
+            "required": "per state opened",
+            "note": "50 files, real borders between block groups with their length, and water links"
+          },
+          {
+            "path": "site/data/shapes/<ST>.json",
+            "mb": 2.71,
+            "required": "per state opened",
+            "note": "50 files, area and outer border of every block group"
+          },
+          {
             "path": "site/data/national.json",
             "mb": 9.3,
             "required": "national view only",
             "note": "fetched when the Borderless US view is opened"
+          },
+          {
+            "path": "site/data/national_borders.json",
+            "mb": 3.12,
+            "required": "national view only",
+            "note": "fetched together with national.json"
           },
           {
             "path": "site/data/us_sizefn.json",
@@ -60,17 +78,17 @@
             "required": "national mesh-size overlay only"
           }
         ],
-        "total_mb": 31.0,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,us_sizefn,<ST>}.json"
+        "total_mb": 47.08,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,national_borders,us_sizefn,<ST>,graphs/<ST>,shapes/<ST>}.json"
       },
       "iframe": {
         "width": "100%",
         "aspect_ratio": "4 / 3",
         "min_height_px": 640,
         "note": "desktop layout was captured at 1360x1000; give it at least 640 px of height",
-        "sandbox": "allow-scripts allow-same-origin",
+        "sandbox": "allow-scripts allow-same-origin allow-downloads",
         "referrerpolicy": "no-referrer",
-        "allow": "(no permissions-policy features needed)",
+        "allow": "clipboard-write (for the Copy link button)",
         "loading": "lazy"
       },
       "needs_web_worker": true,
@@ -97,7 +115,7 @@
         "files": [
           {
             "path": "(embedded in the page)",
-            "mb": 0.9,
+            "mb": 1.26,
             "required": true,
             "note": "Pennsylvania ships inside index.html, so the default view needs no data fetch"
           },
@@ -108,6 +126,18 @@
             "note": "same 50 files as fair-lines"
           },
           {
+            "path": "site/data/graphs/<ST>.json",
+            "mb": 10.25,
+            "required": "?state=<ST> only",
+            "note": "50 files, real borders between block groups with their length, and water links"
+          },
+          {
+            "path": "site/data/shapes/<ST>.json",
+            "mb": 2.71,
+            "required": "?state=<ST> only",
+            "note": "50 files, area and outer border of every block group"
+          },
+          {
             "path": "site/data/layers/<ST>.json",
             "mb": 0.5,
             "required": "optional with ?state=<ST>",
@@ -115,14 +145,20 @@
           },
           {
             "path": "site/data/regions/<ST>.json",
-            "mb": 7.8,
+            "mb": 9.67,
             "required": "?region=<ST> only",
             "note": "3 files: CA, TX, PA"
+          },
+          {
+            "path": "site/data/cities.json",
+            "mb": 0.08,
+            "required": "optional with ?region=<ST>",
+            "note": "city names on the map"
           }
         ],
-        "total_mb": 29.3,
+        "total_mb": 44.21,
         "total_mb_note": "worst case, all files; the default view fetches no data",
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{<ST>.json,layers/<ST>.json,regions/<ST>.json}"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{<ST>.json,graphs/<ST>.json,shapes/<ST>.json,cities.json,layers/<ST>.json,regions/<ST>.json}"
       },
       "iframe": {
         "width": "100%",
@@ -150,14 +186,25 @@
     {
       "id": "regions",
       "title": "Re-draw the states",
-      "description": "The borderless districts regrouped into 50 new contiguous states (in progress).",
+      "description": "Press once and get 50 new states with nearly equal people, each in one piece; or choose 2 to 60 states, add land, and compare with the Census regions.",
       "entry": "site/regions/index.html",
       "data": {
-        "base_relative_to_entry": null,
-        "files": [],
-        "total_mb": 0,
-        "note": "Self-contained: the page embeds its data (0.6 MB file) and fetches none.",
-        "cdn_alternative": null
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/borderless.json",
+            "mb": 0.31,
+            "required": true,
+            "note": "the 435 borderless districts with borders, counties and cities; fetched at load"
+          },
+          {
+            "path": "site/data/borderless_votes.json",
+            "mb": 0.02,
+            "required": "only when a visitor opens the votes"
+          }
+        ],
+        "total_mb": 0.33,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{borderless,borderless_votes}.json"
       },
       "iframe": {
         "width": "100%",
@@ -165,13 +212,20 @@
         "min_height_px": 640,
         "sandbox": "allow-scripts allow-same-origin",
         "referrerpolicy": "no-referrer",
-        "allow": "(no permissions-policy features needed)",
+        "allow": "clipboard-write (for the Copy link button)",
         "loading": "lazy"
       },
       "needs_web_worker": false,
-      "csp": "No workers, no data fetches. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/).",
+      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/regions.png",
-      "data_base_config": "not applicable (the page reads no external data)"
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      },
+      "link_url_forms": [
+        "site/regions/ (today's states, one press draws 50 new ones)",
+        "site/regions/#states=9&map=1"
+      ]
     }
   ],
   "landing": {
