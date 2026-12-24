@@ -81,9 +81,12 @@ def test_a_click_never_takes_several_times_the_quota(engine):
 
 def test_the_last_click_takes_everything_that_is_left(engine):
     """Otherwise a few block groups stay without a district although all districts are drawn."""
-    left = engine.evaluate("""() => { const l = Int32Array.from(S.officialLabels, d => d === 5 ? -1 : d), root = l.indexOf(-1);
-      const p = G(l, root, { quota: 1.002 * S.officialLabels.reduce((s, d, u) => s + (d === 5 ? S.prep.w[u] : 0), 0) }); for (const u of p.units) l[u] = 5; return l.filter(d => d < 0).length; }""")
-    assert left == 0
+    left = engine.evaluate("""() => { const out = [], people = new Float64Array(S.k); S.officialLabels.forEach((d, u) => people[d] += S.prep.w[u]);
+      for (let d = 0; d < S.k; d++) for (let t = 0; t < 4 && people[d] <= 1.005 * S.ideal; t++) {
+      const l = Int32Array.from(S.officialLabels, x => x === d ? -1 : x), free = [...l.keys()].filter(u => l[u] < 0);
+      const p = G(l, free[Math.floor(free.length * (t + .5) / 4)]); for (const u of p.units) l[u] = d; out.push(l.filter(x => x < 0).length); }
+      return out; }""")
+    assert len(left) > 50 and max(left) == 0
 
 
 def test_a_carved_block_group_stays_out(engine):
@@ -325,6 +328,16 @@ def test_on_a_phone_accept_is_right_under_the_map(visit):  # noqa: F811
     assert box["y"] < 844 - box["height"]
     page.tap("#accept")
     assert page.inner_text("#dcount").lower() == "1 of 17"
+
+
+def test_on_a_phone_stop_is_on_the_screen_while_solving(visit):  # noqa: F811
+    page = visit("draw/?state=TX", **PHONE)
+    page.tap("#quick")
+    page.wait_for_function("S.sol && S.sol.stage.startsWith('tidy')", timeout=120_000)
+    box, stage = page.locator("#stop").bounding_box(), page.locator("#stage").bounding_box()
+    assert stage["y"] >= 0 and box["y"] + box["height"] <= 844
+    page.tap("#stop")
+    page.wait_for_function(DONE)
 
 
 def test_leaving_a_drawn_map_is_asked_in_the_page(visit):  # noqa: F811

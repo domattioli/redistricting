@@ -2745,8 +2745,10 @@ async function tick() {   // after a picture: time to see it
 async function runGen(gen, mode) {
   const before = { prop: S.prop, sol: S.sol, view: S.view };   // Stop and errors go back to this
   S.running = true; S.cancel = false; $('stop').hidden = false; S.prop = null; refreshSide();
-  const st = $('stage'), box = st.getBoundingClientRect();
-  if (box.top < 0 || box.bottom > innerHeight) st.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  // the map, and the line under it with the progress and Stop, must be on the screen
+  const top = $('stage').getBoundingClientRect().top, bottom = $('stop').parentElement.parentElement.getBoundingClientRect().bottom;
+  const by = bottom > innerHeight ? bottom - innerHeight + 12 : top < 0 ? top - 12 : 0;
+  if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   ['finish', 'improve', 'polish', 'randseed', 'quick', 'undo', 'reset'].forEach(id => $(id).disabled = true);
   const cols = S.colors.slice(); let last = null, lastPaint = 0, stage = '', t0 = performance.now();
   const trails = Array.from({ length: S.k }, () => []);
@@ -2758,7 +2760,7 @@ async function runGen(gen, mode) {
       if (S.cancel) throw new Error('stopped');
       const s = r.value; last = s;
       if (!s.partial && TRAIL_STAGE.test(s.stage)) addTrail(s.centers);   // Lloyd/Newton iterations only
-      if (stageText(s.stage) !== stage) { stage = stageText(s.stage); say(stage + '…'); }
+      if (s.stage !== 'done' && stageText(s.stage) !== stage) { stage = stageText(s.stage); say(stage + '…'); }
       $('progress').textContent = stageCount(s.stage) + ' ' + Math.round((performance.now() - t0) / 1000) + ' s';
       // Every step up to the balanced start gets a picture. The many small steps after it get a few per second, because
       // painting and waiting would take longer than solving a large state.
