@@ -47,9 +47,9 @@ The real districts are 40 equal-people plans per state from random starts. The p
 of the differences in size. At a given place, the size still varies by a factor of 1.12 to 1.23 from plan to plan.
 
 **The gradation limit does not fit here.** Mesh generators bound the change of `h`, often to 0.2 or 0.3 km per km.
-Between a city and its surroundings, equal people needs a change above 1. With a limit of 0.3, elements on
-90 percent of the land in Colorado would hold anything between 0.1 and 4 times a fair share of people. The limit protects the shape of
-triangles in a simulation. Districts have no such need.
+Between a city and its surroundings, equal people needs a change above 1. With a limit of 0.3, elements on 90 percent
+of the land in Colorado would hold anything between 0.1 and 4 times a fair share of people. The limit protects the
+shape of triangles in a simulation. Districts have no such need.
 
 **The weight of a centroidal mesh is a red herring.** For a centroidal Voronoi mesh with weight `w`, the centres
 spread like `w^(1/2)` (Hardin, Saff and Vlasiuk, Theorem 1.3). So `w = rho` gives cells with area `rho^(-1/2)` and
@@ -102,7 +102,8 @@ the whole state, so long borders in the country decide it. The largest element i
 | Even area with limit, long shared borders kept inside | 1.26 | 1.16 | 0.19 | 1.14 | 1.06 | 0.13 |
 | Even area with limit, both | 1.14 | 1.07 | 0.23 | 1.10 | 1.04 | 0.17 |
 
-The same as differences between pairs, in percent of border length, with the 95 percent interval over the five states:
+The same as differences between pairs, in percent of border length, with the 95 percent interval over the five states
+(t interval of the mean log ratio, one value per state):
 
 | Comparison | 30: per district | 30: total km | 100: per district | 100: total km |
 | --- | --- | --- | --- | --- |
@@ -139,8 +140,8 @@ A border gains only when it lies on such a line. Smaller elements near the line 
 total number, smaller elements near any of the eleven tested inputs changed the price per district by -1.7 to +4.3
 percent. No gain was clear of zero; the losses near the outline and near narrow places partly were.
 
-**Direction.** A metric tensor stretches elements along a line. A rectangle stretched by the factor `s` keeps
-`4 s / (1 + s)^2` of its compactness: 0.99 at 1.25, 0.96 at 1.5, 0.89 at 2 and 0.75 at 3. That is the certain cost. The gain
+**Direction.** A metric tensor stretches elements along a line. A rectangle stretched by the factor `s` keeps `4 s /
+(1 + s)^2` of its compactness: 0.99 at 1.25, 0.96 at 1.5, 0.89 at 2 and 0.75 at 3. That is the certain cost. The gain
 is uncertain, because a border next to a county line and parallel to it gains nothing. A hard line has the gain
 without the cost.
 
@@ -199,13 +200,13 @@ Forbidden inputs. The constitution of this repository keeps them out, and nothin
 
 **A density-equalising map.** Stretch the state until people are spread evenly, draw even cells there, map back. Such a
 map can only keep shapes where the logarithm of the density is harmonic, so where it has no peaks or dips. Cities are
-peaks. The map therefore stretches the land, and districts pay for it. It also solves a problem that the balanced
-power diagram does not have.
+peaks. The map therefore stretches the land, by a median factor of 1.3 to 2.2, and districts pay for it. With less
+smoothing it was worse in all five states. It also solves a problem that the balanced power diagram does not have.
 
 **An advancing front.** Draw one district after another from the edge inwards. The last ones get what is left: in
 Wisconsin the first half of the districts has a compactness of 0.32 and the second half 0.23.
 
-Mean compactness (Polsby-Popper) of finished plans, 12 seeds:
+Mean compactness (Polsby-Popper) of finished plans, 12 seeds (map: density averaged over half a district):
 
 | Start | WI | CO | LA | MA | PA |
 | --- | --- | --- | --- | --- | --- |
