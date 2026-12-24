@@ -30,7 +30,7 @@ from scipy.sparse.csgraph import connected_components
 from .data import _fetch, cache_dir
 
 __all__ = ["BOUNDARY_URL", "BOUNDARY_SHA256", "BorderGraph", "boundary_file", "read_boundary_file", "shared_borders",
-           "load_graph", "load_national", "pieces"]
+           "outline_shapes", "load_graph", "load_national", "load_shapes", "pieces"]
 
 BOUNDARY_URL = "https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_bg_500k.zip"
 BOUNDARY_SHA256 = "318e550249833310f32b4752961f3f557d19db5fb199aa9b4316b548dd5fee46"
@@ -91,7 +91,7 @@ def read_boundary_file(path: Path) -> tuple[np.ndarray, np.ndarray]:
 def _length_km(lines: np.ndarray) -> np.ndarray:
     """Great-circle length in km of lon/lat line geometries (points in a collection count as zero)."""
     lines = np.asarray(lines, dtype=object)
-    owner = np.arange(len(lines))
+    count, owner = len(lines), np.arange(len(lines))
     while (multi := shapely.get_type_id(lines) >= 4).any():
         single = ~multi
         parts, at = shapely.get_parts(lines[multi], return_index=True)
@@ -102,7 +102,7 @@ def _length_km(lines: np.ndarray) -> np.ndarray:
     same = at[1:] == at[:-1]
     h = np.sin(np.diff(lat) / 2) ** 2 + np.cos(lat[1:]) * np.cos(lat[:-1]) * np.sin(np.diff(lon) / 2) ** 2
     step = 2 * R_EARTH_KM * np.arcsin(np.sqrt(h))
-    return np.bincount(owner[line][at[1:][same]], weights=step[same], minlength=owner.max(initial=-1) + 1)
+    return np.bincount(owner[line][at[1:][same]], weights=step[same], minlength=count)
 
 
 def shared_borders(outlines: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -115,12 +115,35 @@ def shared_borders(outlines: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     for s in range(0, len(left), 50_000):
         part = slice(s, s + 50_000)
         common = shapely.intersection(outlines[left[part]], outlines[right[part]])
-        got = _length_km(common)
-        km[s:s + len(got)] = got
+        km[part] = _length_km(common)
     keep = km > 0
     pairs = np.column_stack([left[keep], right[keep]])
     order = np.lexsort((pairs[:, 1], pairs[:, 0]))
     return pairs[order], km[keep][order]
+
+
+def outline_shapes(outlines: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """``(area_km2, perimeter_km)`` on the sphere of every outline from :func:`read_boundary_file`.
+
+    Shapefile rings run clockwise around land and counter-clockwise around holes, so the signed ring areas add up.
+    """
+    rings, owner = shapely.get_parts(outlines, return_index=True)
+    xy, ring = shapely.get_coordinates(rings, return_index=True)
+    # Lambert's cylindrical projection keeps areas: x = longitude, y = sin(latitude). Start every ring at its first
+    # corner: the numbers stay small, so nothing is lost in rounding.
+    first = np.flatnonzero(np.r_[True, ring[1:] != ring[:-1]])
+    x, y = np.radians(xy[:, 0]), np.sin(np.radians(xy[:, 1]))
+    x, y = x - x[first][ring], y - y[first][ring]
+    same = ring[1:] == ring[:-1]
+    cross = (y[:-1] * x[1:] - x[:-1] * y[1:])[same] / 2
+    area = R_EARTH_KM ** 2 * np.bincount(owner[ring[1:][same]], weights=cross, minlength=len(outlines))
+    return area, _length_km(outlines)
+
+
+def load_shapes(abbr: str, folder: str | Path = DATA_DIR / "shapes") -> tuple[np.ndarray, np.ndarray]:
+    """``(area_km2, outer_km)`` per block group from ``site/data/shapes/<ST>.json`` (scripts/build_unit_shapes.py)."""
+    d = json.loads((Path(folder) / f"{abbr}.json").read_text(encoding="utf-8"))
+    return np.array(d["area_km2"], float), np.array(d["outer_km"], float)
 
 
 @dataclass
