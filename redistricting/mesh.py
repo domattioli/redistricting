@@ -76,9 +76,13 @@ class LAEA:
 
 
 def outline_polygon(polys) -> shapely.MultiPolygon:
-    """Shapely (Multi)Polygon from ``[[exterior, *holes], ...]`` lon/lat rings."""
+    """Shapely MultiPolygon from ``[[exterior, *holes], ...]`` lon/lat rings."""
     parts = [shapely.Polygon(p[0], p[1:]) for p in polys]
-    return shapely.make_valid(shapely.MultiPolygon(parts))
+    geom = shapely.make_valid(shapely.MultiPolygon(parts))
+    # make_valid turns a zero-width spike or collapsed ring (Delaware and Oregon in us-atlas) into a stray line,
+    # which would end up in the district geometry and count towards its perimeter: keep the areas only.
+    flat = shapely.get_parts(shapely.get_parts(geom))
+    return shapely.MultiPolygon([g for g in flat if g.geom_type == "Polygon"])
 
 
 @dataclass
