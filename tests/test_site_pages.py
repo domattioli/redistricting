@@ -238,14 +238,16 @@ def test_text_from_the_data_files_stays_text(visit):
             county["name"] = HOSTILE
         for election in (data.get("elections") or {}).values():
             election["label"] = HOSTILE
+        if data.get("current_meta"):
+            data["current_meta"].update(label=HOSTILE, as_of="2024" + HOSTILE)
         route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
 
     def before(context):
         context.route("**/data/WY.json", poison)
 
     draw = visit("draw/?state=WY", before=before)
-    draw.evaluate("S.stats.mine.assignedDistricts = S.k; refreshScore()")  # a complete map names the election
-    assert HOSTILE in draw.text_content("#scorenote") and HOSTILE in draw.text_content("#el")
+    draw.evaluate("S.labels.fill(0); refreshAll()")  # the scorecard of a complete map names the election and the official plan
+    assert draw.text_content("#scorenote").count(HOSTILE) == 3 and HOSTILE in draw.text_content("#el")
     fair = visit("fair-lines/#WY", before=before)
     fair.locator("#overlay").hover()
     assert HOSTILE + " County" in fair.text_content("#tip")
