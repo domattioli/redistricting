@@ -127,6 +127,8 @@ def test_question_2_follows_the_rules_of_the_plan():
     assert an.question_2(world({(mesh, "pol"): 5})) == f"yes: {mesh}"
     assert an.answer(world({(mesh, "des"): 5}), "quick maps") == f"yes: {mesh}" and an.answer(world({}), "quick maps") == "no"
     assert an.answer(world({(mesh, "pol"): 5}), "quick maps") == "no"
+    assert an.question_2(world({(mesh, "pol"): 5, (mesh, "des"): 5})) == f"yes: {mesh}"
+    assert an.question_2(world({(m, "pol"): -6 for m in an.CANDIDATES})) == "no"  # worse, not only equal
     # better than one baseline only is not enough
     assert an.question_2(world({(cells, "pol"): 5, ("page/none", "pol"): 5})) == "no"
     assert an.question_2(world({(mesh, "des"): 5})) == f"only for quick maps: {mesh}"
@@ -332,9 +334,11 @@ def test_the_plan_command_answers_both_questions(tmp_path, monkeypatch, capsys):
     text = printed(data, tmp_path, monkeypatch, capsys, "--price-files", "price.csv")
     assert "county lines: sets the mesh only" in text and "size rule: does not matter" in text
     assert "with 30 elements per district: no lines" in text
+    cut = printed(data, tmp_path, monkeypatch, capsys, "--drop", "cells/people+direction")
+    assert "cells/people+direction: DROPPED (stop rule)" in cut and "direction of county lines: not tested" in cut
     del data["rcb/none"]
     assert "rcb/none: DROPPED (lines missing" in printed(data, tmp_path, monkeypatch, capsys)
-    assert "rcb/none: DROPPED (stop rule)" in printed(data, tmp_path, monkeypatch, capsys, "--drop", "rcb/none")
+    assert "lines missing" not in printed(data, tmp_path, monkeypatch, capsys, "--drop", "rcb/none")
     with pytest.raises(SystemExit):
         printed(data, tmp_path, monkeypatch, capsys, "--drop", "cells/people")
 
