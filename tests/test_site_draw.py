@@ -1,0 +1,367 @@
+"""Draw your own districts (site/draw/): the engine on the page's own map, and the page used by mouse, finger and keys.
+
+Every finished map is read off the page and counted again by tests/recount.py, which shares no code with the page: a
+district is in one piece only on shared borders plus the listed links across water.
+
+The checks of clicking, carving and finishing come from the portfolio site domattioli.github.io
+(test/redistricting-draw.test.ts), where they caught faults in its copy of this page.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from press_solve import WAYS, is_broken, press  # noqa: E402
+from recount import recount  # noqa: E402
+from redistricting.borders import load_national, pieces  # noqa: E402
+from scripts.build_region_borders import DATA, column, rebuild  # noqa: E402
+from test_site_pages import PHONE, SITE, chromium, site_url, visit  # noqa: E402, F401
+
+HTML = (SITE / "draw" / "index.html").read_text(encoding="utf-8")
+DONE = "() => !S.running"
+
+
+def solve(page, button="#quick"):
+    """Press a solver button at full speed, wait for the end and return the labels of the finished map."""
+    page.evaluate("$('solver-speed').value = 4")
+    page.click(button)
+    page.wait_for_function(DONE, timeout=120_000)
+    return page.evaluate("S.sol && Array.from(S.sol.labels)")
+
+
+def score(page, measure):
+    """The three cells of one row of the scorecard: your map, solver, official."""
+    row = page.locator("#score tbody tr", has=page.locator("td:first-child", has_text=measure))
+    return [t.strip() for t in row.locator("td").all_inner_texts()[1:]]
+
+
+def spot(page, unit):
+    """Where a block group is on the screen."""
+    return page.evaluate("""u => { const V = S.V, r = $('ov').getBoundingClientRect();
+      return [r.left + (V.ux[u] + .5) / V.pw * r.width, r.top + (V.uy[u] + .5) / V.ph * r.height]; }""", unit)
+
+
+# ---------------------------------------------------------------- the engine
+
+
+@pytest.fixture(scope="module")
+def engine(chromium, site_url):  # noqa: F811
+    page = chromium.new_page()
+    page.goto(site_url + "draw/")
+    page.wait_for_function("window.__ready === true")
+    page.evaluate("""() => { window.G = (labels, root, more) => DX.grow(S.prep, labels, { root, waypoints: [], negatives: [], quota: S.ideal, countyMode: 'whole', tol: .005, ...more });
+      window.empty = () => new Int32Array(S.prep.n).fill(-1);
+      window.parts = units => { const inP = new Set(units); return DX.components(S.prep, u => inP.has(u)).count; }; }""")
+    yield page
+    page.close()
+
+
+@pytest.mark.parametrize("mode", ["whole", "stop", "ignore"])
+def test_a_click_proposes_one_piece_near_the_quota(engine, mode):
+    found = engine.evaluate("""mode => { const out = []; for (let u = 0; u < S.prep.n; u += 97) {
+      const p = G(empty(), u, { countyMode: mode }); out.push([u, parts(p.units), p.pop / S.ideal]); } return out; }""", mode)
+    assert len(found) > 100
+    assert [f for f in found if f[1] != 1 or f[2] >= 1.05] == []
+
+
+def test_a_click_never_takes_several_times_the_quota(engine):
+    found = engine.evaluate("""() => { let s = 5; const next = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296, out = [];
+      for (let map = 0; map < 6; map++) { const labels = empty();
+        for (let d = 0; d < S.k; d++) { const free = [...labels.keys()].filter(u => labels[u] < 0); if (!free.length) break;
+          const p = G(labels, free[Math.floor(next() * free.length)]); out.push([parts(p.units), p.pop / S.ideal]); for (const u of p.units) labels[u] = d; } }
+      return out; }""")
+    assert len(found) > 60
+    assert [f for f in found if f[0] != 1 or f[1] >= 1.05] == []
+
+
+def test_a_carved_block_group_stays_out(engine):
+    tried, back = engine.evaluate("""() => { const p = G(empty(), 0); let tried = 0, back = 0;
+      for (let i = 1; i < p.units.length && tried < 40; i += 17) { tried++; if (G(empty(), 0, { negatives: [p.units[i]] }).units.includes(p.units[i])) back++; }
+      return [tried, back]; }""")
+    assert tried > 20 and back == 0
+
+
+FINISH = """labels => { const g = DX.finishGen(S.prep, S.data, Int32Array.from(labels), S.k, { budgetMs: 1e6, countyWeight: .5, tol: .005, nudgeFrac: .1 });
+  let r; try { while (!(r = g.next()).done); } catch (e) { return e.message; } return Array.from(r.value.labels); }"""
+
+
+def test_finish_says_so_when_almost_nobody_is_left(engine):
+    n, k = engine.evaluate("[S.prep.n, S.k]")
+    labels = [u % (k - 2) for u in range(n)]
+    labels[0] = -1
+    assert re.search(r"already hold almost everyone: [\d,]+ people are left for 2 more", engine.evaluate(FINISH, labels))
+
+
+def test_finish_draws_every_remaining_district(engine):
+    started = engine.evaluate("""() => { const l = empty(); for (let d = 0; d < 3; d++) for (const u of G(l, l.indexOf(-1)).units) l[u] = d; return Array.from(l); }""")
+    r = recount("PA", engine.evaluate(FINISH, started))
+    assert r["all_in_one_piece"] and not r["missed_units"] and not r["empty"]
+    assert r["worst_deviation_pct"] < 1
+
+
+def test_a_county_with_an_undrawn_part_counts_as_split(engine):
+    """The proposal says so before Accept; the list of districts must say the same after it."""
+    cuts, proposed = engine.evaluate("""() => { const l = empty(), p = G(l, 3000); for (const u of p.units) l[u] = 0;
+      return [DX.planStats(S.prep, S.data, l, S.k, S.el).countyCuts[0], p.splits.length]; }""")
+    assert cuts == proposed == 1
+
+
+def test_neighbouring_districts_do_not_look_alike(engine):
+    near = """(labels, colors) => { let m = 360; const P = S.prep; for (let i = 0; i < P.nedges; i++) { const a = labels[P.er[i]], b = labels[P.ec[i]];
+      if (a !== b) m = Math.min(m, Math.abs(hueOf(colors[a]) - hueOf(colors[b])), 360 - Math.abs(hueOf(colors[a]) - hueOf(colors[b]))); } return m; }"""
+    assert engine.evaluate(f"({near})(S.officialLabels, S.officialColors)") >= 25
+    # colours that are already there are kept, unless two neighbours clash
+    kept = engine.evaluate("assignDistrictColors([new Set([1]), new Set([0, 2]), new Set([1])], [4, 9, 4], [1, 1, 1])")
+    clash = engine.evaluate("assignDistrictColors([new Set([1]), new Set([0])], [4, 4], [1, 1])")
+    assert kept == [4, 9, 4] and clash[0] == 4 and clash[1] != 4
+
+
+# ---------------------------------------------------------------- finished maps, counted again
+
+
+@pytest.mark.parametrize("state", ["PA", "OH", "MD", "HI"])
+def test_a_solver_map_is_whole_on_real_borders_and_scored_right(visit, state):  # noqa: F811
+    page = visit(f"draw/?state={state}")
+    r = recount(state, solve(page))
+    assert r["pieces"] == [1] * r["districts"]
+    assert r["worst_deviation_pct"] <= 0.5 and not r["missed_units"]
+    assert score(page, "All contiguous")[1] == "yes"
+    assert score(page, "Worst population deviation")[1] == f"{r['worst_deviation_pct']:.2f}%"
+    assert score(page, "Counties split")[1] == str(r["counties_split"])
+    assert float(score(page, "Compactness")[1]) == pytest.approx(r["mean_polsby_popper"], abs=6e-4)
+    assert page.problems == []
+
+
+def test_improve_joins_every_loose_piece(visit):  # noqa: F811
+    """A complete map with more than 200 loose block groups: the repair must not stop before the last one."""
+    page = visit("draw/?state=PA")
+    page.evaluate("""() => { for (let u = 0; u < S.prep.n; u++) S.labels[u] = u % 15 ? S.officialLabels[u] : (S.officialLabels[u] + 1 + u % 11) % S.k; refreshAll(); }""")
+    assert sum(recount("PA", page.evaluate("Array.from(S.labels)"))["pieces"]) > 400
+    r = recount("PA", solve(page, "#improve"))
+    assert r["pieces"] == [1] * 17 and not r["missed_units"]
+
+
+@pytest.mark.parametrize("state", ["AK", "MI", "NC"])
+def test_every_solve_button_gives_a_whole_map(visit, state):  # noqa: F811
+    """A short run of press_solve.py, which presses the buttons in all states."""
+    path, ready, ways = WAYS["draw"]
+    page = visit(path.format(state))
+    results = {name: press(page, state, way, seed) for seed, (name, way) in enumerate(ways.items())}
+    assert [name for name, r in results.items() if r and is_broken(r)] == []
+    assert sum(r is not None for r in results.values()) >= 3
+    assert page.problems == []
+
+
+def test_a_solver_map_of_several_states_is_whole_on_real_borders(visit):  # noqa: F811
+    page = visit("draw/?region=PA")
+    region = json.loads((DATA / "regions" / "PA.json").read_text())
+    links = np.array(region["edges"] + region["water_links"]).reshape(-1, 2)
+    labels = np.array(solve(page))
+    assert pieces(labels, links, region["seats"]).tolist() == [1] * region["seats"]
+    people = np.bincount(labels, region["pop"])
+    assert abs(people / people.mean() - 1).max() <= 0.005
+    assert page.problems == []
+
+
+def test_a_broken_map_of_yours_is_called_broken(visit):  # noqa: F811
+    page = visit("draw/?state=NM")
+    # Three complete districts; one block group of the first lies in the middle of another.
+    page.evaluate("""() => { const P = S.prep, order = [...Array(P.n).keys()].sort((a, b) => P.x[a] - P.x[b]);
+      order.forEach((u, i) => S.labels[u] = Math.min(2, Math.floor(3 * i / P.n))); S.labels[order[Math.floor(P.n * .85)]] = 0; S.colors = [0, 1, 2]; refreshAll(); }""")
+    r = recount("NM", page.evaluate("Array.from(S.labels)"))
+    assert r["pieces"][0] > 1
+    assert score(page, "All contiguous")[0] == "no"
+    assert f"{r['pieces'][0]} pieces" in page.inner_text("#dlist")
+
+
+@pytest.mark.parametrize("state", ["OH", "PA"])
+def test_nothing_is_said_about_pieces_of_the_official_map(visit, state):  # noqa: F811
+    """It is rebuilt from whole block groups, so a loose piece says nothing about the real district (OH has some, PA none)."""
+    page = visit(f"draw/?state={state}")
+    page.evaluate("S.labels.fill(0); S.stats.mine.assignedDistricts = S.k; refreshScore()")
+    assert recount(state, page.evaluate("Array.from(S.officialLabels)"))["all_in_one_piece"] == (state == "PA")
+    assert score(page, "All contiguous")[2] == "– not measurable at this scale"
+
+
+# ---------------------------------------------------------------- using the page
+
+
+def test_stop_brings_back_the_earlier_map(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    first = solve(page)
+    page.evaluate("$('solver-speed').value = 0")
+    page.click("#randseed")
+    page.wait_for_function("S.running && S.sol && S.sol.stage === 'lloyd'")
+    assert page.is_visible("#stop")
+    page.click("#stop")
+    page.wait_for_function(DONE)
+    assert page.evaluate("Array.from(S.sol.labels)") == first
+    assert "Stopped" in page.inner_text("#msg") and not page.is_visible("#stop")
+    assert score(page, "Districts drawn")[1] == "all 15"
+
+
+def test_a_district_drawn_with_the_keyboard_alone(visit):  # noqa: F811
+    page = visit("draw/?state=PA")
+    page.focus("#ov")
+    page.keyboard.press("ArrowRight")                    # the cross appears in the middle of the map
+    page.keyboard.press("Shift+ArrowRight")
+    assert "people" in page.inner_text("#hover")
+    page.keyboard.press("Enter")
+    assert page.is_visible("#prop")
+    page.keyboard.press("Enter")
+    assert page.inner_text("#dcount").lower() == "1 of 17"
+    page.keyboard.press("Control+z")
+    assert page.inner_text("#dcount").lower() == "0 of 17"
+
+
+class Finger:
+    """Real touch input, so the browser itself decides between scrolling the page and moving the map."""
+
+    def __init__(self, page):
+        self.page, self.cdp = page, page.context.new_cdp_session(page)
+
+    def send(self, kind, *points):
+        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(points)]})
+        self.page.wait_for_timeout(16)
+
+    def drag(self, *paths):
+        """Each path is (from, to) of one finger."""
+        self.send("touchStart", paths[0][0])
+        if len(paths) > 1:
+            self.send("touchStart", *[p[0] for p in paths])
+        for step in range(1, 11):
+            self.send("touchMove", *[tuple(a + (b - a) * step / 10 for a, b in zip(*p)) for p in paths])
+        self.send("touchEnd")
+        self.page.wait_for_timeout(400)
+
+
+def test_fingers_scroll_the_page_tap_the_map_and_pinch(visit):  # noqa: F811
+    page = visit("draw/?state=OH", **PHONE)
+    finger = Finger(page)
+    page.evaluate("$('stage').scrollIntoView({ block: 'center' })")
+    x, y = page.evaluate("(() => { const r = $('stage').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    before = page.evaluate("scrollY")
+    finger.drag(((x, y + 60), (x, y - 90)))
+    assert page.evaluate("scrollY") > before + 50, "a swipe over the map must scroll the page"
+    assert not page.evaluate("!!S.prop"), "a swipe must not start a district"
+    page.evaluate("$('stage').scrollIntoView({ block: 'center' })")
+    finger.drag(((x - 30, y), (x - 90, y)), ((x + 30, y), (x + 90, y)))
+    zoom = page.evaluate("S.vt.z")
+    assert zoom > 1.5 and not page.evaluate("!!S.prop"), "a pinch zooms and draws nothing"
+    shift, before = page.evaluate("S.vt.vy"), page.evaluate("scrollY")
+    finger.drag(((x, y + 60), (x, y - 40)))
+    assert page.evaluate("S.vt.vy") < shift - 50 and page.evaluate("scrollY") == before, "zoomed in, a swipe moves the map"
+    page.touchscreen.tap(x, y)
+    assert page.evaluate("!!S.prop")
+    assert page.problems == []
+
+
+def test_on_a_phone_accept_is_right_under_the_map(visit):  # noqa: F811
+    page = visit("draw/?state=PA", **PHONE)
+    page.evaluate("$('stage').scrollIntoView({ block: 'start' })")
+    page.touchscreen.tap(*spot(page, 3000))
+    box, stage = page.locator("#accept").bounding_box(), page.locator("#stage").bounding_box()
+    assert 0 < box["y"] - (stage["y"] + stage["height"]) < 200      # only the short message and the proposal lie between
+    assert box["y"] < 844 - box["height"]
+    page.tap("#accept")
+    assert page.inner_text("#dcount").lower() == "1 of 17"
+
+
+def test_leaving_a_drawn_map_is_asked_in_the_page(visit):  # noqa: F811
+    """The recommended frame (embed/README.md) blocks confirm(), which would make the choice do nothing."""
+    page = visit("draw/?state=OH")
+    page.mouse.click(*spot(page, 100))
+    page.keyboard.press("Enter")
+    page.select_option("#statepick", "state=DE")
+    assert "will be lost" in page.inner_text("#leave")
+    page.click("#leave-stay")
+    assert page.input_value("#statepick") == "state=OH" and not page.is_visible("#leave")
+    assert page.inner_text("#dcount").lower() == "1 of 15"
+    page.select_option("#statepick", "region=PA")
+    page.click("#leave-go")
+    page.wait_for_url("**/draw/?region=PA")
+    page.wait_for_function("window.__ready === true")
+    assert page.input_value("#statepick") == "region=PA"
+    assert not re.search(r"\b(confirm|alert|prompt)\((?!\))", HTML)
+
+
+@pytest.mark.parametrize("lost", ["OH.json", "graphs/OH.json", "shapes/OH.json"])
+def test_a_map_that_does_not_arrive_is_reported(visit, lost):  # noqa: F811
+    page = visit("draw/?state=OH", before=lambda c: c.route(f"**/data/{lost}", lambda r: r.fulfill(status=503, body="")))
+    assert "map of Ohio could not be loaded, so this is Pennsylvania" in page.inner_text("#msg")
+    assert page.evaluate("S.data.abbr") == "PA" and page.input_value("#statepick") == "state=PA"
+
+
+def test_city_names_that_do_not_arrive_are_reported(visit):  # noqa: F811
+    page = visit("draw/?state=DE", before=lambda c: c.route("**/cities.json", lambda r: r.fulfill(status=503, body="")))
+    page.click("#ov-cities")
+    page.wait_for_function("$('msg').textContent.includes('city names could not be loaded')")
+    assert not page.is_checked("#ov-cities") and page.is_enabled("#quick")
+
+
+# ---------------------------------------------------------------- document and data
+
+
+def test_the_document_is_complete_and_has_no_inline_handlers():
+    assert re.match(r'<!doctype html>\s*<html lang="en">', HTML, re.I)
+    for tag in ("main", "h1"):
+        assert len(re.findall(f"<{tag}[ >]", HTML)) == len(re.findall(f"</{tag}>", HTML)) == 1, tag
+    assert not re.search(r"<[^<>]+ on[a-z]+=", HTML, re.I)
+    assert not re.search(r"\beval\(|new Function\b", HTML)
+
+
+def test_the_embedded_map_is_the_shipped_pennsylvania():
+    page = json.loads(re.search(r'<script id="state-data" type="application/json">(.*?)</script>', HTML, re.S)[1])
+    state, graph, shapes = (json.loads((DATA / f"{folder}PA.json").read_text()) for folder in ("", "graphs/", "shapes/"))
+    for source, keys in ((state, ("pop", "x", "y", "cty", "counties", "current", "seats", "outline")),
+                         (graph, ("edges", "border_km", "water_links")), (shapes, ("area_km2", "outer_km"))):
+        for key in keys:
+            assert page[key] == source[key], key
+
+
+@pytest.mark.parametrize("region", ["CA", "PA", "TX"])
+def test_region_files_have_the_national_borders(region):
+    stored = json.loads((DATA / "regions" / f"{region}.json").read_text())
+    states = json.loads((DATA / "national.json").read_text())["states"]
+    fresh = rebuild(stored, load_national(), column("national.json", "state"), column("national_borders.json", "unit"), states)
+    assert [key for key in stored if stored[key] != fresh[key]] == []
+
+
+def test_the_page_finds_the_same_river_and_lake_crossings_as_the_data_script(visit):  # noqa: F811
+    page = visit("draw/?region=CA")
+    layers = json.loads((DATA / "regions" / "CA.json").read_text())["layers"]
+    for kind, bit in (("river", 2), ("lake", 4)):
+        found = page.evaluate("""bit => { const P = S.prep, out = []; for (let u = 0; u < P.n; u++) for (let e = P.indptr[u]; e < P.indptr[u + 1]; e++)
+          if (P.indices[e] > u && P.ecls[e] & bit) out.push([u, P.indices[e]]); return out; }""", bit)
+        assert sorted(map(tuple, found)) == sorted(map(tuple, np.array(layers[kind]).reshape(-1, 2).tolist())), kind
+
+
+def test_cities_lie_in_their_state():
+    """In km, in the frame of the map: every city is close to a block group, and big ones to many people."""
+    doc = json.loads((DATA / "cities.json").read_text())
+    maps = {**{f"{st}": c for st, c in doc["states"].items()}, **{f"regions/{r}": c for r, c in doc["regions"].items()}}
+    assert len(doc["states"]) == 50 and sorted(doc["regions"]) == ["CA", "PA", "TX"] and "Census" in doc["source"]
+    for name, cities in maps.items():
+        d = json.loads((DATA / f"{name}.json").read_text())
+        xy, pop = np.column_stack([d["x"], d["y"]]), np.asarray(d["pop"])
+        assert cities and [c[3] for c in cities] == sorted((c[3] for c in cities), reverse=True), name
+        for x, y, city, people in cities:
+            far = np.hypot(*(xy - (x, y)).T)
+            assert far.min() < (300 if name == "AK" else 45), f"{city}, {name}"      # Alaska has block groups as large as a state
+            assert not re.search(r"[<>&()]| (city|town|CDP|government)$", city) or city in ("Boise City", "Park City"), city
+        x, y, city, people = cities[0]
+        assert pop[np.hypot(*(xy - (x, y)).T) < 40].sum() > 0.8 * people, f"{city}, {name}"
+
+
+def test_city_names_appear_on_the_map(visit):  # noqa: F811
+    page = visit("draw/?state=CT", init="""(() => { window.written = []; const f = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.written.push(t); return f.call(this, t, ...a); }; })()""")
+    assert not [u for u in page.urls if "cities" in u], "the names are fetched only when they are asked for"
+    page.check("#ov-cities")
+    page.wait_for_function("S.cities")
+    assert {"Bridgeport", "Hartford"} <= set(page.evaluate("window.written"))
