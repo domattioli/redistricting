@@ -126,7 +126,7 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
     <div class="card"><label for="county"><b>Find a county</b></label> <input type="text" id="county" list="counties" placeholder="Cook, IL" autocomplete="off" disabled style="width:100%;margin-top:4px"><datalist id="counties"></datalist><p id="cOut" class="soft" role="status"></p></div>
     <details class="card" id="votes"><summary>How did they vote?</summary>
       <div class="row"><label for="year">President</label><select id="year"><option value="pres2024">2024</option><option value="pres2020">2020</option><option value="pres2016">2016</option></select></div>
-      <p id="vOut" role="status"></p><p class="soft">Counted after the map is finished. Never used to draw.</p>
+      <p id="vOut" role="status"></p><p class="soft">Counted after the map is finished, from estimates per block group. Never used to draw.</p>
     </details>
     <details class="card"><summary>Method and sources</summary><ul id="method"></ul></details>
     <div class="card"><div class="scroll" id="scroll" tabindex="0" role="region" aria-label="List of states"><table><caption hidden>States</caption><thead><tr><th scope="col" aria-sort="none"><button type="button" data-k="name">State</button></th><th scope="col" aria-sort="descending"><button type="button" data-k="pop">People</button></th><th scope="col"><button type="button" data-k="from" disabled style="opacity:1;color:inherit">Made of</button></th></tr></thead><tbody id="rows"></tbody></table></div></div>

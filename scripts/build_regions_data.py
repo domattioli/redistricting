@@ -14,7 +14,7 @@ For the page they are reduced to what it needs:
 
 FOLDER holds the public Census Bureau files below; a missing one is downloaded. Each is checked against its sha256.
 Votes go to a second file, site/data/borderless_votes.json. The page loads it only when a visitor asks how a
-finished map voted; the drawing never sees it.
+finished map voted; the drawing never sees it. Needs numpy, shapely and openpyxl.
 """
 from __future__ import annotations
 
