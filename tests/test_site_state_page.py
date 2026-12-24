@@ -2,6 +2,7 @@
 
 Every number on the scorecard is compared with tests/recount.py, which counts from the data files and shares no code
 with the page."""
+import base64
 import functools
 import http.server
 import json
@@ -112,29 +113,34 @@ def test_stop_before_the_first_frame_of_a_seat_change_scores_the_new_seats(visit
 
 
 def test_stop_during_the_first_start_leaves_whole_districts(visit):
-    page = visit("#CO")
+    """Early maps of a solve have districts in several pieces. Stop must repair the one on screen before it is scored."""
+    page = visit("#MI")
+    page.evaluate("""() => { const solve = DistrictEngine.solve;       // hold the solver at its first map in pieces
+        DistrictEngine.solve = function* (...a) { for (const s of solve.apply(this, a)) { yield s;
+          if (!s.partial && !s.stats.allContiguous) { window.held = true; while (true) yield { partial: true }; } } }; }""")
     page.click("#btnGen")
-    page.wait_for_function("/^(centres|equal)/.test((document.querySelector('#logList li:last-child .what') || {}).textContent || '')"
-                           " || document.getElementById('logList').children.length > 3")
+    page.wait_for_function("window.held === true")
+    assert page.text_content("#kvContig") == "no"
     page.click("#btnGen")
-    assert page.text_content("#mapState") in ("stopped early", "new fair map")
+    assert page.text_content("#mapState") == "stopped early"
     real = assert_scorecard_is_true(page)
     assert real["all_in_one_piece"] and real["empty"] == []
 
 
-def test_a_solve_keeps_the_best_of_its_starts(visit):
-    """A run compares several finished maps and must show the best, not the last. So must Stop after the first one."""
-    page = visit("#CO")
-    page.evaluate("""() => { const solve = DistrictEngine.solve; window.finished = [];
-        DistrictEngine.solve = function* (...a) { let best = null;
-          for (const s of solve.apply(this, a)) { if (s.best && s.best !== best) { best = s.best; finished.push([best.stats.maxAbsDevPct, best.stats.cutKm]); } yield s; } }; }""")
-    solve(page)
-    maps = page.evaluate("finished")
-    assert len(maps) >= 1
-    km = number(page.text_content("#kvCut").replace("km", ""))
-    real = assert_scorecard_is_true(page)
-    assert real["worst_deviation_pct"] < 0.15 and real["all_in_one_piece"]
-    assert km <= min(m[1] for m in maps) * 1.05
+def test_more_starts_never_give_a_worse_map(visit):
+    """A solve makes several maps and must return the best, not the last: with one more start, the cost cannot go up."""
+    page = visit("#NV")
+    costs = page.evaluate("""async () => {
+        const load = async (path) => (await fetch('../data/' + path)).json(), d = await load('NV.json'), k = 4, out = [];
+        const prep = DistrictEngine.prepare(d, await load('graphs/NV.json'), await load('shapes/NV.json')), km = DistrictEngine.countyKm(prep, k);
+        for (const seed of [1, 2, 3, 4]) { const row = []; out.push(row);
+          for (const starts of [1, 2, 3, 4, 5]) { let last; for (const s of DistrictEngine.solve(prep, k, { seed, starts, maxStarts: starts, budgetMs: 1e9 })) last = s;
+            const st = DistrictEngine.stats(prep, last.labels, k); row.push([st.allContiguous && st.maxAbsDevPct < 0.15, st.cutKm + km * st.countiesSplit]); } }
+        return out; }""")
+    for row in costs:
+        assert all(good for good, _ in row)
+        assert [c for _, c in row] == sorted((c for _, c in row), reverse=True), row
+    assert any(row[0][1] > row[-1][1] for row in costs)  # the later starts do find better maps
 
 
 # ---------------------------------------------------------------- Undo, reload, links
@@ -176,8 +182,15 @@ def test_a_reload_keeps_the_map_and_the_choices(visit):
     assert shown(page)["kind"] == "first"
 
 
-@pytest.mark.parametrize("junk", ["{", "null", "7", '{"k":8,"kind":"fresh","map":"AAAA"}', '{"k":999,"kind":"x","map":""}',
-                                  '{"k":"8","kind":"<img>","seed":{},"shares":[1],"map":[]}'])
+def saved(labels):
+    """A saved map in the right form, so that only the check of the labels can refuse it."""
+    shares = {election: [0.5] * 8 for election in ("pres2016", "pres2020", "pres2024")}
+    return json.dumps({"k": 8, "kind": "fresh", "seed": 1, "shares": shares, "map": base64.b64encode(bytes(labels)).decode()})
+
+
+@pytest.mark.parametrize("junk", ["{", "null", "7", saved(range(8)), saved([0] * len(json.loads((SITE / "data" / "CO.json").read_text())["pop"])), '{"k":999,"kind":"x","map":""}',
+                                  '{"k":"8","kind":"<img>","seed":{},"shares":[1],"map":[]}'],
+                         ids=["cut off", "null", "number", "too short", "seven empty districts", "too many seats", "wrong types"])
 def test_broken_saved_data_does_no_harm(visit, junk):
     page = visit("#CO")
     page.evaluate("""junk => { for (const key of ['map.CO', 'map.ZZ', 'settings']) localStorage.setItem('fairlines.' + key, junk); }""", junk)
@@ -298,6 +311,26 @@ def test_painting_with_the_mouse_is_counted_and_can_be_undone(visit):
     assert_scorecard_is_true(page)
     page.click("#btnUndo")
     assert shown(page) == before
+
+
+def test_the_brush_leaves_every_district_a_block_group(visit):
+    page = visit("#WY", viewport={"width": 700, "height": 900})
+    page.evaluate("""() => { for (let i = 0; i < 39; i++) document.getElementById('kPlus').click();
+        document.getElementById('btnGen').click(); }""")  # many small districts, so the brush covers whole ones
+    seats = shown(page)["k"]
+    assert seats > 10 and page.evaluate(IDLE)
+    page.click("#btnPaint")
+    box = stage_box(page)
+    page.mouse.move(box["x"] + 5, box["y"] + 5)
+    page.mouse.down()
+    for y in range(5, int(box["height"]), 12):  # paint the whole state with one district
+        for x in range(5, int(box["width"]), 12):
+            page.mouse.move(box["x"] + x, box["y"] + y)
+    page.mouse.up()
+    labels = shown(page)["labels"]
+    assert set(labels) == set(range(seats))
+    assert max(map(labels.count, range(seats))) > len(labels) / 3
+    assert_scorecard_is_true(page)
 
 
 def test_a_changed_official_map_gets_no_verdict_on_pieces(visit):
