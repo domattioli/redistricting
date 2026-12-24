@@ -265,7 +265,7 @@ def test_a_failed_state_leaves_the_others_usable(visit):
 # ---------------------------------------------------------------- slider
 
 
-@pytest.mark.parametrize("state", ["CO", "MI", "MD"])
+@pytest.mark.parametrize("state", ["CO", "MI", "VA", "NM"])
 def test_every_step_of_the_slider_is_whole_equal_and_counted(visit, state):
     page = visit("#" + state)
     slider = page.locator("#lcSlider")
