@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """The statistics of the mesh size study, fixed before the held-out run.
 
-    python research/mesh_size/analyse.py tuning.csv --plan            # the families A, B and D of plan.md, and the answers
-    python research/mesh_size/analyse.py tuning_price.csv --price     # family C
+    python research/mesh_size/analyse.py heldout.csv --plan --price-files heldout_price_*.csv   # plan.md, both answers
+    python research/mesh_size/analyse.py tuning.csv --set tuning --plan                         # without family C
+    python research/mesh_size/analyse.py tuning_price.csv --set tuning --price                  # family C alone
     python research/mesh_size/analyse.py tuning.csv --against metis/none [--methods ...] [--best-of 3]
+
+``--plan`` and ``--price`` check first that every method, state and seed of the set is there.
 
 The state is the unit of evidence: seeds are averaged inside a state first, then methods are compared state by state.
 For every method: the mean difference to ``--against`` over the states, a 95% bootstrap interval over states, a
@@ -21,10 +24,15 @@ from __future__ import annotations
 
 import argparse
 import csv
-from math import comb
+import sys
+from math import ceil, comb
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from research.mesh_size import run  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parent / "results"
 MATTERS = {"cost": 2.0, "pp_mean": 0.01, "counties_split": 1.0}  # percent, points, counties per state
@@ -32,23 +40,27 @@ HIGHER_IS_BETTER = {"cost": False, "pp_mean": True, "counties_split": False}
 DRAWS = 10_000
 
 CANDIDATES = ("elements-30/people+county", "cells/people")
-SWITCHES = {  # family B: the input that is switched on, the method with it and the method without it
-    "B1": ("population density", "elements-30/people", "elements-30/even"),
-    "B2": ("population density", "elements-100/people", "elements-100/even"),
-    "B3": ("population density", "elements-30/people+county", "elements-30/even+county"),
+SWITCHES = {  # family B: the choice that is tested, the method with it and the method without it
+    "B1": ("size rule", "elements-30/people", "elements-30/even"),
+    "B2": ("size rule", "elements-100/people", "elements-100/even"),
+    "B3": ("size rule", "elements-30/people+county", "elements-30/even+county"),
     "B4": ("county lines", "elements-30/people+county", "elements-30/people"),
     "B5": ("county lines", "elements-100/people+county", "elements-100/people"),
     "B6": ("gradation limit", "elements-30/people+county+gradation", "elements-30/people+county"),
-    "B7": ("population density", "cells/people", "cells/none"),
+    "B7": ("pull of a cell", "cells/people", "cells/none"),
     "B8": ("direction of county lines", "cells/people+direction", "cells/people"),
 }
+CLAIMS = {"county lines": ("C1",), "size rule": ("C2 -", "C2 county")}  # the tests of family C that each choice needs
 FAMILIES = {  # name -> list of (label, method, baseline, stage)
     "A": [("A", m, b, "pol") for m in CANDIDATES for b in ("metis/none", "page/none")],
     "B": [(label, on, off, stage) for stage in ("fin", "pol") for label, (_, on, off) in SWITCHES.items()],
     "D": [("D", "rough/none", "metis/none", "pol")],
     "quick maps": [("Q", m, b, "des") for m in CANDIDATES for b in ("metis/none", "metis-county/none")],
 }
-PRICE_MARGIN = 5.0  # percent, family C
+PRICE_MATTERS = 3.0  # percent, for every test of family C
+PRICES = ("price_per_district", "price_strict")  # a verdict of family C needs the same answer from both
+EQUAL_TIME = 1.25  # a method that needs more than this many times the seconds of a baseline meets the best of more starts
+MAY_BE_DROPPED = ("rcb/none", "random/none", "elements-30/people+county+gradation", "cells/people+direction")  # in this order
 
 
 def read(paths) -> dict:
@@ -75,16 +87,20 @@ def best_of(rows: list, column: str, starts: int, stage: str = "pol") -> float:
     return float(np.dot(chance, [float(r[column]) for r in ordered]))
 
 
-def differences(a: dict, b: dict, measure: str, stage: str, starts: int | None = None) -> tuple[list, np.ndarray]:
-    """State by state: method ``a`` minus method ``b``. Only states that both have, with the same seeds."""
+def differences(a: dict, b: dict, measure: str, stage: str, starts: int | None = None,
+                starts_b: int | None = None) -> tuple[list, np.ndarray]:
+    """State by state: method ``a`` minus method ``b``. Only states that both have, with the same seeds.
+
+    With ``starts`` both keep the best of that many starts; ``starts_b`` gives ``b`` another number.
+    """
     states = sorted(set(a) & set(b))
     column = f"{stage}_{measure}"
     out = []
     for st in states:
         if {r["seed"] for r in a[st]} != {r["seed"] for r in b[st]}:
             raise ValueError(f"{st}: the two methods have different seeds")
-        x, y = (seed_mean(rows, column) if starts is None else best_of(rows, column, starts, stage)
-                for rows in (a[st], b[st]))
+        x, y = (seed_mean(rows, column) if n is None else best_of(rows, column, n, stage)
+                for rows, n in ((a[st], starts), (b[st], starts_b or starts)))
         out.append(100 * np.log(x / y) if measure == "cost" else x - y)
     return states, np.array(out)
 
@@ -135,6 +151,36 @@ def failures(data: dict) -> dict:
     return out
 
 
+def expected(which: str) -> dict:
+    """state -> the seeds that every method must have in the file."""
+    if which == "tuning":
+        return {st: list(range(8)) for st in run.TUNING}
+    seeds = run.seeds_of(run.HELDOUT_SEEDS)
+    return {st: run.seeds_for(st, seeds, True) for st in run.heldout_states()}
+
+
+def usable(data: dict, seeds: dict | None = None, names=None) -> tuple[dict, list[str]]:
+    """The results that may be compared, and what was left out.
+
+    A state counts as a failure of a method when a finished map is broken, or when a line is missing. One such state is
+    left out for that method. With more than one the method is dropped. ``seeds`` is ``expected()`` for ``names``.
+    """
+    broken, out, notes = failures(data), {}, []
+    for name in names or data:
+        states = data.get(name, {})
+        lost = [st for st in seeds or {} if sorted(int(r["seed"]) for r in states.get(st, [])) != seeds[st]]
+        bad = sorted({*lost, *broken.get(name, [])})
+        why = "; ".join(f"{what}: {'all states' if len(where) == len(seeds or {}) else ', '.join(where)}" for what, where in
+                        (("broken maps", broken.get(name)), ("lines missing", lost)) if where)
+        if len(bad) > 1:
+            notes.append(f"{name}: DROPPED ({why})")
+            continue
+        if bad:
+            notes.append(f"{name}: {bad[0]} left out ({why})")
+        out[name] = {st: rows for st, rows in states.items() if st not in bad}
+    return out, notes
+
+
 def family(data: dict, tests: list, measure: str, starts: int | None = None) -> list[dict]:
     """One row per test (label, method, baseline, stage). Holm's correction runs over all of them."""
     rows = []
@@ -144,7 +190,7 @@ def family(data: dict, tests: list, measure: str, starts: int | None = None) -> 
         states, d = differences(data[name], data[against], measure, stage, starts)
         low, high = interval(d)
         rows.append({"label": label, "method": name, "against": against, "stage": stage, "states": len(states),
-                     "mean": float(d.mean()), "low": low, "high": high,
+                     "mean": float(d.mean()), "median": float(np.median(d)), "low": low, "high": high,
                      "p": sign_flip(d), "wins": int(np.sum(d > 0 if HIGHER_IS_BETTER[measure] else d < 0))})
     for row, p in zip(rows, holm([r["p"] for r in rows])):
         row["p_holm"] = p
@@ -156,86 +202,170 @@ def compare(data: dict, methods: list, against: str, measure: str, stage: str, s
     return family(data, [("", m, against, stage) for m in methods], measure, starts)
 
 
-def question_2(data: dict) -> str:
-    """The answer to "does a mesh help to draw districts?" by the rules of plan.md."""
-    cost, shape, split = (family(data, FAMILIES["A"], m) for m in ("cost", "pp_mean", "counties_split"))
-    of = {m: [i for i, r in enumerate(cost) if r["method"] == m] for m in CANDIDATES}
-    for m, at in of.items():
-        if all(cost[i]["verdict"] == "better" and shape[i]["verdict"] != "worse" and split[i]["verdict"] != "worse" for i in at):
-            return f"yes: {m}"
-    quick = family(data, FAMILIES["quick maps"], "cost")
+def seconds(rows: list, stage: str) -> float:
+    """CPU seconds of one finished start. The state page's solver has all its seconds in ``pol``."""
+    return sum(float(r[f"{part}_seconds"] or 0) for r in rows for part in ("raw", "fin", stage)) / len(rows)
+
+
+def same_time(data: dict, name: str, against: str, stage: str) -> dict:
+    """``name`` against a baseline that gets at least the same seconds, and without the state that helps ``name`` most.
+
+    ``ratio`` is the ratio of the seconds per finished start, summed over the states. Up to ``EQUAL_TIME`` both have one
+    start. Above it the baseline keeps the best of as many starts as the ratio, rounded up. ``worst`` is the mean
+    difference in cost when the one state is left out that makes it largest; the gain is ``firm`` when even that is at
+    least the size that matters.
+    """
+    a, b = data[name], data[against]
+    states = sorted(set(a) & set(b))
+    ratio = sum(seconds(a[st], stage) for st in states) / sum(seconds(b[st], stage) for st in states)
+    n = 1 if ratio <= EQUAL_TIME else ceil(ratio)
+    out = {"method": name, "against": against, "stage": stage, "ratio": ratio, "starts": n, "firm": False}
+    if n > min(len(b[st]) for st in states):
+        return out  # more starts than the run has: a gain cannot be shown
+    d = differences(a, b, "cost", stage, 1, n)[1]
+    worst = float((d.sum() - d.min()) / (len(d) - 1))
+    return out | {"mean": float(d.mean()), "median": float(np.median(d)), "worst": worst, "firm": worst <= -MATTERS["cost"]}
+
+
+def answer(data: dict, name: str) -> str:
+    """Is a start from a mesh better in the family ``name``? By the rules of plan.md: yes, no, not shown or not tested."""
+    tests = FAMILIES[name]
+    cost, shape, split = (family(data, tests, m) for m in ("cost", "pp_mean", "counties_split"))
+    won, lost, untested = [], [], []
     for m in CANDIDATES:
-        if all(r["verdict"] == "better" for r in quick if r["method"] == m):
-            return f"only for quick maps: {m}"
-    if all(any(cost[i]["verdict"] in ("worse", "too small to matter") for i in at) for at in of.values()):
+        at = [i for i, r in enumerate(cost) if r["method"] == m]
+        if len(at) < sum(test[1] == m for test in tests):
+            untested.append(m)
+        elif all(cost[i]["verdict"] == "better" and shape[i]["verdict"] != "worse" and split[i]["verdict"] != "worse"
+                 and same_time(data, m, cost[i]["against"], cost[i]["stage"])["firm"] for i in at):
+            won.append(m)
+        elif any(cost[i]["verdict"] in ("worse", "too small to matter") for i in at):
+            lost.append(m)
+    if won:
+        return "yes: " + ", ".join(won)
+    if len(untested) == len(CANDIDATES):
+        return "not tested"
+    if len(lost) == len(CANDIDATES):
         return "no"
-    return "not shown"
+    return "not shown" + (f" (not tested: {', '.join(untested)})" if untested else "")
+
+
+def question_2(data: dict) -> str:
+    """The answer to "are districts better when they start from a mesh?" by the rules of plan.md."""
+    finished, quick = answer(data, "A"), answer(data, "quick maps")
+    if not finished.startswith("yes") and quick.startswith("yes"):
+        return quick.replace("yes", "only for quick maps", 1)
+    return finished
 
 
 def question_1(data: dict, price: list | None = None) -> dict:
-    """input -> verdict by the rules of plan.md. ``price`` holds the rows of ``price_tests``."""
+    """choice -> verdict by the rules of plan.md. ``price`` holds the rows of ``price_tests``."""
     rows, out = family(data, FAMILIES["B"], "cost"), {}
-    claim = {r["label"]: r for r in price or []}
     for name in dict.fromkeys(what for what, _, _ in SWITCHES.values()):
         mine = [r for r in rows if SWITCHES[r["label"]][0] == name]
         pol, fin = ([r["verdict"] for r in mine if r["stage"] == s] for s in ("pol", "fin"))
-        equal = [r for label, r in claim.items() if label.startswith("C2")]
-        if not mine:
-            out[name] = "not tested"
-        elif "better" in pol:
+        claims = [r for r in price or [] if r["label"] in CLAIMS.get(name, ())]
+        harm = {f"{r['label']} at {r['stage']}" for r in mine if r["verdict"] == "worse"}
+        if name == "county lines":  # for the size rule there is no "wrong" direction, only a difference
+            harm |= {r["label"] for r in claims if r["verdict"] == "matters" and r["mean"] > 0}
+        if "better" in pol:
             out[name] = "sets the finished districts"
-        elif ("better" in fin or name == "county lines" and claim.get("C1", {}).get("high", 0) < 0
-              or name == "population density" and any(r["low"] > PRICE_MARGIN or r["high"] < -PRICE_MARGIN for r in equal)):
+        elif any(r["verdict"] == "matters" and r["label"] not in harm for r in claims):
             out[name] = "sets the mesh only"
-        elif all(v == "too small to matter" for v in pol) and (
-                name != "population density" or equal and all(r["holds"] for r in equal)):
+        elif "better" in fin:
+            out[name] = "gives a better balanced start only"
+        elif len(pol) < sum(what == name for what, _, _ in SWITCHES.values()):
+            out[name] = "not tested"
+        elif (all(v == "too small to matter" for v in pol) and len(claims) == len(CLAIMS.get(name, ()))
+              and all(r["verdict"] == "no difference that matters" for r in claims)):
             out[name] = "does not matter"
         else:
             out[name] = "not shown"
-        if "worse" in pol + fin:
-            out[name] += ", and it does harm in " + " and ".join(
-                sorted({f"{r['label']} at {r['stage']}" for r in mine if r["verdict"] == "worse"}))
+        if harm:
+            out[name] += ", and it does harm in " + " and ".join(sorted(harm))
     return out
 
 
-def price_tests(paths) -> list[dict]:
-    """Family C, from the output of ``theory_checks.py price``: 100 * log(price ratio), state by state."""
+def price_verdict(mean: float, low: float, high: float, p: float) -> str:
+    """One size for every test of family C, for a difference and for no difference. ``p`` is corrected."""
+    if p < 0.05 and (low > 0 or high < 0) and abs(mean) >= PRICE_MATTERS:
+        return "matters"
+    return "no difference that matters" if -PRICE_MATTERS < low and high < PRICE_MATTERS else "unclear"
+
+
+def price_tests(paths, states) -> list[dict]:
+    """Family C, from the output of ``theory_checks.py price``: 100 * log(price ratio), state by state.
+
+    The rows with C are the tests of plan.md, the rows with S are side results that change no verdict. Holm's correction
+    runs over the tests, and over the side results on their own. The verdict of a row is the one that both measures in
+    ``PRICES`` give, in the same direction, and "unclear" when they differ.
+    """
     table: dict = {}
     for path in paths:
         with Path(path).open(newline="", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 table[r["state"], int(r["elements_per_district"]), r["size"], r["not_crossed"]] = r
-    states = sorted({key[0] for key in table})
+    found = {key[0] for key in table}
+    if found != set(states):
+        raise SystemExit(f"the price files are without {', '.join(sorted(set(states) - found)) or 'no state'}, and have "
+                         f"{', '.join(sorted(found - set(states))) or 'no state'} too many")
 
-    def row(label, measure, a, b, holds):
-        d = np.array([100 * np.log(float(table[(st, *a)][measure]) / float(table[(st, *b)][measure])) for st in states])
-        low, high = interval(d)
-        return {"label": label, "measure": measure, "a": a, "b": b, "states": len(states), "mean": float(d.mean()),
-                "low": low, "high": high, "holds": bool(holds(low, high))}
+    def measured(measure, a, b):
+        d = np.array([100 * np.log(float(table[(st, *a)][measure]) / float(table[(st, *b)][measure])) for st in sorted(states)])
+        known = d[~np.isnan(d)]  # price_strict is empty for a state where no square could be measured
+        out = {"states": len(known), "lost": len(d) - len(known), "p": 1.0} | dict.fromkeys(("mean", "median", "low", "high"), np.nan)
+        if len(known) > 1:
+            low, high = interval(known)
+            out |= {"mean": float(known.mean()), "median": float(np.median(known)), "low": low, "high": high, "p": sign_flip(known)}
+        return out
 
-    def below(low, high):
-        return high < 0
+    def rows(pairs):
+        out = [{"label": label, "of": {m: measured(m, a, b) for m in (*PRICES, "price")}} for label, a, b in pairs]
+        for m in PRICES:
+            for r, p in zip(out, holm([r["of"][m]["p"] for r in out])):
+                x = r["of"][m]
+                x.update(p_holm=p, verdict=price_verdict(x["mean"], x["low"], x["high"], p) if x["lost"] <= 1 else "unclear")
+        for r in out:
+            one, two = (r["of"][m] for m in PRICES)
+            same = one["verdict"] == two["verdict"] and (one["verdict"] != "matters" or one["mean"] * two["mean"] > 0)
+            r.update(mean=one["mean"], verdict=one["verdict"] if same else "unclear")
+        return out
 
-    def inside(low, high):
-        return -PRICE_MARGIN < low and high < PRICE_MARGIN
+    def county(m, size):
+        return (m, size, "county"), (m, size, "-")
 
-    out = [row("C1", "price_per_district", (30, "even+cap", "county"), (30, "even+cap", "-"), below)]
-    out += [row(f"C2 {m} {line}", "price_per_district", (m, "even+cap", line), (m, "people", line), inside)
-            for m in (30, 100) for line in ("-", "county")]
-    out += [row("C3 county", "price", (30, "even+cap", "county"), (30, "even+cap", "-"), below),
-            row("C3 size", "price", (100, "even+cap", "-"), (100, "people", "-"), below)]
-    return out
+    def against_people(m, size, line):
+        return (m, size, line), (m, "people", line)
+
+    cap, blind = "even+cap", "people, border lengths ignored"
+    return rows([("C1", *county(30, "people")), ("C2 -", *against_people(100, cap, "-")),
+                 ("C2 county", *against_people(100, cap, "county")), ("C3", *against_people(30, blind, "-"))]) + rows(
+        [("S C1 at 100", *county(100, "people")), ("S C1 even+cap", *county(30, cap)),
+         ("S C2 at 30 -", *against_people(30, cap, "-")), ("S C2 at 30 county", *against_people(30, cap, "county")),
+         ("S C3 county", *against_people(30, blind, "county")), ("S C3 at 100", *against_people(100, blind, "-"))]
+        + [(f"S no limit {m} {line}", *against_people(m, "even", line)) for m in (30, 100) for line in ("-", "county")])
+
+
+def show_price(rows: list) -> None:
+    print("\nfamily C, 100 * log(price ratio)")
+    for r in rows:
+        print(f"  {r['label']}: {r['verdict']}")
+        for measure, x in r["of"].items():
+            print(f"    {measure:19s} {x['mean']:+7.2f}  [{x['low']:+.2f}, {x['high']:+.2f}]  median {x['median']:+.2f}  "
+                  f"{x['states']} states" + (f"  p {x['p_holm']:.3f}  {x['verdict']}" if measure in PRICES else "  (no verdict)"))
 
 
 def show(r: dict) -> str:
     return (f"  {r['label']:3s} {r['method']:36s} {r['against']:36s} {r['stage']}  {r['mean']:+8.3f}  "
-            f"[{r['low']:+.3f}, {r['high']:+.3f}]  p {r['p_holm']:.3f}  better in {r['wins']}/{r['states']}  {r['verdict']}")
+            f"median {r['median']:+8.3f}  [{r['low']:+.3f}, {r['high']:+.3f}]  p {r['p_holm']:.3f}  better in {r['wins']}/{r['states']}  {r['verdict']}")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+", help="files in research/mesh_size/results/")
     ap.add_argument("--plan", action="store_true", help="the comparisons of plan.md")
+    ap.add_argument("--set", choices=["heldout", "tuning"], default="heldout", help="the states and seeds that must be there")
+    ap.add_argument("--price-files", nargs="+", default=[], help="with --plan: the files of family C, for question 1")
     ap.add_argument("--drop", default="", help="methods that the stop rule of plan.md has dropped, with commas between them")
     ap.add_argument("--price", action="store_true", help="family C; the files come from theory_checks.py price")
     ap.add_argument("--against", help="the baseline, for example metis/none")
@@ -246,27 +376,43 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.plan + a.price + bool(a.against) != 1:
         ap.error("give one of --plan, --price and --against")
-    paths = [RESULTS / f for f in a.files]
+    paths, seeds = [RESULTS / f for f in a.files], expected(a.set)
     if a.price:
-        for r in price_tests(paths):
-            print(f"  {r['label']:14s} {r['measure']:19s} {r['mean']:+7.2f}  [{r['low']:+.2f}, {r['high']:+.2f}]  "
-                  f"{r['states']} states  {'holds' if r['holds'] else 'does not hold'}")
+        show_price(price_tests(paths, seeds))
         return
-    data = {m: states for m, states in read(paths).items() if m not in a.drop.split(",")}
-    broken = failures(data)
-    for name, states in broken.items():
-        print(f"{name}: broken maps in {', '.join(states)}; " + ("DROPPED" if len(states) > 1 else "state left out"))
-        for st in states:
-            del data[name][st]
+    gone = a.drop.split(",") if a.drop else []
+    if set(gone) - set(MAY_BE_DROPPED):
+        ap.error(f"the stop rule can drop only {', '.join(MAY_BE_DROPPED)}")
     if a.plan:
+        data, notes = usable(read(paths), seeds, [m for m in run.HELDOUT if m not in gone])
+        print("\n".join([*(f"{m}: DROPPED (stop rule)" for m in gone), *notes]) or "no line is missing, no map is broken")
         for name, tests in FAMILIES.items():
             for measure in a.measures.split(","):
                 print(f"\nfamily {name}, {measure}")
                 for r in family(data, tests, measure, a.best_of):
                     print(show(r))
-        print("\nquestion 1 (without family C):", question_1(data))
+        print("\ncost when the baseline gets the same seconds")
+        for _, m, against, stage in FAMILIES["A"] + FAMILIES["quick maps"]:
+            if m in data and against in data:
+                r = same_time(data, m, against, stage)
+                print(f"      {m:36s} {against:36s} {stage}  {r['ratio']:.2f} times the seconds, against the best of {r['starts']}: "
+                      + (f"{r['mean']:+.3f}, median {r['median']:+.3f}, without its best state {r['worst']:+.3f}" if "mean" in r
+                         else "the run has too few seeds"))
+        price = price_tests([RESULTS / f for f in a.price_files], seeds) if a.price_files else None
+        if price:
+            show_price(price)
+        print("\nquestion 1" + (":" if price else " (without family C):"))
+        for choice, says in question_1(data, price).items():
+            print(f"  {choice}: {says}")
+            if choice == "size rule" and price:  # plan.md has no claim for 30 elements, but the result must be named
+                print("    with 30 elements per district:", "; ".join(
+                    f"{r['label'][11:].replace('-', 'no lines')} {r['mean']:+.1f}%, {r['verdict']}"
+                    for r in price if r["label"].startswith("S C2 at 30")))
+        print("faster, for quick maps:", answer(data, "quick maps"))
         print("question 2:", question_2(data))
         return
+    data, notes = usable({m: states for m, states in read(paths).items() if m not in gone})
+    print("\n".join(notes))
     names = a.methods.split(",") if a.methods else [m for m in data if m != a.against]
     for stage in a.stages.split(","):
         for measure in a.measures.split(","):
