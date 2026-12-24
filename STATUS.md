@@ -23,6 +23,7 @@
 - Compactness in the draw tool is a raster estimate (640 px); compare columns within the tool, not against the Python audit.
 - Results are single-seed; multi-seed runs are pending.
 - Election data vintage: 2016 and 2020 are sub-county estimates on 2010 geography carried to 2020 block groups; 2024 is a county-level swing applied to the 2020 pattern, not precinct data.
+- "Contiguous" counts listed links across water. Of the 435 stored state districts, 126 need at least one, because islands or river banks are cut off on the Census borders; over land alone they are not in one piece.
 - Official districts are assigned to block groups by centre point, so the official map looks less equal than it is on these units: 0.6% off on average, up to 3.1% (New York), and in 22 of 44 states not in one piece. Checked in Illinois, New Mexico, Colorado and Arizona: the breaks come from the units, not from the official maps.
 
 ## Negative result

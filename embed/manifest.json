@@ -186,7 +186,7 @@
     {
       "id": "regions",
       "title": "Re-draw the states",
-      "description": "Press once and get 50 new states with nearly equal people, each in one piece; or choose 2 to 60 states, add land, and compare with the Census regions.",
+      "description": "Press once and get 50 new states with nearly equal people, each in one piece over land or listed water links; or choose 2 to 60 states, add land, and compare with the Census regions.",
       "entry": "site/regions/index.html",
       "data": {
         "base_relative_to_entry": "../data/",

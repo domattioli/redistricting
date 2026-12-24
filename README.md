@@ -26,7 +26,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 **3. Draw your own** ([`site/draw/index.html`](site/draw/index.html)). Segment-Anything-style drawing: click a block group and a district grows from it. Then hand off with Finish my map, Improve my map or Solve from my seeds, and compare your plan to the official map on a scorecard.
 
-**4. Re-draw the states** ([`site/regions/index.html`](site/regions/index.html)). Press once and get 50 new states with nearly equal people, each in one piece. Choose 2 to 60 states, add land, compare with the Census regions.
+**4. Re-draw the states** ([`site/regions/index.html`](site/regions/index.html)). Press once and get 50 new states with nearly equal people, each in one piece over land or listed water links. Choose 2 to 60 states, add land, compare with the Census regions.
 
 ## How it works
 
@@ -34,7 +34,7 @@ Block-group adjacency graph, then a recursive coordinate bisection (RCB) seed, t
 
 ## What "fair" means here
 
-Equal population, contiguous, compact and county-respecting. No party, race or incumbent data enters the solver. Race data may be used to measure finished plans, never to draw or choose them. Voting Rights Act compliance and communities of interest are out of scope.
+Equal population, contiguous, compact and county-respecting. Contiguous means in one piece over shared borders of block groups, plus listed links across water where land is cut off, such as islands. No party, race or incumbent data enters the solver. Race data may be used to measure finished plans, never to draw or choose them. Voting Rights Act compliance and communities of interest are out of scope.
 
 ## Data
 
