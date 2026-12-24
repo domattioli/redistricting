@@ -268,6 +268,18 @@ def test_stop_works_at_once_in_the_largest_state(visit):  # noqa: F811
     assert page.evaluate("S.sol") is None and page.is_enabled("#quick")
 
 
+def test_no_message_about_a_map_that_is_gone(visit):  # noqa: F811
+    page = visit("draw/?state=RI")
+    page.evaluate("S.labels.set(S.officialLabels); S.colors = S.colors.map((_, j) => j); refreshAll(); say('about this map')")
+    assert page.inner_text("#dlist").count("1 split county") == 2
+    page.click("[data-rm='1']")
+    assert page.inner_text("#msg") == "District 2 removed." and page.inner_text("#dcount").lower() == "1 of 2"
+    page.click("#undo")
+    assert page.inner_text("#msg") == "Undone." and page.inner_text("#dcount").lower() == "2 of 2"
+    page.click("#reset")
+    assert page.inner_text("#msg") == "All cleared. Undo brings your map back."
+
+
 def test_people_left_out_are_counted_after_the_last_district(visit):  # noqa: F811
     """The last district fills one free area; another one, too large to call small, stays free."""
     page = visit("draw/?state=OH")

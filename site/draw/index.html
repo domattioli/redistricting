@@ -2692,12 +2692,12 @@ function undo() {
   if (S.running) return;
   if (S.prop) { const h = S.prop.past && S.prop.past.pop(); if (h) { S.prop.wps = h.wps; S.prop.negs = h.negs; recompute(); say('Last point undone.'); } else { S.prop = null; say('Proposal removed.'); } refreshAll(); return; }
   const s = S.undo.pop(); if (!s) return;
-  S.labels = s.labels; S.colors = s.colors; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; setView('mine', true); refreshAll();
+  S.labels = s.labels; S.colors = s.colors; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; setView('mine', true); refreshAll(); say('Undone.');
 }
 function removeSlot(j) {
   if (S.running) return; pushUndo();
   for (let i = 0; i < S.prep.n; i++) if (S.labels[i] === j) S.labels[i] = -1;
-  S.colors[j] = -1; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; if (S.view === 'sol') setView('mine', true); refreshAll();
+  S.colors[j] = -1; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; if (S.view === 'sol') setView('mine', true); refreshAll(); say('District ' + (j + 1) + ' removed.');
 }
 
 /* ---------------- side panels ---------------- */
@@ -2724,7 +2724,7 @@ function refreshSide() {
     rows.push(`<div class="row"><div class="sw" style="background:rgb(${c})">${j + 1}</div>
       <div class="l1"><span class="num">${fmtInt(st.pops[j])} <span class="badge ${ok ? 'ok' : 'bad'}">${fmtPct(st.devPct[j])}</span></span><button class="x" data-rm="${j}" aria-label="Remove district ${j + 1}">✕</button></div>
       <div class="bar">${barHTML(st.pops[j], S.ideal, S.tol, ok)}</div>
-      <div class="l2"><span>${st.countyCuts[j]} split counties</span><span>PP ${isNaN(st.pp[j]) ? '–' : st.pp[j].toFixed(2)}</span><span>${leanHTML(st.share[j])}</span>${st.pieces[j] > 1 ? '<span class="badge bad">' + st.pieces[j] + ' pieces</span>' : ''}</div></div>`);
+      <div class="l2"><span>${st.countyCuts[j]} split count${st.countyCuts[j] === 1 ? 'y' : 'ies'}</span><span>PP ${isNaN(st.pp[j]) ? '–' : st.pp[j].toFixed(2)}</span><span>${leanHTML(st.share[j])}</span>${st.pieces[j] > 1 ? '<span class="badge bad">' + st.pieces[j] + ' pieces</span>' : ''}</div></div>`);
   }
   $('dlist').innerHTML = rows.join('') || '<div class="hint" style="margin:0">No districts yet.</div>';
   $('dlist').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removeSlot(+b.dataset.rm));
@@ -2894,7 +2894,7 @@ function renumber(lab, colF, trails) {
 const solverOpts = () => ({ budgetMs: 40, countyWeight: 0.5, tol: S.tol });
 function finish() { try { runGen(DX.finishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { nudgeFrac: budgetFrac() })), 'finish'); } catch (e) { say(e.message); } }
 function improve() { try { runGen(DX.improveFullGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { budgetFrac: budgetFrac() })), 'improve'); } catch (e) { say(e.message); } }
-function randseed() { const sd = (Math.random() * 4294967296) >>> 0; say('Random seed ' + sd + '.'); runGen(DX.polishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { randomSeed: sd })), 'randseed'); }
+function randseed() { const sd = (Math.random() * 4294967296) >>> 0; say('Random seed ' + sd + '.'); log('random seed ' + sd + ': the same seed gives the same map'); runGen(DX.polishGen(S.pprep, S.data, S.labels, S.k, Object.assign(solverOpts(), { randomSeed: sd })), 'randseed'); }
 function polish() { runGen(DX.polishGen(S.pprep, S.data, S.labels, S.k, solverOpts()), 'polish'); }
 
 /* ---------------- pointer handling ---------------- */
@@ -3074,7 +3074,7 @@ function wire() {
   $('improve').onclick = improve; $('budget').oninput = e => { $('budgetv').textContent = e.target.value + '%'; };
   $('tol').onchange = e => { S.tol = +e.target.value; S.stats.sol = S.sol ? statsFor(S.sol.labels, S.k) : null; refreshAll(); };
   $('el').onchange = e => { S.el = e.target.value; S.stats.off = null; if (S.sol) S.stats.sol = statsFor(S.sol.labels, S.k); refreshAll(); };
-  $('undo').onclick = undo; $('reset').onclick = () => { if (S.running) return; pushUndo(); S.labels.fill(-1); S.colors.fill(-1); S.prop = null; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; setView('mine', true); refreshAll(); };
+  $('undo').onclick = undo; $('reset').onclick = () => { if (S.running) return; pushUndo(); S.labels.fill(-1); S.colors.fill(-1); S.prop = null; S.sol = null; $('v-sol').disabled = true; $('s-sol').disabled = true; setView('mine', true); refreshAll(); say('All cleared. Undo brings your map back.'); };
   $('accept').onclick = accept; $('cancel').onclick = () => { if (S.running) return; S.prop = null; refreshAll(); };
   $('finish').onclick = finish; $('polish').onclick = polish; $('randseed').onclick = $('quick').onclick = randseed; $('stop').onclick = () => { S.cancel = true; };
   $('v-mine').onclick = () => setView('mine'); $('v-sol').onclick = () => setView('sol'); $('v-off').onclick = () => setView('off');
