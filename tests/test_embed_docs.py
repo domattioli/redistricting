@@ -114,7 +114,7 @@ def until(page, test):
 
 @pytest.mark.parametrize("path, ready, data", [
     ("", "document.readyState === 'complete'", []),
-    ("fair-lines/#WY", "document.getElementById('loading').hidden", ["data/us.json", "data/WY.json"]),
+    ("fair-lines/#WY", "document.getElementById('loading').hidden", ["data/us.json", "data/WY.json", "data/graphs/WY.json", "data/shapes/WY.json"]),
     ("draw/", "window.__ready === true", []),
     ("draw/?state=WY", "window.__ready === true", ["data/WY.json", "data/layers/WY.json"]),
     ("regions/", "window.__ready === true", []),

@@ -20,6 +20,8 @@ import pytest
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from recount import read, recount
+
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 MOUNT = "/projects/redistricting/"
@@ -266,7 +268,8 @@ def test_fair_lines_opens_the_state_in_the_link(visit, state):
     assert page.text_content("#kOut").split()[0] == str(d["seats"])
     shown = measure(d["plan"], state, d["seats"])
     assert page.text_content("#kvDev").split("%")[0] == f"{shown['deviation']:.2f}"
-    assert page.text_content("#kvContig") == "yes"
+    whole = recount(state, d["plan"], country=read(state))["all_in_one_piece"]
+    assert page.text_content("#kvContig") == ("yes" if whole else "no")
     assert page.problems == []
 
 
@@ -321,12 +324,15 @@ def test_fair_lines_solve_is_balanced_contiguous_and_repeatable(visit, state):
     seats = state_data(state)["seats"]
     first = solve(page, 1_000_000)
     found = measure(first["labels"], state, seats)
-    assert first["k"] == found["pieces"] == seats
+    assert first["k"] == seats
     assert found["deviation"] < 0.5
     # The scorecard shows the numbers of this very map.
     assert page.text_content("#kvDev").split("%")[0] == f"{found['deviation']:.2f}"
     assert page.text_content("#kvCty") == str(found["split"])
-    assert page.text_content("#kvCut") == f"{found['cut']:.1f}%"
+    # In one piece on the real borders, and the length of those borders.
+    real = recount(state, first["labels"], country=read(state))
+    assert real["all_in_one_piece"], real["pieces"]
+    assert page.text_content("#kvCut") == f"{real['border_cut_km']:,.0f} km"
     # The same start gives the same map; another start gives another map.
     assert solve(page, 1_000_000)["labels"] == first["labels"]
     if state == "NM":
@@ -358,7 +364,8 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     numbers = measure(middle, "NM", 3)
     text = page.text_content("#lcOut")
     assert text.startswith(f"{100 * moved:.1f}% of people")
-    assert f"{numbers['cut']:.1f}% of neighbour links cut" in text
+    border = recount("NM", middle, country=read("NM"))["border_cut_km"]
+    assert f"{border:,.0f} km of borders between districts" in text
     assert f"worst population gap {numbers['deviation']:.2f}%" in text
     assert page.problems == []
 
