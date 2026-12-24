@@ -8,7 +8,7 @@ site/
   fair-lines/index.html state solver + borderless US   (uses a Blob Web Worker)
   draw/index.html       draw your own districts
   regions/index.html    re-draw the states             (self-contained, no data fetch)
-  data/                 shared JSON, 39.3 MB: <ST>.json x51, national.json, us.json, us_sizefn.json,
+  data/                 shared JSON, 39.3 MB: <ST>.json x50, national.json, us.json, us_sizefn.json,
                         layers/<ST>.json (draw), regions/<ST>.json (draw)
   img/                  screenshots
 ```

@@ -1,4 +1,6 @@
+<html lang="en">
 <meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load) or ?data-base=, default ../data/ */var __RD_DATA_BASE=(function(){var b=window.REDISTRICTING_DATA_BASE;try{var q=new URLSearchParams(location.search).get("data-base");if(q)b=q}catch(e){}b=b||"../data/";return /\/$/.test(b)?b:b+"/"})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fair Lines</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -369,7 +371,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <p class="lc-read" id="lcOut" aria-live="polite">Slide toward the official map to see the districts morph.</p>
         <p class="lc-sentence" id="lcSentence" aria-live="polite"></p>
         <svg id="lcPlot" class="lcplot" viewBox="0 0 400 232" role="img" aria-label="Compactness and population gap against the share of people moved" hidden></svg>
-        <p class="hint" style="margin:0;font-size:12px">Method: centres move from the official map toward the fair map; populations rebalance at each step. This is not the fewest possible moves. Official districts here are within about 2% of equal. Dashed lines are official districts.</p>
+        <p class="hint" style="margin:0;font-size:12px">Method: centres move from the official map toward the fair map; populations rebalance at each step. This is not the fewest possible moves. Official districts are built here from whole block groups, so they are up to about 3% from equal. Dashed lines are official districts.</p>
       </div>
       <div class="toolbar">
         <button class="btn" id="btnDrag" aria-pressed="false">Move centres</button>
@@ -2213,15 +2215,19 @@ async function loadState(abbr) {
   if (!cache[abbr]) { const r = await fetch(`${__RD_DATA_BASE}${abbr}.json`); if (!r.ok) throw new Error(`Could not load data for ${abbr} (HTTP ${r.status}).`); cache[abbr] = await r.json(); }
   return cache[abbr];
 }
+let openCount = 0;   // counts the calls below, so that a slow download cannot replace a state chosen after it
 async function openState(abbr, scroll) {
+  const call = ++openCount;
   stopRun(); setMode("view"); S.lcActive = false;
   $("loading").hidden = false; $("loading").textContent = `Loading ${S.us.states[abbr].name} block groups…`;
   $("stateTitle").textContent = S.us.states[abbr].name; $("statePick").value = abbr;
   if (scroll) $("lab").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   try { if (location.hash !== "#" + abbr) history.replaceState(null, "", "#" + abbr); } catch (e) {}
   let data;
-  try { data = await loadState(abbr); } catch (err) { $("loading").textContent = err.message; return; }
+  try { data = await loadState(abbr); } catch (err) { if (call === openCount) $("loading").textContent = err.message; return; }
   await new Promise(r => setTimeout(r, 20));
+  if (call !== openCount) return;
+  stopRun();                             // a solve of the previous state may have been started during the download
   S.lockCols = null; S.data = data; S.prep = DistrictEngine.prepare(data); sizeField(data); S.fair = Int32Array.from(data.plan);
   const ed = S.edited[abbr];
   S.k = ed ? ed.k : data.seats; S.labels = ed ? Int32Array.from(ed.labels) : Int32Array.from(S.fair);
@@ -2354,6 +2360,7 @@ function onDown(e) {
     painting = true; $("overlay").setPointerCapture(e.pointerId); paintAt(px, py); scheduleDraw(true); e.preventDefault();
   }
 }
+const FULL_PASSES = 2000;   // border swaps for a map that stays on screen, as in a full solve; the engine's 200 suit a live drag but can leave a gap over 20% (Virginia)
 let rebalBusy = false;
 function rebalanceNow() {
   if (rebalBusy) return; rebalBusy = true;
@@ -2394,7 +2401,7 @@ function onMove(e) {
   tip.style.left = Math.min(tx, r.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.min(ty, r.height - tip.offsetHeight - 6) + "px";
 }
 function onUp() {
-  if (drag !== null) { drag = null; $("stage").style.cursor = "grab"; const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined }); S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); commitEdit(); }
+  if (drag !== null) { drag = null; $("stage").style.cursor = "grab"; const out = DistrictEngine.rebalance(S.prep, S.k, S.centers, { v: S.rebalV || undefined, refinePasses: FULL_PASSES }); S.rebalV = out.v; S.labels = Int32Array.from(out.labels); draw(); commitEdit(); }
   if (painting) { painting = false; draw(); commitEdit(); }
 }
 
@@ -2632,14 +2639,14 @@ async function natSolve() {
   if (S.nn && S.nn.running) return;
   await setNatView("mos");
   let N; try { N = await ensureNational(); } catch (e) { return; }
-  if (!document.querySelector(".nation").classList.contains("mos")) return;
+  if (N.running || !document.querySelector(".nation").classList.contains("mos")) return;   // a second click may have started a solve during the download
   document.getElementById("natMosPanel").scrollIntoView({ block: "nearest", behavior: "auto" });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const start = randomCenters(N, NAT_K, makeRng(Date.now()));
   let worker;
   try { worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("engineSrc").textContent, "\n(", natWorkerMain.toString(), ")();"], { type: "text/javascript" }))); }
   catch (err) { $("natLog").textContent = "This browser can't start the background solver (" + err.message + ")."; return; }
-  N.worker = worker; N.freeLab = null; N.res = null; N.trail = []; N.centers = start; N.cols = null; N.tStart = performance.now();
+  N.worker = worker; N.last = null; N.freeLab = null; N.res = null; N.trail = []; N.centers = start; N.cols = null; N.tStart = performance.now();
   natSetRunning(true); $("natShowFree").disabled = true; $("natProgBar").style.width = "0%";
   N.lab = N.fairLab; $("natShowFair").setAttribute("aria-pressed", "true"); $("natShowFree").setAttribute("aria-pressed", "false"); $("natChip").textContent = "solving"; N.show = "fair";
   natUpdateScore(); natDraw();
@@ -2664,7 +2671,7 @@ async function natSolve() {
 function natStop() {
   const N = S.nn; if (!N || !N.running) return;
   const last = N.last; N.worker && N.worker.terminate(); N.worker = null;
-  if (!last) { natSetRunning(false); N.centers = null; natDraw(); $("natLog").textContent = "Stopped before the first map was ready."; return; }
+  if (!last) { natSetRunning(false); N.centers = null; setNatShow("fair"); $("natLog").textContent = "Stopped before the first map was ready."; return; }
   natFinish({ labels: last.labels, whole: last.whole, contiguous: last.contiguous, t: last.t }, true);
 }
 
@@ -2731,7 +2738,7 @@ function lcAt(t) {
     }
     let near = null, nd = 1e9;                                     // warm start from the closest finished step
     for (const [kk, vv] of L.vOf) if (Math.abs(kk - key) < nd) { nd = Math.abs(kk - key); near = vv; }
-    const out = DistrictEngine.rebalance(S.prep, L.k, c, { v: near || undefined });
+    const out = DistrictEngine.rebalance(S.prep, L.k, c, { v: near || undefined, refinePasses: FULL_PASSES });
     labels = out.labels; st = out.stats; v = out.v; L.vOf.set(key, v);
   }
   const r = { t, key, labels: Int32Array.from(labels), moved: lcMoved(labels), cut: 100 * st.cutEdgeFraction, gap: st.maxAbsDevPct, whole: st.allContiguous };

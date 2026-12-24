@@ -16,7 +16,7 @@ import numpy as np
 import shapely
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
-from scipy.spatial import Delaunay
+from scipy.spatial import Delaunay, QhullError
 
 __all__ = ["LAEA", "PopulationMesh", "build_population_mesh", "outline_polygon"]
 
@@ -61,13 +61,28 @@ class LAEA:
         return shapely.transform(geom, lambda xy: np.column_stack(self.forward(xy[:, 0], xy[:, 1])))
 
     def unproject_geom(self, geom):
-        return shapely.transform(geom, lambda xy: np.column_stack(self.inverse(xy[:, 0], xy[:, 1])))
+        """Lon/lat geometry, cut at the antimeridian so that every longitude is in [-180, 180] (RFC 7946, 3.1.9)."""
+        geo = shapely.transform(geom, lambda xy: np.column_stack(self.inverse(xy[:, 0], xy[:, 1])))
+        west, _, east, _ = shapely.bounds(geo)
+        if not (west < -180 or east > 180):
+            return geo
+        # inverse() is continuous across the antimeridian (the Aleutians come out at -187.5): shift each world copy back.
+        parts = []
+        for dx in (360, 0, -360):
+            piece = shapely.intersection(geo, shapely.box(-180 - dx, -90, 180 - dx, 90))
+            parts.append(shapely.transform(piece, lambda xy: np.column_stack([np.clip(xy[:, 0] + dx, -180, 180), xy[:, 1]])))
+        flat = shapely.get_parts(shapely.get_parts(parts))
+        return shapely.MultiPolygon([g for g in flat if g.area > 1e-12])  # no lines or rounding slivers on the cut
 
 
 def outline_polygon(polys) -> shapely.MultiPolygon:
-    """Shapely (Multi)Polygon from ``[[exterior, *holes], ...]`` lon/lat rings."""
+    """Shapely MultiPolygon from ``[[exterior, *holes], ...]`` lon/lat rings."""
     parts = [shapely.Polygon(p[0], p[1:]) for p in polys]
-    return shapely.make_valid(shapely.MultiPolygon(parts))
+    geom = shapely.make_valid(shapely.MultiPolygon(parts))
+    # make_valid turns a zero-width spike or collapsed ring (Delaware and Oregon in us-atlas) into a stray line,
+    # which would end up in the district geometry and count towards its perimeter: keep the areas only.
+    flat = shapely.get_parts(shapely.get_parts(geom))
+    return shapely.MultiPolygon([g for g in flat if g.geom_type == "Polygon"])
 
 
 @dataclass
@@ -107,6 +122,17 @@ def _dedupe(xy: np.ndarray, eps: float = 1e-3) -> np.ndarray:
     return xy
 
 
+def _triangulate(xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Delaunay triangles, plus links for units the triangulation leaves out, so that every unit has an edge."""
+    try:
+        tri = Delaunay(xy)
+    except QhullError:  # all units on one line: no triangles, neighbours along the line
+        d = xy - xy[0]
+        order = np.argsort(d @ d[np.argmax(np.sum(d ** 2, axis=1))], kind="stable")
+        return np.zeros((0, 3), int), np.column_stack([order[:-1], order[1:]])
+    return tri.simplices, tri.coplanar[:, [0, 2]]  # a unit within rounding of another: link it to that nearest one
+
+
 def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: float = 1.5) -> PopulationMesh:
     """Delaunay-triangulate units, drop edges leaving ``domain``, re-bridge components.
 
@@ -118,8 +144,8 @@ def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: floa
     if n < 3:
         e = np.array([[0, 1]]) if n == 2 else np.zeros((0, 2), int)
         return PopulationMesh(xy, np.asarray(pop), e, np.zeros((0, 2), int), np.zeros((0, 3), int), domain)
-    tri = Delaunay(xy).simplices
-    e = np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]]]), axis=1)
+    tri, links = _triangulate(xy)
+    e = np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]], links]), axis=1)
     e, inv = np.unique(e, axis=0, return_inverse=True)
     inv = inv.ravel()
 
@@ -152,7 +178,7 @@ def build_population_mesh(xy: np.ndarray, pop: np.ndarray, domain, snap_km: floa
             keep[idx] = True
             bridges.append(idx)
 
-    tri_ok = keep[inv.reshape(3, -1)].all(axis=0)
+    tri_ok = keep[inv[: 3 * len(tri)].reshape(3, -1)].all(axis=0)
     return PopulationMesh(
         xy=xy,
         pop=np.asarray(pop),

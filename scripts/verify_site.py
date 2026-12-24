@@ -9,6 +9,7 @@ Checks, with zero console errors and zero 4xx/failed requests:
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
 import functools, http.server, os, sys, threading
 from pathlib import Path
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +19,8 @@ PREFIX = "/projects/redistricting/"
 SANDBOX = "allow-scripts allow-same-origin"
 IFRAME = '<iframe src="{src}" title="{t}" width="100%" style="aspect-ratio:4/3;min-height:640px;border:0" loading="lazy" sandbox="' + SANDBOX + '" referrerpolicy="no-referrer"></iframe>'
 SHOTS = "--shots" in sys.argv
+# Google Fonts are external and optional: without them the pages fall back to system fonts
+FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
 fails = []
 
 
@@ -47,6 +50,25 @@ def serve(directory, prefix="/", cors=False):
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
 
+def watch(pg, errs):
+    """Collect in `errs` every console error, page error and failed request of a page and its frames.
+    Only a request to Google Fonts may fail."""
+    def font(url):
+        return urlsplit(url).hostname in FONT_HOSTS
+    pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and not font(m.location.get("url") or "") else None)
+    pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    pg.on("requestfailed", lambda r: errs.append("requestfailed: " + r.url) if not font(r.url) else None)
+    pg.on("response", lambda r: errs.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 and not font(r.url) else None)
+
+
+def solve(frame):
+    """Press "Draw it fresh" on fair-lines and wait for the last step. True if the page then ended the run."""
+    frame.click("#btnGen")
+    frame.wait_for_selector("#logList li.done", state="attached", timeout=180000)
+    frame.wait_for_timeout(500)
+    return "Stop" not in frame.inner_text("#btnGen")
+
+
 def main():
     all_reqs = []
     srv, origin = serve(SITE, PREFIX)
@@ -63,11 +85,7 @@ def main():
             if init:
                 pg.add_init_script(init)
             pg.on("request", lambda r: (pg.reqs.append(r.url), all_reqs.append(r.url)))
-            # Google Fonts are external; a blocked font request is not a site error
-            pg.on("console", lambda m: pg.errs.append(m.text) if m.type == "error" and "fonts." not in m.text and "ERR_" not in m.text else None)
-            pg.on("pageerror", lambda e: pg.errs.append("pageerror: " + str(e)))
-            pg.on("requestfailed", lambda r: pg.errs.append("requestfailed: " + r.url) if r.url.startswith((origin, dorigin)) else None)
-            pg.on("response", lambda r: pg.errs.append(f"HTTP {r.status}: {r.url}") if r.url.startswith((origin, dorigin)) and r.status >= 400 else None)
+            watch(pg, pg.errs)
             pg.goto(base + path)
             return pg
 
@@ -86,10 +104,9 @@ def main():
         pg.wait_for_selector("#btnGen:not([disabled])", timeout=60000)
         pg.wait_for_timeout(1500)
         check(not pg.errs, f"fair-lines: loads clean {pg.errs}")
-        pg.click("#btnGen")
-        pg.wait_for_function("document.querySelectorAll('#logList li').length > 3 && !document.querySelector('#btnGen').disabled", timeout=180000)
+        ended = solve(pg)
         txt = pg.inner_text("#logList")
-        check(not pg.errs, f"fair-lines: no errors during PA solve {pg.errs}")
+        check(ended and not pg.errs, f"fair-lines: PA solve ends without errors {pg.errs}")
         check("PA" in pg.inner_text("body") and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/fair-lines-state.png"))
@@ -150,9 +167,8 @@ def main():
         check(not pg.errs, f"override fair-lines: loads clean {pg.errs}")
         check(any(u == dorigin + "/PA.json" for u in pg.reqs) and not any("/data/" in u and u.startswith(origin) for u in pg.reqs),
               "override fair-lines: PA.json came from the second server, none from site/data/")
-        pg.click("#btnGen")
-        pg.wait_for_function("document.querySelectorAll('#logList li').length > 3 && !document.querySelector('#btnGen').disabled", timeout=180000)
-        check(not pg.errs, f"override fair-lines: PA solve with remote data {pg.errs}")
+        ended = solve(pg)
+        check(ended and not pg.errs, f"override fair-lines: PA solve with remote data {pg.errs}")
         pg = page("draw/?state=OH", init=init)
         pg.wait_for_function("window.__ready === true", timeout=120000)
         check(pg.evaluate("S.prep.n") > 1000 and not pg.errs, f"override draw: ?state=OH via window global {pg.errs}")
@@ -168,9 +184,7 @@ def main():
             url = host + "/host.html"
             pg = b.new_page(viewport={"width": 1100, "height": 900})
             errs = []
-            pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "fonts." not in m.text and "ERR_" not in m.text else None)
-            pg.on("pageerror", lambda e: errs.append(str(e)))
-            pg.on("response", lambda r: errs.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 and not r.url.endswith("host.html") else None)
+            watch(pg, errs)
             srcs = [f"{origin}{PREFIX}fair-lines/{query}#PA", f"{origin}{PREFIX}draw/{query}{'&' if query else '?'}state=OH", f"{origin}{PREFIX}regions/"]
             html = "".join(IFRAME.format(src=u, t="toy") for u in srcs)
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
@@ -185,10 +199,9 @@ def main():
             assert fl and dr, [f.url for f in pg.frames]
             fl.wait_for_selector("#btnGen:not([disabled])", timeout=60000)
             dr.wait_for_function("window.__ready === true", timeout=120000)
-            fl.click("#btnGen")
-            fl.wait_for_function("document.querySelectorAll('#logList li').length > 3 && !document.querySelector('#btnGen').disabled", timeout=180000)
+            ended = solve(fl)
             pg.wait_for_timeout(1500)
-            check(not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in sandbox='{SANDBOX}' {errs}")
+            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in sandbox='{SANDBOX}' {errs}")
             pg.close()
 
         b.close()
@@ -198,4 +211,5 @@ def main():
     sys.exit(1 if fails else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

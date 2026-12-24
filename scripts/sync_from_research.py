@@ -100,6 +100,9 @@ def git(src, *args):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     dry = "--dry-run" in sys.argv
+    unknown = [a for a in sys.argv[1:] if a.startswith("--") and a != "--dry-run"]
+    if unknown:  # a mistyped --dry-run must not turn into a real run
+        sys.exit(f"unknown option {unknown[0]}\n{__doc__}")
     if len(args) != 1:
         sys.exit(__doc__)
     src = Path(args[0]).resolve()
