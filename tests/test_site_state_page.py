@@ -232,19 +232,19 @@ def test_back_and_unknown_addresses(visit):
 
 
 @pytest.mark.parametrize("broken", ["us.json", "CO.json", "graphs/CO.json", "shapes/CO.json"])
-@pytest.mark.parametrize("how", ["offline", "404", "cut off"])
+@pytest.mark.parametrize("how", ["offline", "404", "cut off", "old"])
 def test_a_failed_download_can_be_tried_again(visit, broken, how):
     def fail(route):
         if how == "offline":
             route.abort()
         elif how == "404":
             route.fulfill(status=404, body="not here")
-        else:
-            route.fulfill(body='{"n": 3200, "pop": [1, 2', content_type="application/json")
+        else:  # a file that ends early, or one of an older version of the site
+            route.fulfill(body='{"n": 3200, "pop": [1, 2' + ("]}" if how == "old" else ""), content_type="application/json")
 
     page = visit("#CO", wait=False, before=lambda p: p.route("**/data/" + broken, fail))
     page.wait_for_selector("#btnRetry", state="visible")
-    assert "Check the connection" in page.text_content("#loadingText")
+    assert ("may be old" if how == "old" else "Check the connection") in page.text_content("#loadingText")
     page.unroute("**/data/" + broken)
     page.click("#btnRetry")
     page.wait_for_function(LOADED)
@@ -349,6 +349,59 @@ def test_a_changed_official_map_gets_no_verdict_on_pieces(visit):
     assert shown(page)["kind"] == "edited"
     assert_scorecard_is_true(page)
     assert not re.search(r"one piece|contiguous", page.text_content("#verdict"))
+
+
+def test_a_map_that_is_not_equal_or_not_official_gets_no_unfair_mark(visit):
+    """The mark says which number is better. The gap of the official map comes from the block groups, so it is never judged,
+    and a map with unequal districts is not finished, so nothing on it counts as better."""
+    page = visit("#CO")
+    marked = "[...document.querySelectorAll('#scoreTable .best')].map(e => e.id)"
+    page.wait_for_function("document.getElementById('kvCut').textContent !== '–'")
+    assert "kvCut" in page.evaluate(marked) and not {"offDev", "kvDev"} & set(page.evaluate(marked))
+    assert "Against the official map" in page.text_content("#verdict")
+    page.click("#btnPaint")
+    box = stage_box(page)
+    page.mouse.move(box["x"] + box["width"] * 0.35, box["y"] + box["height"] * 0.4)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] * 0.5, steps=8)
+    page.mouse.up()
+    assert_scorecard_is_true(page)
+    assert "not equal" in page.text_content("#verdict") and "Against the official map" not in page.text_content("#verdict")
+    assert page.evaluate(marked) == []
+
+
+def test_one_seat_has_no_wasted_vote_gap(visit):
+    page = visit("#AK")
+    assert page.text_content("#kvEG") == "–"
+    solve(page)
+    assert "The same map came out again" in page.text_content("#verdict")
+    assert_scorecard_is_true(page)
+
+
+def test_a_slow_device_draws_the_same_map(visit):
+    """The solver gives way to the page every few milliseconds. How often it does that must not change the map."""
+    page = visit("#NV")
+    maps = page.evaluate("""async () => {
+        const load = async (path) => (await fetch('../data/' + path)).json(), d = await load('NV.json');
+        const prep = DistrictEngine.prepare(d, await load('graphs/NV.json'), await load('shapes/NV.json')), out = [];
+        for (const budgetMs of [1e9, 0]) { let last; for (const s of DistrictEngine.solve(prep, 4, { seed: 3, budgetMs })) last = s; out.push(Array.from(last.labels)); }
+        return out; }""")
+    assert maps[0] == maps[1]
+
+
+def test_undo_with_the_brush_out_is_safe(visit):
+    page = visit("#CO")
+    before = shown(page)
+    page.click("#btnPaint")
+    page.focus("#overlay")
+    for way in ["Shift+ArrowRight", "Shift+ArrowDown"] * 4:
+        page.keyboard.press(way)
+        page.keyboard.press("Space")
+    page.keyboard.press("Control+z")
+    assert shown(page) == before
+    page.keyboard.press("Space")
+    page.wait_for_timeout(900)
+    assert_scorecard_is_true(page)
 
 
 def test_the_keyboard_can_solve_move_and_paint(visit):

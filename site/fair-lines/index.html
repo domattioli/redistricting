@@ -353,7 +353,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         </div>
         <p class="lc-read" id="lcOut">Slide to compare.</p>
         <p class="lc-sentence" id="lcSentence"></p>
-        <svg id="lcPlot" class="lcplot" viewBox="0 0 400 232" role="img" aria-label="Length of borders and population gap against the share of people moved" hidden></svg>
+        <svg id="lcPlot" class="lcplot" viewBox="0 0 400 138" role="img" aria-label="Length of borders against the share of people moved" hidden></svg>
       </div>
       <div class="panel tools">
         <div class="panel-head"><h3>Change the map yourself</h3></div>
@@ -372,7 +372,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
     <aside class="side">
       <section class="panel" aria-labelledby="scoreH">
         <div class="panel-head"><h3 id="scoreH">Scorecard</h3><span class="chip" id="mapState">–</span></div>
-        <table class="score">
+        <table class="score" id="scoreTable">
           <thead><tr><td></td><th scope="col" class="off">Official</th><th scope="col" class="ours">This map</th></tr></thead>
           <tbody>
             <tr><th scope="row">Biggest population gap</th><td id="offDev">–</td><td id="kvDev">–</td></tr>
@@ -2576,13 +2576,14 @@ function officialStats() {                              // numbers of the offici
   if (!info.stats) info.stats = DistrictEngine.stats(S.prep, info.fill, info.k);
   return info.stats;
 }
+const officialName = () => { const m = curInfo(S.data).meta; return [m.label, m.as_of].filter(Boolean).join(", "); };
 function updateCompare() {
   const info = S.data ? curInfo(S.data) : null, on = compareOn();
   $("curToggleWrap").hidden = !info || S.data.seats < 2; $("showCur").checked = !!S.compare && !!info; $("curLegend").hidden = !on;
   if (!on) return;
   const meta = info.meta, lg = $("curLegend"); lg.innerHTML = "";
   const add = (cls, txt) => { const sp = document.createElement("span"); if (cls) sp.className = cls; sp.textContent = txt; lg.appendChild(sp); };
-  add("ours", "this map: solid"); add("off", "official: dashed"); add("", [meta.label, meta.as_of].filter(Boolean).join(", "));
+  add("ours", "this map: solid"); add("off", "official: dashed"); add("", officialName());
   if (meta.outdated) add("stale", "may be outdated");
   if (meta.source) lg.title = meta.source;
 }
@@ -2592,6 +2593,7 @@ let statsCache = null;
 const KIND = { first: "fair map", fresh: "new fair map", stopped: "stopped early", hand: "your map", seats: "drawing", mix: "between the two", official: "official map", edited: "official map, changed" };
 function kindNow() { const t = S.lcActive && S.lc ? S.lc.tNow : 1; return S.runner ? "seats" : t === 0 ? "official" : t < 1 ? "mix" : S.kind; }
 function updateScore() { if (S.data) renderScore(DistrictEngine.stats(S.prep, S.labels, S.k)); }
+const isComplete = (st) => !S.runner && st.allContiguous && st.maxAbsDevPct <= 1;
 /* Every number on the scorecard comes from `st`, the count of the labels on screen. */
 function renderScore(st) {
   statsCache = st;
@@ -2604,10 +2606,12 @@ function renderScore(st) {
   $("kvPP").textContent = st.compactness.toFixed(2); $("kvCut").textContent = km(st.cutKm); $("kvCty").textContent = st.countiesSplit;
   $("offDev").textContent = off ? off.maxAbsDevPct.toFixed(2) + "%" : "–"; $("offPP").textContent = off ? off.compactness.toFixed(2) : "–";
   $("offCut").textContent = off ? km(off.cutKm) : "–"; $("offCty").textContent = off ? off.countiesSplit : "–";
-  const mark = (a, b, x, y, d) => { const p = x.toFixed(d), q = y.toFixed(d); $(a).classList.toggle("best", !!off && kind !== "official" && S.k > 1 && +p < +q); $(b).classList.toggle("best", !!off && kind !== "official" && S.k > 1 && +q < +p); };
-  const o = off || st; mark("offDev", "kvDev", o.maxAbsDevPct, st.maxAbsDevPct, 2); mark("offPP", "kvPP", -o.compactness, -st.compactness, 2);
+  // ✓ only for a finished map with whole, equal districts, and never for the population gap: the official one comes from the block groups
+  const judge = !!off && kind !== "official" && S.k > 1 && isComplete(st);
+  const mark = (a, b, x, y, d) => { const p = x.toFixed(d), q = y.toFixed(d); $(a).classList.toggle("best", judge && +p < +q); $(b).classList.toggle("best", judge && +q < +p); };
+  const o = off || st; mark("offPP", "kvPP", -o.compactness, -st.compactness, 2);
   mark("offCut", "kvCut", o.cutKm, st.cutKm, 0); mark("offCty", "kvCty", o.countiesSplit, st.countiesSplit, 0);
-  $("offNote").textContent = S.k !== S.data.seats ? `The official map has ${S.data.seats} district${S.data.seats > 1 ? "s" : ""}.` : S.data.seats < 2 ? "One district: the whole state." : "Official map: counted on whole block groups. ✓ marks the better number.";
+  $("offNote").textContent = S.k !== S.data.seats ? `The official map has ${S.data.seats} district${S.data.seats > 1 ? "s" : ""}.` : S.data.seats < 2 ? "One district: the whole state." : `Official map: ${officialName()}. Counted on whole block groups, so its gap may look larger than it is.${judge ? " ✓ marks the better number." : ""}`;
   renderVotes(); renderDistricts(); updateCompare();
 }
 function renderVotes() {
@@ -2637,7 +2641,7 @@ function verdict() {
   const head = kind === "stopped" ? "<b>Stopped early.</b> " : kind === "fresh" ? "<b>New map.</b> " : "";
   const shape = `${S.k} districts, ${whole === S.k ? "all in one piece" : `<b>${S.k - whole} not in one piece</b>`}, people ${st.maxAbsDevPct <= 1 ? "equal" : "<b>not equal</b>, off"} by up to ${st.maxAbsDevPct.toFixed(2)}%.`.replace("equal by up to", "equal within");
   let vs = "";
-  if (off) {
+  if (off && isComplete(st)) {
     const b = Math.round(100 * (st.cutKm / off.cutKm - 1)), c = st.countiesSplit - off.countiesSplit;
     vs = ` Against the official map: borders ${b === 0 ? "as long" : `<b>${Math.abs(b)}% ${b < 0 ? "shorter" : "longer"}</b>`}, ${c === 0 ? "as many split counties" : `<b>${Math.abs(c)} ${c < 0 ? "fewer" : "more"}</b> split count${Math.abs(c) === 1 ? "y" : "ies"}`}.`;
   }
@@ -2713,18 +2717,25 @@ function syncControls() {
 
 /* ---------------- downloads ---------------- */
 const LOST = "Could not load the data. Check the connection.";
-async function getJSON(path) {                              // no network, an error page, a cut-off file: all the same to a visitor
-  try { const r = await fetch(__RD_DATA_BASE + path); if (!r.ok) throw 0; return await r.json(); } catch (e) { throw new Error(LOST); }
+async function getJSON(path, again) {                       // no network, an error page, a cut-off file: all the same to a visitor
+  try { const r = await fetch(__RD_DATA_BASE + path, again ? { cache: "reload" } : {}); if (!r.ok) throw 0; return await r.json(); } catch (e) { throw new Error(LOST); }
 }
 function loadingBox(id, text, again) {
   $(id).hidden = text === null; if (text !== null) $(id + "Text").textContent = text;
   const b = $(id === "loading" ? "btnRetry" : "natRetry"); b.hidden = !again; b.onclick = again || null;
 }
 const cache = {};
-function loadState(abbr) {
+const OLD = "The data does not fit this page. A copy in your browser may be old.";
+/* again: ask the server, not the copies that the browser keeps */
+function loadState(abbr, again) {
   // three files per state: people, votes and names; the true shared borders; area and outer border of every block group
   if (!cache[abbr]) {
-    cache[abbr] = Promise.all([getJSON(`${abbr}.json`), getJSON(`graphs/${abbr}.json`), getJSON(`shapes/${abbr}.json`)]).then(([data, graph, shapes]) => Object.assign(data, { graph, shapes }));
+    cache[abbr] = Promise.all([`${abbr}.json`, `graphs/${abbr}.json`, `shapes/${abbr}.json`].map(f => getJSON(f, again))).then(([data, graph, shapes]) => {
+      const n = data.n, all = (n, ...lists) => lists.every(l => Array.isArray(l) && l.length === n);
+      if (!(n > 0 && data.seats > 0) || !Array.isArray(data.edges) || !Array.isArray(data.outline) || !data.counties || !all(n, data.x, data.y, data.pop, data.cty, data.plan, data.current, shapes.area_km2, shapes.outer_km) || graph.n !== n || !Array.isArray(graph.edges)
+        || !all(graph.edges.length / 2, graph.border_km) || !Array.isArray(graph.water_links) || !Object.keys(ELECTION_LABEL).every(e => data.elections[e])) throw new Error(OLD);
+      return Object.assign(data, { graph, shapes });
+    });
     cache[abbr].catch(() => { delete cache[abbr]; });
   }
   return cache[abbr];
@@ -2791,13 +2802,14 @@ async function openState(abbr, o = {}) {
   $("stateTitle").textContent = name; $("statePick").value = abbr; loadingBox("loading", `Loading ${name}…`); renderNation();
   if (o.scroll) $("lab").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
   setHash(abbr, o.push);
-  const again = () => { delete cache[abbr]; openState(abbr, { ...o, scroll: false, push: false }); };
+  const again = () => { delete cache[abbr]; openState(abbr, { ...o, scroll: false, push: false, again: true }); };
   const slow = setTimeout(() => { if (call === openCount) loadingBox("loading", `Still loading ${name}. The connection is slow.`, again); }, 15000);
   let data;
-  try { data = await loadState(abbr); } catch (err) { if (call === openCount) { loadingBox("loading", `Could not load ${name}. Check the connection.`, again); setHash(abbr); } return; } finally { clearTimeout(slow); }
+  const fail = (err) => { if (call === openCount) { loadingBox("loading", err.message === LOST ? `Could not load ${name}. Check the connection.` : OLD, again); setHash(abbr); } };
+  try { data = await loadState(abbr, o.again); if (!data.prep) data.prep = DistrictEngine.prepare(data, data.graph, data.shapes); } catch (err) { fail(err); return; } finally { clearTimeout(slow); }
   await new Promise(r => setTimeout(r, 20));
   if (call !== openCount) return;
-  S.data = data; S.prep = data.prep || (data.prep = DistrictEngine.prepare(data, data.graph, data.shapes)); S.fair = Int32Array.from(data.plan);
+  S.data = data; S.prep = data.prep; S.fair = Int32Array.from(data.plan);
   if (S.stZoom) { S.stZoom.silentReset(); zoomHint("stZhint", S.stZoom.z); }
   S.zsnap = null; loadingBox("loading", null); S.view = buildView(data);
   $("stateKicker").textContent = `${data.seats} seat${data.seats > 1 ? "s" : ""} in the House · ${data.n.toLocaleString("en-US")} block groups`;
@@ -3114,11 +3126,11 @@ async function natPix(N, z, progress) {
 async function ensureNational() {
   if (S.nn) return S.nn;
   if (S.nnLoading) return S.nnLoading;
-  const text = (t) => loadingBox("natLoading", t);
+  const text = (t) => loadingBox("natLoading", t), again = S.nnAgain; S.nnAgain = true;
   S.nnLoading = (async () => {
     text("Loading the whole country, 12 MB…");
     try {
-      const [doc, bor] = await Promise.all([getJSON("national.json"), getJSON("national_borders.json")]); text("Unpacking…"); await new Promise(r => setTimeout(r, 0));
+      const [doc, bor] = await Promise.all([getJSON("national.json", again), getJSON("national_borders.json", again)]); if (doc.n !== bor.n || doc.k !== NAT_K) throw new Error(OLD); text("Unpacking…"); await new Promise(r => setTimeout(r, 0));
       const N = natDecode(doc, bor); N.base = natBase(N); await new Promise(r => setTimeout(r, 0));
       N.prep = DistrictEngine.prepare({ n: N.n, x: N.x, y: N.y, pop: N.pop }, N.graph);
       let V = null; while (!V) V = await natPix(N, S.natZoom.z, (q) => text(`Drawing the map… ${Math.round(100 * q)}%`));
@@ -3126,7 +3138,7 @@ async function ensureNational() {
       N.fair = natCount(N, Int32Array.from(N.plan)); N.free = null; N.map = N.fair; N.cols = null; N.centers = null; N.running = false;
       S.nn = N; loadingBox("natLoading", null); return N;
     } catch (err) {
-      loadingBox("natLoading", err.message === LOST ? LOST : "This browser could not unpack the whole country.", () => setNatView("mos")); S.nnLoading = null; throw err;
+      loadingBox("natLoading", err.message === LOST || err.message === OLD ? err.message : "This browser could not unpack the whole country.", () => setNatView("mos")); S.nnLoading = null; throw err;
     }
   })();
   return S.nnLoading;
@@ -3330,12 +3342,9 @@ function lcPlot() {
   const s = L.samples, cur = s[Math.round(L.tNow * LC_STEPS)];
   const W = 400, x0 = 46, x1 = 388, xmax = Math.max(1, ...s.map(p => p.moved), cur.moved);
   const X = (m) => x0 + (x1 - x0) * m / xmax;
-  const panels = [
-    { y0: 34, y1: 94, get: p => p.cut, title: "Borders between districts (km)", fmt: v => Math.round(v).toLocaleString("en-US") },
-    { y0: 134, y1: 188, get: p => p.gap, title: "Biggest population gap (%)", fmt: v => v.toFixed(v < 10 ? 1 : 0) },
-  ];
   let out = "";
-  for (const P of panels) {
+  {
+    const P = { y0: 34, y1: 94, get: p => p.cut, title: "Borders between districts (km)", fmt: v => Math.round(v).toLocaleString("en-US") };
     const vals = s.map(P.get).concat(P.get(cur)), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .12 || 1, a = lo - pad, b = hi + pad;
     const Y = (v) => P.y1 - (P.y1 - P.y0) * (v - a) / (b - a);
     out += `<text class="ttl" x="${x0}" y="${P.y0 - 12}">${P.title}</text><path class="ax" d="M${x0} ${P.y0}V${P.y1}H${x1}"/>`;
@@ -3344,8 +3353,8 @@ function lcPlot() {
     for (const p of s) out += `<circle class="pt" cx="${X(p.moved).toFixed(1)}" cy="${Y(P.get(p)).toFixed(1)}" r="3"><title>${p.moved.toFixed(1)}% of people moved: ${P.fmt(P.get(p))}</title></circle>`;
     out += `<line class="guide" x1="${X(cur.moved).toFixed(1)}" x2="${X(cur.moved).toFixed(1)}" y1="${P.y0}" y2="${P.y1}"/><circle class="now" cx="${X(cur.moved).toFixed(1)}" cy="${Y(P.get(cur)).toFixed(1)}" r="5.5"><title>Now: ${cur.moved.toFixed(1)}% moved, ${P.fmt(P.get(cur))}</title></circle>`;
   }
-  out += `<text x="${x0}" y="206" >0%</text><text x="${x1}" y="206" text-anchor="end">${xmax.toFixed(0)}%</text>`;
-  out += `<text class="ttl" x="${(x0 + x1) / 2}" y="224" text-anchor="middle">People in another district than on the official map (%)</text>`;
+  out += `<text x="${x0}" y="112" >0%</text><text x="${x1}" y="112" text-anchor="end">${xmax.toFixed(0)}%</text>`;
+  out += `<text class="ttl" x="${(x0 + x1) / 2}" y="130" text-anchor="middle">People in another district than on the official map (%)</text>`;
   svg.innerHTML = out;
 }
 function lcSet(v) {
@@ -3435,9 +3444,9 @@ function themeChanged() { if (S.nn) natDraw(); if (S.natSize) paintNat(); if (S.
 function setColor(c) { S.colorBy = c; $("tip").hidden = true; syncControls(); saveSettings(); draw(); }
 function refreshVotes() { renderNation(); if (S.nn) natUpdateScore(); if (statsCache) { if (S.colorBy === "lean") draw(); renderVotes(); } }
 
-async function boot() {
+async function boot(again) {
   $("loading").hidden = false; $("loadingText").textContent = "Loading…"; $("btnRetry").hidden = true;
-  try { S.us = await getJSON("us.json"); } catch (err) { loadingBox("loading", err.message, boot); return; }
+  try { S.us = await getJSON("us.json", again === true); if (!S.us.states || !S.us.states.PA) throw new Error(OLD); } catch (err) { S.us = null; loadingBox("loading", err.message, () => boot(true)); return; }
   if (S.us.method) $("elecMethod").textContent = S.us.method;
   restoreMaps(); buildUSMap();
   const h = readHash(location.hash), first = h ? h.abbr : "PA"; usFocus($("usmap").querySelector(`path[data-abbr="${first}"]`));
