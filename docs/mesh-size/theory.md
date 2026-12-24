@@ -3,27 +3,36 @@
 The size function `h` says how long the side of a mesh element should be at every place. This note asks which inputs
 should set it. It rests on short derivations, on papers ([sources.md](sources.md)) and on small checks in five tuning
 states: Pennsylvania, Wisconsin, Colorado, Louisiana and Massachusetts. The checks run with
-`research/mesh_size/theory_checks.py`; the size function is `research/mesh_size/fields.py`. No other state was
-opened. The final test on the other states belongs to the plan of the study, not to this note.
+`research/mesh_size/theory_checks.py`; the size function is `research/mesh_size/fields.py`. No check of this note was
+run on any other state. Two rows of the verdict table quote published results that cover more states: ZIP areas (44
+states) and social ties (15 states). They concern split counties and failed runs, not meshes. The final test on the
+other states belongs to [the plan of the study](../../research/mesh_size/plan.md).
 
 ## The answer
 
-**Lines should shape the mesh. The size rule hardly matters, and equal people is a sound default.** This holds for the
-five tuning states. It counts as proven only if the test on the other states confirms it.
+**The mesh should follow real borders: first their length, then county lines. Between the two size rules that were
+compared, equal people and even area with a limit on people, there is no clear winner, and equal people is the
+default.** This holds for the five tuning states. It is not confirmed before the other states are tested.
 
 1. **One element per district: only people set the size, and they leave nothing to choose.** Equal people fixes the
    area of every district once its place is known. All other inputs can only change where a district lies and what
    shape it has.
-2. **Many elements per district: put county lines into the mesh as lines that no element crosses.** With 30 elements
-   per district this cuts the loss in border length by about half or more, and it helps in all five states. No other
-   line adds much once county lines are in.
-3. **The size rule is second order.** Elements of even area and elements of equal people cost the same border length
-   per district. With county lines in the mesh, equal people also gives smaller largest elements, so balance is
-   easier.
-4. **Smaller elements near a line, the coast or a narrow place do not help.** None of eleven inputs earned a place in
+2. **Many elements per district: cut the elements along short real borders.** This input matters most. A mesh that
+   ignores border lengths makes borders 11 percent longer with 30 elements per district and 6 percent longer with 100,
+   in all five states.
+3. **County lines that no element crosses come second.** They shorten borders by another 5 to 6 percent. With 100
+   elements per district this is clear on both measures below; with 30, one of them leaves doubt.
+4. **The size rule comes last.** With 100 elements per district both rules differ by less than 2 percent. With 30 the
+   result is unclear and leans to equal people. This does not say that population is unimportant: even area needs a
+   limit on people as well, or one element can hold a whole district.
+5. **Smaller elements near a line, the coast or a narrow place do not help.** None of eleven inputs earned a place in
    the size function.
-5. **A mesh cannot beat a good search on block groups.** Every plan made of whole elements is also a plan made of
+6. **A mesh cannot beat a good search on block groups.** Every plan made of whole elements is also a plan made of
    block groups. Elements can save time or help a search that gets stuck; they cannot reach a better optimum.
+
+"Matters" means in this study: the 95 percent interval is clear of zero and the mean is at least 3 percent. "No
+difference that matters" means: the whole interval lies within plus or minus 3 percent. Everything else is "unclear".
+The value of 3 percent was chosen after the tuning states were seen and before any other state was tested.
 
 ## One element per district
 
@@ -87,41 +96,55 @@ block groups. So elements can only serve as a coarse level, and the last step mu
 that separates both sides, once on block groups and once on whole elements. No districts and no solver are involved.
 The price is the ratio of both lengths; 1.00 means no loss.
 
-There are two ways to add up. "Per district" averages over squares of district size around random people, so every
-district counts the same, as in mean compactness. This is the main measure. "Total km" adds up km over strips across
-the whole state, so long borders in the country decide it. The largest element is the one of the worst state.
+The elements are the ones that this study makes districts from: block groups grouped by METIS along short real borders
+(`elements.build_elements`). Every variant has the same number of elements. There are three measures:
 
-| Elements, same number in every row | 30 per district: price per district | total km | largest element, share of a district | 100 per district: price per district | total km | largest element |
-| --- | --- | --- | --- | --- | --- | --- |
-| Equal people | 1.29 | 1.22 | 0.11 | 1.17 | 1.14 | 0.04 |
-| Even area | 1.28 | 1.19 | 1.44 | 1.17 | 1.08 | 0.40 |
-| Even area, at most 10 percent of a district | 1.30 | 1.21 | 0.19 | 1.16 | 1.08 | 0.13 |
-| Same number of block groups | 1.31 | 1.24 | 0.12 | 1.21 | 1.17 | 0.05 |
-| Equal people, county lines not crossed | 1.14 | 1.06 | 0.13 | 1.10 | 1.05 | 0.04 |
-| Even area with limit, county lines not crossed | 1.15 | 1.08 | 0.25 | 1.12 | 1.05 | 0.17 |
-| Even area with limit, long shared borders kept inside | 1.26 | 1.16 | 0.19 | 1.14 | 1.06 | 0.13 |
-| Even area with limit, both | 1.14 | 1.07 | 0.23 | 1.10 | 1.04 | 0.17 |
+- *Per district* averages over squares of district size around random people, so every district counts the same, as in
+  mean compactness. An element belongs to a side when its middle lies there. It may carry a few block groups from one
+  fixed side to the other, so this price can come out too low, even below 1.
+- *Strict* does not allow that. It drops the squares where one element touches both sides, at most 6 percent of them.
+  A verdict needs both of these measures.
+- *Total km* adds up km over strips across the whole state, so long borders in the country decide it.
 
-The same as differences between pairs, in percent of border length, with the 95 percent interval over the five states
-(t interval of the mean log ratio, one value per state):
+| Elements | 30 per district: per district | strict | total km | largest element, share of a district | 100 per district: per district | strict | total km | largest element |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Equal people | 1.13 | 1.20 | 1.08 | 0.10 | 1.13 | 1.16 | 1.09 | 0.04 |
+| Equal people, county lines not crossed | 1.06 | 1.15 | 1.01 | 0.13 | 1.08 | 1.10 | 1.03 | 0.04 |
+| Even area, at most 10 percent of a district | 1.16 | 1.22 | 1.11 | 0.17 | 1.11 | 1.14 | 1.07 | 0.11 |
+| The same, county lines not crossed | 1.11 | 1.17 | 1.06 | 0.17 | 1.08 | 1.11 | 1.04 | 0.12 |
+| Even area without a limit | 1.13 | 1.24 | 1.10 | 1.22 | 1.11 | 1.13 | 1.07 | 0.53 |
+| Equal people, border lengths ignored | 1.26 | 1.35 | 1.21 | 0.12 | 1.20 | 1.23 | 1.20 | 0.04 |
+| The same, county lines not crossed | 1.10 | 1.19 | 1.05 | 0.10 | 1.10 | 1.12 | 1.07 | 0.04 |
 
-| Comparison | 30: per district | 30: total km | 100: per district | 100: total km |
+Differences between pairs in percent of border length, with the 95 percent interval over the five states (t interval of
+the mean log ratio, one value per state):
+
+| Comparison | 30: per district | 30: strict | 100: per district | 100: strict |
 | --- | --- | --- | --- | --- |
-| County lines not crossed, against crossed | -12.2 [-19.5, -4.9] | -11.2 [-17.7, -4.7] | -3.9 [-7.2, -0.7] | -3.1 [-5.1, -1.1] |
-| Even area with limit, against equal people | +0.6 [-4.0, +5.3] | -1.1 [-7.4, +5.3] | -1.1 [-5.3, +3.1] | -5.1 [-9.0, -1.3] |
-| The same with county lines not crossed | +0.9 [-1.4, +3.2] | +2.3 [-1.0, +5.7] | +1.7 [-0.6, +4.0] | -0.6 [-2.6, +1.3] |
-| Long shared borders kept inside | -3.0 [-5.2, -0.7] | -3.8 [-6.0, -1.7] | -2.0 [-3.0, -0.9] | -1.8 [-2.7, -0.9] |
-| The same after county lines | -0.8 [-1.7, +0.1] | -1.2 [-2.7, +0.4] | -1.0 [-2.4, +0.3] | -0.7 [-1.8, +0.3] |
+| Border lengths ignored, against used | +10.9 [+9.4, +12.4] | +11.1 [+9.0, +13.2] | +6.1 [+2.8, +9.3] | +6.4 [+2.9, +9.9] |
+| The same with county lines not crossed | +3.9 [+0.1, +7.8] | +3.1 [+0.7, +5.5] | +2.0 [+0.5, +3.5] | +1.6 [-0.2, +3.4] |
+| County lines not crossed, equal people | -6.0 [-10.7, -1.3] | -4.6 [-9.9, +0.7] | -4.6 [-8.8, -0.5] | -4.5 [-8.6, -0.4] |
+| County lines not crossed, even area with limit | -3.9 [-8.6, +0.8] | -4.2 [-8.8, +0.5] | -2.4 [-6.7, +1.8] | -2.7 [-6.9, +1.5] |
+| Even area with limit, against equal people | +2.7 [-0.2, +5.5] | +1.5 [-1.1, +4.1] | -1.4 [-2.8, -0.0] | -1.5 [-2.7, -0.3] |
+| The same with county lines not crossed | +4.7 [-0.8, +10.3] | +1.9 [-0.1, +3.9] | +0.8 [-2.2, +3.8] | +0.3 [-2.2, +2.7] |
 
-**Why the size rule is worth so little.** Most border km lie in the country. Elements of equal people are large there,
-so a long border has few places to go. Even elements give it more, and that shows in the total km. But they take
-those elements from the cities and lose about as much there. Even elements also need a limit on people, because one
-of them could hold more than a district:
+Border lengths and county lines do part of the same work: shortest borders often are county lines, so a builder that
+sees lengths finds many county lines by itself. Without border lengths, county lines are worth 13 percent instead of 6.
 
-    h(x) = min( h_even, sqrt(share * P / k / rho(x)) ),   share = 10 percent
+The two size rules are these; the limit on people is what keeps even elements usable in cities:
 
-A first version of this check looked at total km only and called equal people the worst rule. That was wrong for
-districts that count the same, so the second measure was added and made the main one.
+    equal people:  h(x) = sqrt( P / (m * k * rho_s(x)) )                                m elements per district
+    even area:     h(x) = min( h_even, sqrt(share * P / k / rho(x)) ),   share = 10 percent
+
+**A simpler mesh, as an upper bound.** The first version of this check used nearest-seed cells that ignore border
+lengths (`theory_checks.py seed_cells`). There, county lines are worth -12.2 [-19.5, -4.9] percent with 30 elements
+and -3.9 [-7.2, -0.7] with 100, and the size rules differ by -1.1 to +1.7 percent. These numbers are too high for the
+elements of this study. They serve only to sort out the many other lines and inputs: what brings nothing there will
+hardly bring more to elements that already see border lengths.
+
+This check was corrected twice, each time because it had said too much. At first it had only the total km and called
+equal people the worst size rule; the measure per district did not support that. Then a review found that it used the
+simpler cells, which doubled the worth of county lines.
 
 **Lines instead of size.** Real borders have very different lengths for the same distance. The shortest cut on block
 groups is only 0.57 to 0.68 of the length of a cut along a straight line, and it follows some lines far more often than
@@ -136,9 +159,9 @@ chance.
 | River | 1.2, 1.9, 1.1, 1.6, 1.2 | 1.7, 1.4, 1.1, 1.8, 1.2 |
 | Place (city limits) | 0.6, 0.7, 0.8, 1.3, 0.8 | 0.9, 0.9, 1.0, 1.3, 0.8 |
 
-A border gains only when it lies on such a line. Smaller elements near the line do not bring it there. With the same
-total number, smaller elements near any of the eleven tested inputs changed the price per district by -1.7 to +4.3
-percent. No gain was clear of zero; the losses near the outline and near narrow places partly were.
+A border gains only when it lies on such a line. Smaller elements near the line do not bring it there. In the simpler
+mesh, with the same total number, smaller elements near any of the eleven tested inputs changed the price per district
+by -1.7 to +4.3 percent. No gain was clear of zero; the losses near the outline and near narrow places partly were.
 
 **Direction.** A metric tensor stretches elements along a line. A rectangle stretched by the factor `s` keeps `4 s /
 (1 + s)^2` of its compactness: 0.99 at 1.25, 0.96 at 1.5, 0.89 at 2 and 0.75 at 3. That is the certain cost. The gain
@@ -150,7 +173,7 @@ without the cost.
 | Hypothesis | Verdict | Why |
 | --- | --- | --- |
 | T1. With one element per district, equal people alone fixes the size. | **True, by identity.** | See above. Other inputs can change place and shape only. A smoothing length other than about half an element, or a gradation limit, breaks equal people. |
-| T2. With many elements the size is free, and an input earns its place only by putting borders where district borders should run. | **True, but the freedom is worth little.** | Two very different size rules cost the same per district. County lines as hard edges are the one input that earns a place. |
+| T2. With many elements the size is free, and an input earns its place only by putting borders where district borders should run. | **True, but the freedom is worth little.** | Real border lengths and county lines earn a place. Two very different size rules differ by 1 to 5 percent, and mostly not clearly. |
 | T3. A centroidal mesh with weight `w` has `h` like `w^(-1/4)`, so `w = rho^2` gives equal people. | **True in the limit, of no use here.** | At one cell per district, people per cell still spread by 34 to 67 percent. Balancing is needed anyway, and then the weight to use is `rho`. |
 | T4. After the same finisher the effect of the start may vanish. | **Open.** | First signs in two states point that way (two seeds in Louisiana, four in Wisconsin). The plan of the study tests it. |
 
@@ -158,14 +181,15 @@ without the cost.
 
 "Alone" and "after county" say how much the price per district changes with 30 elements per district when no element may
 cross this line, without and with county lines in the mesh. "As size" says how much it changes when elements near the
-input are smaller, at the same total number. Minus is better. Means of five states, in percent.
+input are smaller, at the same total number. Minus is better. Means of five states, in percent. These three numbers
+come from the simpler mesh and are upper bounds. "Real mesh" marks numbers from the elements of this study.
 
 | Input | Role | Formula | Reason | Evidence so far | What would refute this |
 | --- | --- | --- | --- | --- | --- |
-| **Population density** | Size | `h = sqrt(P / (m k rho_s))`, `m` elements per district | Equal people is a hard rule. At `m = 1` it fixes the size; at larger `m` it keeps elements small enough to balance. | `m = 1`: R2 0.68 to 0.91, slope 0.92 to 1.04. `m = 30`: same price as even elements. | Even elements with a limit are better by 5 percent or more per district on the other states. |
+| **Population density** | Size | `h = sqrt(P / (m k rho_s))`, `m` elements per district | Equal people is a hard rule. At `m = 1` it fixes the size; at larger `m` it keeps elements small enough to balance. | `m = 1`: R2 0.68 to 0.91, slope 0.92 to 1.04. Real mesh, equal people against even area with a limit on people: unclear at 30, no difference that matters at 100. | Even area with a limit is better by 3 percent or more on the other states. |
 | Smoothing length of the density | Smoothing | 0.5 `h` | A district averages over itself. | R2 is highest from 0.4 to 0.6 in all states. | A better fit at another length on the other states |
-| **County lines** | Hard edge | No element crosses them | Shortest cuts follow them, and county respect is a goal of its own. | Alone -12.2, better in all states. As size -1.7, not clear of zero. | The interval on the other states reaches zero. |
-| Real border lengths | Hard edge, soft form | Join units with a long shared border first | Keeps short borders open for districts. | Alone -3.0, better in all states; after county -0.8 | No gain after county on the other states |
+| **County lines** | Hard edge | No element crosses them | Shortest cuts follow them, and county respect is a goal of its own. | Real mesh: -6.0 at 30 and -4.6 at 100 with equal people. Upper bound -12.2. As size -1.7, not clear of zero. | On the other states the interval reaches zero or the mean is below 3 percent. |
+| **Real border lengths** | Weight of the cut between elements | Elements are cut where the shared border is short | Shortest cuts are 0.57 to 0.68 of straight ones. An element with a short outline leaves the short borders open for districts. | Real mesh: without them +10.9 at 30 and +6.1 at 100, in all states | The same rule on the other states |
 | Number of districts `k` | Size | In the formula above | Sets the scale of everything. | By identity | None |
 | Tolerance `e` | Size, as a limit | At least `1 / (2 e)` elements per district | Elements must be small enough to balance. | By arithmetic; the last step runs on block groups. | None |
 | Block group size | Size, as a lower limit | `h >= sqrt(area of the unit)` | Units are not cut. | A district has about 600 block groups. | None |
@@ -223,14 +247,15 @@ maps for districts (Tobler 1973).
 New here, as far as a short search can tell:
 
 - The mesh size function treated as an open question for districts, with a verdict per input.
-- The finding that the size rule of the elements hardly matters for borders, while county lines as hard edges do.
+- The ranking for elements made of block groups: border lengths first, county lines second, size rule last.
 - The price check, which compares meshes without drawing one district.
 
 ## Limits
 
 - Five states chose these verdicts. They count as tuning evidence until the other states confirm them.
-- The check tried about 30 variants per mesh size. A single small gain can be chance. Only the county result and the
-  gain from long shared borders show in all five states.
+- The checks tried about 30 variants per mesh size. A single small gain can be chance. Only the worth of border lengths
+  is clear in all five states on both measures.
+- The two measures disagree by up to 3 percent about the size rule with 30 elements. That is as large as the effect.
 - The price check looks at one border at a time and ignores equal people. A real plan needs both.
 - Rivers and lakes come from a coarse map (Natural Earth). A finer map could raise their numbers.
 - Results for watersheds, school districts and ridges use layers of an open pull request; they are not in the script.
