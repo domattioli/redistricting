@@ -250,6 +250,21 @@ def test_stop_works_at_once_in_the_largest_state(visit):  # noqa: F811
     assert page.evaluate("S.sol") is None and page.is_enabled("#quick")
 
 
+def test_the_keyboard_keeps_its_place_and_escape_stops_the_solver(visit):  # noqa: F811
+    page = visit("draw/?state=PA")
+    focus = "document.activeElement.id"
+    page.focus("#quick")
+    page.keyboard.press("Enter")
+    page.wait_for_function("S.sol && S.sol.stage.startsWith('lloyd')")
+    assert page.evaluate(focus) == "stop"       # not lost with the button that is switched off
+    page.keyboard.press("Escape")
+    page.wait_for_function("!S.running", timeout=3000)
+    assert page.inner_text("#msg") == "Stopped. Your map is as it was." and page.evaluate(focus) == "quick"
+    page.keyboard.press("Enter")
+    page.wait_for_function(DONE)
+    assert page.evaluate(focus) == "quick"
+
+
 def test_a_map_with_unequal_districts_is_called_not_balanced(visit):  # noqa: F811
     """Fifteen districts drawn by hand, the last one far too small, and no movement allowed."""
     page = visit("draw/?state=OH")

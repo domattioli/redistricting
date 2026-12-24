@@ -171,7 +171,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <label class="chk"><input type="checkbox" id="trails" checked> show centres &amp; trails</label>
     </div>
     <p class="hint after"><b>Click</b> or tap to start a district, again to add points. <b>Carve</b> or right-click takes block groups out. Hatched = unassigned.</p>
-    <details class="hint after"><summary>Keys</summary><kbd>Enter</kbd> accepts; <kbd>Esc</kbd> cancels; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes; <kbd>0</kbd> resets the view. Pinch or wheel to zoom; <kbd>Space</kbd>-drag to pan. Keyboard: tab to the map, then arrows and <kbd>Enter</kbd>.</details>
+    <details class="hint after"><summary>Keys</summary><kbd>Enter</kbd> accepts; <kbd>Esc</kbd> cancels or stops the solver; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes; <kbd>0</kbd> resets the view. Pinch or wheel to zoom; <kbd>Space</kbd>-drag to pan. Keyboard: tab to the map, then arrows and <kbd>Enter</kbd>.</details>
     <details class="hint after" id="method"><summary>How it counts</summary>
       <b>Contiguous</b>: in one piece over shared borders of block groups, plus a few listed links across water. The map paints each block group as the area nearest to its centre, so a whole district can look broken.<br>
       <b>Compactness</b>: Polsby-Popper on the Census outlines; 1 is a circle.<br>
@@ -182,7 +182,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     <div class="card propcard">
       <h2>Proposal</h2>
       <div class="prop" id="prop" hidden>
-        <div id="propinfo" class="mono" style="font-size:12.5px"></div>
+        <div id="propinfo" class="mono" aria-live="polite" style="font-size:12.5px"></div>
         <div class="bar" id="propbar" style="margin:8px 0 8px"></div>
         <div class="go" style="display:flex; gap:8px"><button class="primary" id="accept">Accept district</button><button id="cancel">Cancel</button></div>
       </div>
@@ -2742,12 +2742,14 @@ async function tick() {   // after a picture: time to see it
 }
 async function runGen(gen, mode) {
   const before = { prop: S.prop, sol: S.sol, view: S.view };   // Stop and errors go back to this
+  const pressed = document.activeElement;   // a disabled button loses the focus: hand it to Stop, and back at the end
   S.running = true; S.cancel = false; $('stop').hidden = false; S.prop = null; refreshSide();
   // the map, and the line under it with the progress and Stop, must be on the screen
   const top = $('stage').getBoundingClientRect().top, bottom = $('stop').parentElement.parentElement.getBoundingClientRect().bottom;
   const by = bottom > innerHeight ? bottom - innerHeight + 12 : top < 0 ? top - 12 : 0;
   if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   ['finish', 'improve', 'polish', 'randseed', 'quick', 'undo', 'reset'].forEach(id => $(id).disabled = true);
+  if (pressed && pressed.disabled) $('stop').focus({ preventScroll: true });
   const cols = S.colors.slice(); let last = null, lastPaint = 0, stage = '', t0 = performance.now();
   const trails = Array.from({ length: S.k }, () => []);
   // same hook as the toy: every non-partial snapshot carries `centers` (2k numbers, label j = centre j)
@@ -2789,9 +2791,11 @@ async function runGen(gen, mode) {
     $('v-sol').disabled = $('s-sol').disabled = !S.sol; setView(before.view === 'sol' && !S.sol ? 'mine' : before.view, true);
     if (e.message === 'stopped') say(S.sol ? 'Stopped. The earlier solver map is back.' : 'Stopped. Your map is as it was.'); else { say(e.message); log('error: ' + e.message); }
   }
+  const back = document.activeElement === $('stop') || document.activeElement === document.body;
   S.running = false; $('stop').hidden = true; $('progress').textContent = '';
   if (S.resized) { S.resized = false; build(); }
   refreshAll();
+  if (back && pressed && pressed !== document.body) (pressed.disabled ? $('ov') : pressed).focus({ preventScroll: true });
 }
 const STAGES = { fixed: 'Your districts are set', seed: 'Choosing starting places', lloyd: 'Moving the centres', balance: 'Evening out people', contiguity: 'Joining loose pieces', refine: 'Evening out people', tidy: 'Shortening the borders', start: 'Reading your map' };
 const stageText = s => Object.keys(STAGES).filter(k => s.includes(k)).map(k => STAGES[k])[0] || 'Solving';
@@ -2930,6 +2934,7 @@ function setupPointer() {
   });
   ov.addEventListener('blur', () => { if (S.kb) { S.kb = null; drawOverlay(); } });
   window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && S.running) { S.cancel = true; return; }
     if (e.key === ' ' && overStage) { e.preventDefault(); spaceDown = true; updatePanCursor(); return; }   // Space over the map = pan, whatever has focus
     if (e.target.matches && e.target.matches('input, select, textarea')) return;
     if (e.target.matches && e.target.matches('button, a') && (e.key === ' ' || e.key === 'Enter')) return;   // let focused buttons and links activate
