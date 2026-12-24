@@ -262,7 +262,10 @@ def test_refine_lowers_imbalance_without_breaking_districts(seed):
     assert _sum_sq(end, w, k) <= _sum_sq(start, w, k)
     assert np.sum(end != start) <= moves
     assert (moves == 0) == np.array_equal(end, start)
-    assert np.array_equal(end[w == 0], start[w == 0])  # moving nobody cannot help
+    # Moving nobody cannot help, so a unit without people only moves along with a populated unit next to it
+    # (when its district could not reach it any more).
+    moved = graph.subgraph(np.flatnonzero(end != start).tolist())
+    assert all(w[list(group)].sum() > 0 for group in nx.connected_components(moved))
 
 
 @pytest.mark.parametrize("seed", range(6))

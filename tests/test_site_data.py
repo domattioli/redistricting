@@ -209,7 +209,11 @@ def test_shipped_plan_is_complete_contiguous_and_balanced(state):
     d = load(state)
     k = d["seats"]
     assert sorted(set(d["plan"])) == list(range(k))
-    assert pieces(d["plan"], pairs(d["edges"]), k).tolist() == [1] * k
+    # In one piece on real shared borders and water links. The triangulation in `edges` is not the measure: a quarter
+    # of its links are no borders, and it misses real ones.
+    g = json.loads((DATA / "graphs" / f"{state}.json").read_text())
+    links = np.concatenate([pairs(g["edges"]), pairs(g["water_links"])])
+    assert pieces(d["plan"], links, k).tolist() == [1] * k
     # STATUS.md and docs/METHOD.md: the worst deviation in any state is about 0.2%.
     assert max_deviation_pct(d["plan"], d["pop"], k) < 0.205
 

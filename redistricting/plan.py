@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 
+from .borders import BorderGraph, load_shapes, polsby_popper, site_borders
 from .data import State, Units, load_state_outline, load_units, seats, state_by_abbr
 from .mesh import LAEA, PopulationMesh, build_population_mesh, outline_polygon, unit_cells
 from .metrics import DistrictStats, PlanStats, district_stats, plan_stats
@@ -32,6 +33,7 @@ class Plan:
     seconds: float
     seed: int
     init: str = "rcb"
+    borders: BorderGraph | None = None  # real shared borders; None: the plan was solved on the triangulation
 
     @property
     def labels(self) -> np.ndarray:
@@ -57,7 +59,8 @@ class Plan:
             "population_vintage": self.units.vintage,
             "seed": self.seed,
             "init": self.init,
-            "method": "balanced centroidal power diagram + mesh-graph contiguity + FM boundary refinement",
+            "neighbours": "shared borders (Census 2020) and water links" if self.borders else "triangulation of unit centres",
+            "method": "balanced centroidal power diagram + contiguity on the neighbour graph + FM boundary refinement",
         }
         with open(out / "districts.geojson", "w") as f:
             json.dump({"type": "FeatureCollection", "metadata": meta, "features": feats}, f)
@@ -98,7 +101,10 @@ def _number_districts(labels, centers):
 
 
 def plan_from_units(state: State, units: Units, k: int, outline_lonlat=None, seed: int | None = None,
-                    n_init: int = 1, tol: float = 0.001, county_weight: float = 0.5, init: str = "rcb") -> Plan:
+                    n_init: int = 1, tol: float = 0.001, county_weight: float = 0.5, init: str = "rcb",
+                    borders: BorderGraph | None = None) -> Plan:
+    """Solve one state. With ``borders`` (real shared borders, in the order of ``units``) every district is one piece
+    on them; without, neighbours come from a triangulation of the unit centres, and only 76% of those really touch."""
     t0 = time.perf_counter()
     lon = units.lon
     proj = LAEA.for_lonlat(lon, units.lat)
@@ -109,10 +115,11 @@ def plan_from_units(state: State, units: Units, k: int, outline_lonlat=None, see
     else:  # no outline: the convex hull of the units (tests / custom regions)
         domain = shapely.buffer(shapely.convex_hull(shapely.multipoints(xy)), 1.0)
     mesh = build_population_mesh(xy, units.pop, domain)
-    adj = mesh.adjacency()
+    adj = mesh.adjacency() if borders is None else borders.adjacency()
     seed = int(state.fips) if seed is None else seed
     res = partition(mesh.xy, units.pop.astype(float), k, adj, county=units.county, seed=seed,
-                    n_init=n_init, tol=tol, county_weight=county_weight, init=init)
+                    n_init=n_init, tol=tol, county_weight=county_weight, init=init,
+                    border=None if borders is None else borders.lengths())
     res.labels, res.centers = _number_districts(res.labels, res.centers)
     cells = unit_cells(mesh.xy, domain)
     districts = []
@@ -120,20 +127,31 @@ def plan_from_units(state: State, units: Units, k: int, outline_lonlat=None, see
         g = shapely.union_all(cells[res.labels == d])
         districts.append(shapely.make_valid(g))
     ds = district_stats(res.labels, units.pop, units.county, adj, districts)
+    if borders is not None:  # measure area and perimeter on the real shapes instead of the drawn cells
+        score, area, _ = polsby_popper(res.labels, borders, *load_shapes(state.abbr), k)
+        for s, p, a in zip(ds, score, area):
+            s.polsby_popper, s.area_km2 = float(p), float(a)
     ps = plan_stats(res.labels, units.pop, units.county, adj, ds)
-    return Plan(state, k, units, proj, mesh, res, districts, ds, ps, time.perf_counter() - t0, seed, init)
+    return Plan(state, k, units, proj, mesh, res, districts, ds, ps, time.perf_counter() - t0, seed, init, borders)
 
 
 def generate_plan(state: str | State, k: int | None = None, cenpop_path=None, seats_year: int = 2020,
                   seed: int | None = None, n_init: int = 1, tol: float = 0.001,
-                  county_weight: float = 0.5, pop_year: int = 2020, init: str = "rcb") -> Plan:
+                  county_weight: float = 0.5, pop_year: int = 2020, init: str = "rcb", graph: str = "auto") -> Plan:
     """Generate a fair congressional plan for ``state``.
 
     ``k`` defaults to the state's House seats after the ``seats_year`` Census;
     population comes from the ``pop_year`` block groups (2020 by default).
+    ``graph="auto"`` takes the real shared borders in ``site/data`` when the units are the 2020 block groups and the
+    triangulation otherwise (2010, or another file); ``"borders"`` and ``"triangulation"`` insist on one of them.
     """
+    if graph not in ("auto", "borders", "triangulation"):
+        raise ValueError(f"unknown graph {graph!r} (use 'auto', 'borders' or 'triangulation')")
     st = state if isinstance(state, State) else state_by_abbr(state)
     units = load_units(st, cenpop_path, year=pop_year)
     k = seats(st, seats_year) if k is None else int(k)
+    borders = None if graph == "triangulation" else site_borders(st.abbr, units.pop)
+    if borders is None and graph == "borders":
+        raise ValueError(f"{st.abbr}: no stored borders for these units (they exist for the 2020 block groups only)")
     return plan_from_units(st, units, k, load_state_outline(st), seed=seed, n_init=n_init, tol=tol,
-                           county_weight=county_weight, init=init)
+                           county_weight=county_weight, init=init, borders=borders)

@@ -30,7 +30,8 @@ from scipy.sparse.csgraph import connected_components
 from .data import _fetch, cache_dir
 
 __all__ = ["BOUNDARY_URL", "BOUNDARY_SHA256", "BorderGraph", "boundary_file", "read_boundary_file", "shared_borders",
-           "outline_shapes", "load_graph", "load_national", "load_shapes", "pieces"]
+           "outline_shapes", "load_graph", "load_national", "load_shapes", "pieces",
+           "polsby_popper", "site_borders"]
 
 BOUNDARY_URL = "https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_bg_500k.zip"
 BOUNDARY_SHA256 = "318e550249833310f32b4752961f3f557d19db5fb199aa9b4316b548dd5fee46"
@@ -169,6 +170,11 @@ class BorderGraph:
         a.data[:] = 1
         return a
 
+    def lengths(self) -> sparse.csr_matrix:
+        """Shared border length in km of every pair of neighbours, as a symmetric matrix (water links have none)."""
+        i, j = self.edges.T
+        return sparse.csr_matrix((np.tile(self.border_km, 2), (np.r_[i, j], np.r_[j, i])), shape=(self.n, self.n))
+
 
 def load_graph(abbr: str, folder: str | Path = GRAPH_DIR) -> BorderGraph:
     """The stored graph of a state, ``site/data/graphs/<ST>.json``."""
@@ -208,6 +214,32 @@ def load_national(path: str | Path = DATA_DIR / "national_borders.json") -> Bord
         water_links=np.array(d["water_links"], np.int64).reshape(-1, 2),
         water_link_km=np.array(d["water_link_km"], float),
     )
+
+
+def site_borders(abbr: str, pop: np.ndarray) -> BorderGraph | None:
+    """The stored graph of a state, or None when ``pop`` is not the list of its 2020 block groups.
+
+    The graph file has no names of units, only the order of ``site/data/<ST>.json``; the same people in the same
+    order show that ``pop`` has that order too.
+    """
+    site = DATA_DIR / f"{abbr}.json"
+    if not site.exists() or not (GRAPH_DIR / f"{abbr}.json").exists():
+        return None
+    if json.loads(site.read_text(encoding="utf-8"))["pop"] != np.asarray(pop).tolist():
+        return None
+    return load_graph(abbr)
+
+
+def polsby_popper(labels: np.ndarray, graph: BorderGraph, area_km2: np.ndarray, outer_km: np.ndarray,
+                  k: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(score, area, perimeter)`` of every district, on the Census shapes of its block groups."""
+    labels = np.asarray(labels, np.int64)
+    ends = labels[graph.edges]
+    cut = ends[:, 0] != ends[:, 1]
+    perimeter = np.bincount(labels, weights=outer_km, minlength=k)
+    perimeter += np.bincount(ends[cut].ravel(), weights=np.repeat(graph.border_km[cut], 2), minlength=k)
+    area = np.bincount(labels, weights=area_km2, minlength=k)
+    return 4 * np.pi * area / np.maximum(perimeter, 1e-12) ** 2, area, perimeter
 
 
 def pieces(labels: np.ndarray, links: np.ndarray, k: int | None = None) -> np.ndarray:
