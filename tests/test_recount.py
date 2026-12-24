@@ -39,6 +39,8 @@ def write_state(folder, st="ZZ", pop=POP, borders=BORDERS, water=((3, 8),), mesh
     (folder / "graphs" / f"{st}.json").write_text(json.dumps({
         "abbr": st, "n": n, "edges": [i for e in borders for i in e], "border_km": [float(i + 1) for i in range(len(borders))],
         "water_links": [i for e in water for i in e]}))
+    (folder / "shapes").mkdir(exist_ok=True)
+    (folder / "shapes" / f"{st}.json").write_text(json.dumps({"abbr": st, "n": n, "area_km2": [2.0] * n, "outer_km": [10.0] * n}))
 
 
 @pytest.fixture
@@ -56,6 +58,18 @@ def test_a_good_map(zz):
     # cut: 1-2 (2 km) and 5-6 (5 km) of ten borders; the triangulation adds 1-6 and has fourteen links
     assert r["links_cut_pct"] == pytest.approx(20) and r["border_cut_km"] == pytest.approx(7)
     assert r["mesh_links_cut_pct"] == pytest.approx(100 * 3 / 14)
+    # every unit has 2 km2 and 10 km of outer border; 7 km more lie between the two districts
+    assert r["polsby_popper"] == pytest.approx([4 * np.pi * 8 / 47 ** 2, 4 * np.pi * 10 / 57 ** 2])
+    assert r["mean_polsby_popper"] == pytest.approx(np.mean(r["polsby_popper"]))
+
+
+def test_an_empty_district_and_missing_shapes_have_no_compactness(zz, tmp_path):
+    r = zz([0] * 9)
+    assert r["polsby_popper"] == [pytest.approx(4 * np.pi * 18 / 90 ** 2), None]
+    assert r["mean_polsby_popper"] == r["polsby_popper"][0]
+    assert zz([None] + [1] * 8)["polsby_popper"][1] == pytest.approx(4 * np.pi * 16 / (80 + 1 + 7) ** 2)  # 0-1 and 0-4 are cut
+    (tmp_path / "shapes" / "ZZ.json").unlink()
+    assert zz([0] * 9)["polsby_popper"] is None and zz([0] * 9)["mean_polsby_popper"] is None
 
 
 def test_a_diagonal_link_does_not_join_a_district(zz):
@@ -181,6 +195,8 @@ def test_the_country_is_counted_in_the_order_of_the_national_file(tmp_path, monk
     assert r["people"] == [150, 450, 400] and r["pieces"] == [1, 1, 1] and not r["pieces_unknown"]
     assert r["cross_state_districts"] == 1 and r["split_counties"] == ["B, ZY"]
     assert r["border_cut_km"] == pytest.approx(3 + 2 + 5)   # 2-3 in ZY, 1-2 and 5-6 in ZZ
+    # district 1: ZY 3 and ZZ 0, 1, 4, 5; the 4 km of the state line inside it are no outer border of either side
+    assert r["polsby_popper"][1] == pytest.approx(4 * np.pi * 10 / (50 - 2 * 4 + 10) ** 2)
     country = rc.read("US", tmp_path)
     share, per = rc.kept_people([0 if u < 3 else 1 for u in range(13)][::-1], country)
     assert share == pytest.approx(95) and per == pytest.approx([75, 100])

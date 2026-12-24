@@ -30,8 +30,9 @@ What is counted:
 * compactness: the share of neighbour links that are cut (both ends in different districts). "links_cut_pct"
   uses true borders, without water links. "mesh_links_cut_pct" uses the triangulation in the data file, which
   is what "Boundary length (share of neighbour links cut)" meant on the first version of the state page.
-  "border_cut_km" is the length of the borders between districts. The Polsby-Popper score needs the shapes of
-  the units, which are not in site/data/, so it cannot be recounted here.
+  "border_cut_km" is the length of the borders between districts. "polsby_popper" is 4 * pi * area / perimeter^2
+  of every district, from the area and outer border of each unit (site/data/shapes/<ST>.json) and the lengths of
+  the true borders that are cut; "mean_polsby_popper" is the plain mean. Both are None without those files.
 * empty districts: districts without a unit. "unpeopled" lists districts that have units but no people.
 * missed: units without a district (null or a negative number).
 """
@@ -70,6 +71,8 @@ def read_state(st, data=DATA, graphs=None):
     g = _load(Path(graphs or graphs_dir(data)) / f"{st}.json")
     if g["n"] != d["n"]:
         raise ValueError(f"{st}: the border file has {g['n']} units, the data file {d['n']}")
+    shapes = Path(data) / "shapes" / f"{st}.json"
+    s = _load(shapes) if shapes.exists() else {"area_km2": np.full(d["n"], np.nan), "outer_km": np.full(d["n"], np.nan)}
     fips = np.array([c["fips"] for c in d["counties"]])
     names = {c["fips"]: c.get("name", c["fips"]) for c in d["counties"]}
     return {
@@ -77,6 +80,7 @@ def read_state(st, data=DATA, graphs=None):
         "county_names": names, "state": np.zeros(d["n"], np.int64), "states": [st],
         "borders": _pairs(g["edges"]), "border_km": np.asarray(g["border_km"], float),
         "water": _pairs(g["water_links"]), "mesh": _pairs(d["edges"]), "raw": d,
+        "area_km2": np.asarray(s["area_km2"], float), "outer_km": np.asarray(s["outer_km"], float),
     }
 
 
@@ -174,13 +178,15 @@ def read_country(data=DATA, graphs=None):
     states, first, order = national_order(data)
     n = first[-1]
     out = {"st": "US", "seats": 0, "pop": np.empty(n, np.int64), "county": np.empty(n, dtype="U5"),
-           "county_names": {}, "state": np.empty(n, np.int64), "states": states, "raw": None}
+           "county_names": {}, "state": np.empty(n, np.int64), "states": states, "raw": None,
+           "area_km2": np.empty(n), "outer_km": np.empty(n)}
     parts = {"borders": [], "border_km": [], "water": [], "mesh": []}
     for s, st in enumerate(states):
         d = read_state(st, data, graphs)
         here = order[first[s]:first[s + 1]]
         out["seats"] += d["seats"]
         out["pop"][here], out["county"][here], out["state"][here] = d["pop"], d["county"], s
+        out["area_km2"][here], out["outer_km"][here] = d["area_km2"], d["outer_km"]
         out["county_names"].update({f: f"{c}, {st}" for f, c in d["county_names"].items()})
         for k in ("borders", "water", "mesh"):
             parts[k].append(here[d[k]])
@@ -194,6 +200,8 @@ def read_country(data=DATA, graphs=None):
         parts["borders"].append(pairs[far])
         parts["border_km"].append(km[far])
         parts["water"].append(water)
+        for end in (0, 1):                      # a border across a state line is no longer an outer border
+            np.subtract.at(out["outer_km"], pairs[far][:, end], km[far])
     out.update({k: np.concatenate(v) for k, v in parts.items()})
     return out
 
@@ -298,6 +306,13 @@ def recount(st, labels, k=None, first=0, data=DATA, graphs=None, country=None):
     split = owner[times > 1]
 
     cut = lab[d["borders"][:, 0]] != lab[d["borders"][:, 1]]
+    area = np.bincount(lab[has], weights=d["area_km2"][has], minlength=k)
+    around = np.bincount(lab[has], weights=d["outer_km"][has], minlength=k)
+    for end in (0, 1):
+        side = lab[d["borders"][cut, end]]
+        around += np.bincount(side[side >= 0], weights=d["border_km"][cut][side >= 0], minlength=k)
+    known = not np.isnan(area).any()
+    pp = [4 * np.pi * a / p ** 2 if p > 0 else None for a, p in zip(area.tolist(), around.tolist())] if known else None
     pairs = np.unique(np.column_stack([lab[has], d["state"][has]]), axis=0)
     states_per = np.bincount(pairs[:, 0], minlength=k)
     unknown = d.get("across", ()) is None and bool((states_per > 1).any())
@@ -311,7 +326,8 @@ def recount(st, labels, k=None, first=0, data=DATA, graphs=None, country=None):
         "counties_split": int(len(split)), "county_splits_extra": int((times - 1).sum()),
         "split_counties": [d["county_names"][f] for f in split],
         "links_cut_pct": _cut_pct(d["borders"], lab), "border_cut_km": float(d["border_km"][cut].sum()),
-        "mesh_links_cut_pct": _cut_pct(d["mesh"], lab),
+        "mesh_links_cut_pct": _cut_pct(d["mesh"], lab), "polsby_popper": pp,
+        "mean_polsby_popper": float(np.mean([v for v in pp if v is not None])) if pp and any(v is not None for v in pp) else None,
         "cross_state_districts": int(np.sum(states_per > 1)),
         "empty": [int(j) + first for j in np.flatnonzero(units == 0)],
         "unpeopled": [int(j) + first for j in np.flatnonzero((units > 0) & (people == 0))],
@@ -338,6 +354,7 @@ def report(r):
              + (" (NOT KNOWN for districts that cross a state line: national_borders.json is missing)" if r["pieces_unknown"] else ""),
              f"counties split               {r['counties_split']} ({r['county_splits_extra']} extra parts)",
              f"neighbour links cut          {r['links_cut_pct']:.3f}% of true borders, {r['border_cut_km']:,.0f} km; {r['mesh_links_cut_pct']:.3f}% of the triangulation",
+             "compactness (Polsby-Popper)  " + (f"{r['mean_polsby_popper']:.3f} on average" if r["mean_polsby_popper"] is not None else "not known: no shapes"),
              f"empty districts              {r['empty'] or 'none'}" + (f"; without people: {r['unpeopled']}" if r["unpeopled"] else ""),
              f"units without a district     {r['missed_units']} ({r['missed_people']:,} people)"]
     if r["cross_state_districts"]:
