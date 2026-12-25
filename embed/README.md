@@ -1,6 +1,6 @@
 # Embedding the toys in your own site
 
-The three toys are static pages under `site/`. They need no build step, no server code and no GitHub Pages. Machine-readable details are in [`manifest.json`](manifest.json).
+The four toys are static pages under `site/`. They need no build step, no server code and no GitHub Pages. Machine-readable details are in [`manifest.json`](manifest.json).
 
 ```
 site/
@@ -9,10 +9,12 @@ site/
   draw/index.html       draw your own districts
   regions/index.html    re-draw the states             (one data file, 0.3 MB; a second, 0.02 MB,
                                                      when a visitor opens the votes)
-  skin.css, fonts/      shared colours and web fonts, loaded by the three toys as ../skin.css
-  data/                 shared JSON, 57.8 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+  mesh/index.html       mesh to map                   (one state file and one mesh file per state opened)
+  skin.css, fonts/      shared colours and web fonts, loaded by the four toys as ../skin.css
+  data/                 shared JSON, 61.8 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
                         national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
-                        borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw).
+                        borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw),
+                        mesh/<ST>.json x44 (mesh).
                         No page reads borderless_plan.json: it is there for recounts.
   img/                  screenshots
 ```
@@ -44,6 +46,7 @@ Then link or iframe each toy:
 <a href="/projects/redistricting/fair-lines/">Fair Lines</a>
 <a href="/projects/redistricting/draw/">Draw your own</a>
 <a href="/projects/redistricting/regions/">Re-draw the states</a>
+<a href="/projects/redistricting/mesh/">Mesh to map</a>
 ```
 
 ```html
@@ -58,13 +61,17 @@ Then link or iframe each toy:
 <iframe src="/projects/redistricting/regions/" title="Re-draw the states"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
+
+<iframe src="/projects/redistricting/mesh/" title="Mesh to map"
+        width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
 
 If your generator rewrites or hashes static files, exclude this folder from processing; the pages are single-file and contain inline script and style that must stay intact.
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 58 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
+Host the pages yourself but leave out the 62 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
 
 ```html
 <script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
@@ -109,14 +116,14 @@ If your site sets a CSP, the framed pages need:
 - `script-src 'unsafe-inline'` (the pages carry their script inline)
 - `style-src 'self' 'unsafe-inline'` (`'self'` for `skin.css`, the rest is inline)
 - `font-src 'self'` (the web fonts in `fonts/`)
-- `worker-src blob:` (fair-lines only; the draw and regions toys use no workers)
+- `worker-src blob:` (fair-lines only; the other toys use no workers)
 - `img-src data:` (fair-lines national size overlay is a data URI)
 - `connect-src 'self'` plus `https://cdn.jsdelivr.net` if you use the CDN base
-- landing page (`site/index.html`) only: `img-src 'self'` for its pictures and, optional, `style-src https://fonts.googleapis.com` with `font-src https://fonts.gstatic.com` for its web fonts; without them it falls back to system fonts. The three toys make no request to another host unless you point the data base at one. There is no analytics or tracking.
+- landing page (`site/index.html`) only: `img-src 'self'` for its pictures and, optional, `style-src https://fonts.googleapis.com` with `font-src https://fonts.gstatic.com` for its web fonts; without them it falls back to system fonts. The four toys make no request to another host unless you point the data base at one. There is no analytics or tracking.
 - `frame-src` / `child-src` on the host page allowing the origin that serves the toys; the toys set no `X-Frame-Options` or `frame-ancestors`, so do not add one on the server that hosts them.
 
 ## Notes
 
-- Sizes: `site/` is 60.7 MB, of which `site/data/` is 57.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
-- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. There is no file for the District of Columbia, which has no voting House seat.
+- Sizes: `site/` is 65.0 MB, of which `site/data/` is 61.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania), 0.1 MB (regions) and 0.03 MB (mesh).
+- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. `mesh/#PA&step=3` opens the last step for a state with two or more districts; `&blocks=100` and `&cross=1` choose another mesh. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.
