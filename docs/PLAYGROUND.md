@@ -32,7 +32,7 @@ Numbers are JSON arrays. All per-unit arrays have length `n`, all per-edge array
 - `states`: list of `[abbr, name, seats]`, 50 entries, the order of `national.json`.
 - `n`, `x`, `y` (kilometres, the frame of `national.json`), `pop`, `area` (km²), `state`, `county` (index into
   `counties`, list of `[fips, name]`), `place` (index into `places`, list of names; -1 outside any city or town),
-  `cz` (commuting zone), `today` (district 0..434 of the 2026 map), `votes_d`, `votes_r` (2024; measuring only).
+  `today` (district 0..434 of the 2026 map), `votes_d`, `votes_r` (2024; measuring only).
 - `m`, `a`, `b` (unit indices), `km` (length of the shared border; 0 for a water link),
   `water` (1 if the edge crosses a river or lake), `ridge` (1 if it crosses a watershed boundary),
   `sci` (Facebook friendship strength of the two
