@@ -458,7 +458,7 @@ def test_regions_page_controls_and_simulator_work(visit):
     assert page.locator("#rows tr.hi").count() == 1
 
     drawn = page.evaluate("Array.from(S.map)")
-    page.click("#draw")
+    page.click("#sizeToday")
     page.wait_for_function("S.run === 0", timeout=30_000)
     assert page.evaluate("Array.from(S.map)") != drawn
     assert regions_map(page) == (seats, 50)
@@ -484,6 +484,10 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
     page = visit(path)
     if path == "regions/":
         page.locator("#votes").evaluate("e => { e.open = true; }")
+        page.locator("#official").evaluate("e => { e.open = true; }")
+        page.click("#draw")  # the buttons under the map come with the first new map
+        page.wait_for_function("S.map !== null && S.run === 0", timeout=30_000)
+        page.evaluate("document.activeElement.blur()")
     reached, links = set(), set()
     for _ in range(100):
         page.keyboard.press("Tab")
