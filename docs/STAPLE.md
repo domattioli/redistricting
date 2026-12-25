@@ -30,20 +30,22 @@ the question is whether the methods can say "this area is a district" in the sam
    and asking "when the fit says p, how often does the held-out family agree?", the STAPLE posterior says ~1.0 where
    held-out families agree only ~65-70% of the time. The weighted vote share is close to calibrated (slightly
    optimistic at the top) and wins on held-out log-likelihood in all four states (vote -0.87 to -1.27 vs STAPLE -1.92
-   to -2.37; tempering STAPLE or using its posterior predictive closes most but not all of the gap). Reason:
+   to -2.37; tempering STAPLE narrows the gap, and its posterior predictive nearly closes it: it is ahead of the vote
+   in PA, -1.08 vs -1.10, and behind in the other three. The vote has the better Brier score in all four). Reason:
    STAPLE assumes raters err independently, and these maps do not (several maps per sampler, shared compactness
    habits, genuinely different but equally good answers). So **cores are defined from the vote share**, and STAPLE is
    kept for what it does well: the most-likely-district map and per-method reliability.
 4. **When a planted truth exists, STAPLE does what it promises (sanity check only).** On a synthetic grid with 3 good
-   and 6 poor raters, STAPLE stays at ~4.7% wrong as the poor raters get worse, while the vote climbs to 9.5% and STAPLE
-   even beats the best single rater. When several raters share one bias, STAPLE and the vote both fail (20%+ wrong);
+   and 6 poor raters, STAPLE stays at ~4.7% wrong as the poor raters get worse, while the vote climbs to 9.5%. STAPLE
+   beats the best single rater while the poor raters are moderately bad (offset up to 5 cells) and about ties with it
+   beyond that (4.6-4.7% vs 4.6%). When several raters share one bias, STAPLE and the vote both fail (20%+ wrong);
    giving each group one vote between them (what we do per scheme) halves the error. This shows the algorithm works;
    it says nothing about whether real maps have a truth.
 5. **The enacted map as a held-out rater.** Measured as agreement with the consensus of methods it never joined:
    North Carolina's 2025 map (0.47) and Texas's 2025 map (0.41) are **below every one** of the 27 method maps (each
    scored with its own family left out); Pennsylvania's court map (0.51) sits at the low end of the method range (above
    7%), and Wisconsin's court-selected map (0.60) is typical (above 48%). Nationally, the enacted map is the lowest
-   "method" in the median state, and in 21 of 44 states it is below every method family's average. As a second,
+   "method" in the median state, and in 21 of 44 states it is below every method's average. As a second,
    label-free measure, the share of **core** population that a map puts outside the district holding most of its core:
    NC 17% and TX 15% are at the top of the method range but not outside it, WI 24% is above all methods (the
    Wisconsin map keeps much of the earlier map's shape; a low score means unusual, not unlawful), PA 6% is below the
@@ -99,6 +101,12 @@ Numbers behind the figures: `docs/staple/summary.json`.
 - In 15 of 44 states (incl. PA, NC, TX) both stored social-ties maps on Census borders exceed their own compactness
   cap and are identical: the optimiser never left its random start. They are skipped as raters here
   (`mapstaple/data.py`). Details: `docs/reviews/PR3_PR4.md`.
+
+- The six solver maps per state (`data/staple/<ST>.solver.json`) were drawn on a triangulation of block-group
+  centres, before the solver knew the real borders. On real borders and water links 168 of the 264 maps have at least
+  one district in more than one piece; in 8 states all six are whole. This study used them as they are. A repair on
+  real borders moves 0.07% of people in the median map (mean 0.9%, most 27%, in one Rhode Island map). The numbers in
+  this document were not computed again with repaired maps.
 
 ## Not done
 

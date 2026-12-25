@@ -39,11 +39,9 @@ def visit():
 
 @pytest.fixture
 def virginia(visit):
-    """Virginia, the state with the largest gaps before the fix; `scored` is the map on screen."""
+    """Virginia, the state with the largest gaps before the fix."""
     page = visit("fair-lines/#VA")
     page.wait_for_function("document.getElementById('loading').hidden")
-    page.evaluate("""() => { const stats = DistrictEngine.stats;
-        DistrictEngine.stats = (prep, labels, k) => { window.scored = Array.from(labels); return stats(prep, labels, k); }; }""")
     yield page
     page.close()
 
@@ -52,7 +50,7 @@ def largest_gap(page):
     """The population gap of the map on screen in percent, counted from the data file."""
     data = json.loads((SITE / "data" / "VA.json").read_text())
     people = [0] * data["seats"]
-    for label, count in zip(page.evaluate("window.scored"), data["pop"]):
+    for label, count in zip(page.evaluate("onScreen.state().labels"), data["pop"]):
         people[label] += count
     equal = sum(people) / len(people)
     gap = max(abs(p / equal - 1) for p in people) * 100
@@ -67,7 +65,7 @@ def test_slider_maps_have_equal_districts(virginia, position):
     page.wait_for_function("document.getElementById('lcPlot').hasAttribute('hidden') === false", timeout=60000)
     page.wait_for_timeout(300)
     assert page.text_content("#mapState") != "fair map"
-    assert largest_gap(page) < 1
+    assert largest_gap(page) < 0.15  # the page says "within 0.10%", give or take a block group
 
 
 def test_a_moved_centre_leaves_equal_districts(virginia):
@@ -90,4 +88,4 @@ def test_a_moved_centre_leaves_equal_districts(virginia):
     page.mouse.move(x - 60, y + 20, steps=3)
     page.mouse.up()
     page.wait_for_timeout(500)
-    assert largest_gap(page) < 1
+    assert largest_gap(page) < 0.15  # the page says "within 0.10%", give or take a block group

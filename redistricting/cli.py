@@ -30,6 +30,9 @@ def main(argv=None) -> int:
     ap.add_argument("--init", choices=["rcb", "random"], default="rcb",
                     help="starting centres: rcb (deterministic bisection; --seed only adds a 1 m jitter) or "
                          "random (population-weighted random units drawn from --seed)")
+    ap.add_argument("--graph", choices=["auto", "borders", "triangulation"], default="auto",
+                    help="what makes two block groups neighbours: real shared borders (2020 block groups only) or a "
+                         "triangulation of their centres; auto takes the borders when they exist for the units")
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--fort14", action="store_true", help="also write the population mesh as fort.14")
     a = ap.parse_args(argv)
@@ -40,7 +43,7 @@ def main(argv=None) -> int:
     plans, rows = [], []
     for st in states:
         plan = generate_plan(st, k=a.districts, cenpop_path=a.cenpop, seats_year=a.seats_year, seed=a.seed, pop_year=a.pop_year, init=a.init,
-                             n_init=a.n_init, tol=a.tolerance, county_weight=a.county_weight)
+                             n_init=a.n_init, tol=a.tolerance, county_weight=a.county_weight, graph=a.graph)
         d = plan.write(out)
         if a.fort14:
             plan.write_fort14(d / f"{st.abbr}_population.14")
@@ -54,7 +57,7 @@ def main(argv=None) -> int:
         plans.append(plan)
         print(f"{st.abbr}: {plan.k:>2} districts  max|dev| {s.max_abs_deviation_pct:6.3f}%  "
               f"PP {s.mean_polsby_popper:.3f}  Reock {s.mean_reock:.3f}  counties split {s.counties_split:>3}  "
-              f"contiguous {s.all_contiguous}  ({plan.seconds:.1f}s)", flush=True)
+              f"contiguous {s.all_contiguous}{'' if plan.borders else ' (triangulation)'}  ({plan.seconds:.1f}s)", flush=True)
     with open(out / "summary.csv", "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()

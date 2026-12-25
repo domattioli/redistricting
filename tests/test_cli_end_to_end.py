@@ -96,9 +96,9 @@ def test_every_option_is_passed_on(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="stop here"):
         main(["--state", "oh", "--out", str(tmp_path), "--cenpop", "f.txt", "--pop-year", "2010", "--seats-year", "2010",
               "--districts", "33", "--tolerance", "0.02", "--county-weight", "0.9", "--n-init", "4", "--seed", "8",
-              "--init", "random"])
+              "--init", "random", "--graph", "triangulation"])
     assert seen == {"state": "OH", "k": 33, "cenpop_path": "f.txt", "pop_year": 2010, "seats_year": 2010, "tol": 0.02,
-                    "county_weight": 0.9, "n_init": 4, "seed": 8, "init": "random"}
+                    "county_weight": 0.9, "n_init": 4, "seed": 8, "init": "random", "graph": "triangulation"}
 
 
 def test_seats_year_changes_the_number_of_districts(cenpop, tmp_path, monkeypatch):

@@ -151,7 +151,9 @@ def test_data_folder_holds_exactly_the_expected_files():
     found = {p.relative_to(DATA).as_posix() for p in DATA.rglob("*") if p.is_file()}
     expected = {f"{s}.json" for s in STATES} | {f"layers/{s}.json" for s in STATES}
     expected |= {f"regions/{s}.json" for s in REGIONS}
-    expected |= {"us.json", "national.json", "us_sizefn.json"}
+    expected |= {f"graphs/{s}.json" for s in STATES} | {f"shapes/{s}.json" for s in STATES}
+    expected |= {"us.json", "national.json", "national_borders.json", "national_counties.json", "us_sizefn.json", "cities.json"}
+    expected |= {"borderless.json", "borderless_plan.json", "borderless_votes.json"}
     assert found == expected
 
 
@@ -208,7 +210,11 @@ def test_shipped_plan_is_complete_contiguous_and_balanced(state):
     d = load(state)
     k = d["seats"]
     assert sorted(set(d["plan"])) == list(range(k))
-    assert pieces(d["plan"], pairs(d["edges"]), k).tolist() == [1] * k
+    # In one piece on real shared borders and water links. The triangulation in `edges` is not the measure: a quarter
+    # of its links are no borders, and it misses real ones.
+    g = json.loads((DATA / "graphs" / f"{state}.json").read_text())
+    links = np.concatenate([pairs(g["edges"]), pairs(g["water_links"])])
+    assert pieces(d["plan"], links, k).tolist() == [1] * k
     # STATUS.md and docs/METHOD.md: the worst deviation in any state is about 0.2%.
     assert max_deviation_pct(d["plan"], d["pop"], k) < 0.205
 
@@ -356,6 +362,24 @@ def test_national_units_are_the_units_of_the_state_files(nation):
         assert d["vote_totals"][election] == both
 
 
+def test_national_counties_are_those_of_the_state_files():
+    """The column behind "Counties split" on the whole-country panel. recount.py finds the county of each unit in its own way."""
+    import recount
+
+    d = load("national_counties")
+    raw = base64.b64decode(d["bin"])
+    column = {c["name"]: np.frombuffer(raw, c["type"], c["length"], c["offset"]) for c in d["layout"]}
+    runs, value, shift = [], 0, 0
+    for byte in column["run"].tolist():
+        value, shift = value | (byte & 127) << shift, shift + 7
+        if byte < 128:
+            runs.append(value)
+            value = shift = 0
+    counties = np.repeat(column["county"].astype(int), runs)
+    assert len(counties) == d["n"] and len(set(counties.tolist())) == d["counties"]
+    assert (counties == recount.read("US")["county"].astype(int)).all()
+
+
 # ---------------------------------------------------------------- size map, layers, regions
 
 
@@ -397,9 +421,11 @@ def test_region_file_is_the_union_of_its_states(region):
     assert d["states"] == REGIONS[region]
     assert d["state_seats"] == [OFFICIAL[s][3] for s in d["states"]]
     assert d["seats"] == sum(d["state_seats"])
-    edges = pairs(d["edges"])
+    # Neighbours are shared borders; islands hang on the listed links across water.
+    edges = np.vstack([pairs(d["edges"]), pairs(d["water_links"])])
     check_graph(edges, n)
-    for key in ("x", "y", "pop", "cty", "ustate", "current"):
+    assert len(d["border_km"]) == len(d["edges"]) // 2
+    for key in ("x", "y", "pop", "cty", "ustate", "current", "area_km2", "outer_km"):
         assert len(d[key]) == n, key
     assert sorted(set(d["cty"])) == list(range(len(d["counties"])))
     owner = np.asarray(d["ustate"])
@@ -414,17 +440,17 @@ def test_region_file_is_the_union_of_its_states(region):
 
 
 def test_regions_page_table_matches_the_census_and_adds_up():
-    page = (ROOT / "site" / "regions" / "index.html").read_text()
-    body = re.search(r'<script id="regions-data" type="application/json">(.*?)</script>', page, re.S)
-    d = json.loads(body.group(1))
-    assert sorted(d["abbrs"]) == STATES
-    assert d["seats"] == [OFFICIAL[s][3] for s in d["abbrs"]]
-    assert np.bincount(d["district_new"], minlength=50).tolist() == d["seats"]
-    listed = []
-    for i, row in enumerate(d["rows"]):
-        assert (row["abbr"], row["seats"]) == (d["abbrs"][i], d["seats"][i])
-        assert row["pop"] == OFFICIAL[row["abbr"]][1]
-        assert [j for j, s in enumerate(d["district_new"]) if s == i] == sorted(row["districts"])
-        listed += row["districts"]
-    assert sorted(listed) == list(range(435))
-    assert sum(r["new_pop"] for r in d["rows"]) == US_POPULATION - DC_POPULATION
+    """The blocks of "Re-draw the states". The block groups behind them: tests/test_borderless_plan.py."""
+    d = load("borderless")
+    assert sorted(s[0] for s in d["states"]) == STATES
+    for abbr, _, seats, pop, *_ in d["states"]:
+        assert (pop, seats) == (OFFICIAL[abbr][1], OFFICIAL[abbr][3])
+    assert len(d["pop"]) == d["k"] == 435
+    held = np.zeros(50, np.int64)
+    for people, flat in zip(d["pop"], d["from"]):
+        assert sum(flat[1::2]) == people
+        np.add.at(held, flat[::2], flat[1::2])
+    assert held.tolist() == [s[3] for s in d["states"]]
+    assert sum(d["pop"]) == US_POPULATION - DC_POPULATION
+    links = np.concatenate([pairs(d["pair"]), np.array([w[:2] for w in d["water"]])])
+    check_graph(links, 435)

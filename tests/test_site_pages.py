@@ -20,6 +20,8 @@ import pytest
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from recount import read, recount
+
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 MOUNT = "/projects/redistricting/"
@@ -68,7 +70,7 @@ def site_url():
 
 @pytest.fixture(scope="module")
 def data_url():
-    """A second server that holds only the data files, for ?data-base=."""
+    """A second server that holds only the data files, for window.REDISTRICTING_DATA_BASE."""
     server, origin = serve(SITE / "data")
     yield origin
     server.shutdown()
@@ -102,7 +104,7 @@ def visit(chromium, site_url):
     """visit(path) opens a page, waits until it is ready and records every problem."""
     contexts = []
 
-    def open_page(path, ready=None, init=None, **options):
+    def open_page(path, ready=None, init=None, before=None, **options):
         context = chromium.new_context(**{**DESKTOP, "reduced_motion": "reduce", **options})
         contexts.append(context)
         page = context.new_page()
@@ -112,6 +114,8 @@ def visit(chromium, site_url):
             context.route(host + "**", lambda route: route.fulfill(body="", content_type="text/css"))
         if init:
             page.add_init_script(init)
+        if before:
+            before(context)
         page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: page.problems.append(f"page error: {e}"))
         page.on("request", lambda r: page.urls.append(r.url))
@@ -200,12 +204,56 @@ def test_landing_page_links_and_pictures_resolve(visit, site_url):
 
 
 @pytest.mark.parametrize("slash", ["", "/"], ids=["no-slash", "slash"])
-@pytest.mark.parametrize("path", ["fair-lines/?{}#WY", "draw/?state=WY&{}"], ids=["fair-lines", "draw"])
+@pytest.mark.parametrize("path", ["fair-lines/#WY", "draw/?state=WY"], ids=["fair-lines", "draw"])
 def test_data_base_moves_every_data_request(visit, site_url, data_url, path, slash):
-    page = visit(path.format("data-base=" + data_url + slash))
+    page = visit(path, init=f"window.REDISTRICTING_DATA_BASE = {data_url + slash!r};")
     assert page.problems == []
     assert data_url + "/WY.json" in page.urls
     assert not [u for u in page.urls if u.startswith(site_url + "data/")]
+
+
+@pytest.mark.parametrize("path", ["fair-lines/?{}#WY", "draw/?state=WY&{}"], ids=["fair-lines", "draw"])
+def test_a_link_cannot_change_where_the_data_comes_from(visit, site_url, data_url, path):
+    page = visit(path.format("data-base=" + data_url + "/"))
+    assert page.problems == []
+    assert site_url + "data/WY.json" in page.urls
+    assert not [u for u in page.urls if u.startswith(data_url)]
+
+
+@pytest.mark.parametrize("query", ["state=../../../evil", "region=layers/WY", "state=WYO", "state="])
+def test_draw_requests_no_data_for_anything_but_a_state_code(visit, query):
+    page = visit(f"draw/?{query}")
+    assert page.problems == []
+    assert not [u for u in page.urls if ".json" in u.lower()]
+    assert page.evaluate("S.data.abbr") == "PA"  # the state inside the page
+
+
+HOSTILE = '<img src=x onerror="window.__ran=1">'
+
+
+def test_text_from_the_data_files_stays_text(visit):
+    def poison(route):
+        data = route.fetch().json()
+        for county in data.get("counties") or []:
+            county["name"] = HOSTILE
+        for election in (data.get("elections") or {}).values():
+            election["label"] = HOSTILE
+        if data.get("current_meta"):
+            data["current_meta"].update(label=HOSTILE, as_of="2024" + HOSTILE)
+        route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
+
+    def before(context):
+        context.route("**/data/WY.json", poison)
+
+    draw = visit("draw/?state=WY", before=before)
+    draw.evaluate("S.labels.fill(0); refreshAll()")  # the scorecard of a complete map names the election and the official plan
+    assert draw.text_content("#scorenote").count(HOSTILE) == 3 and HOSTILE in draw.text_content("#el")
+    fair = visit("fair-lines/#WY", before=before)
+    fair.locator("#overlay").hover()
+    assert HOSTILE + " County" in fair.text_content("#tip")
+    for page in (draw, fair):
+        assert page.locator("img").count() == 0
+        assert page.evaluate("window.__ran") is None
 
 
 # ---------------------------------------------------------------- deep links
@@ -222,7 +270,8 @@ def test_fair_lines_opens_the_state_in_the_link(visit, state):
     assert page.text_content("#kOut").split()[0] == str(d["seats"])
     shown = measure(d["plan"], state, d["seats"])
     assert page.text_content("#kvDev").split("%")[0] == f"{shown['deviation']:.2f}"
-    assert page.text_content("#kvContig") == "yes"
+    whole = recount(state, d["plan"], country=read(state))["all_in_one_piece"]
+    assert page.text_content("#kvContig") == ("yes" if whole else "no")
     assert page.problems == []
 
 
@@ -231,7 +280,7 @@ def test_draw_opens_the_state_in_the_link(visit, state):
     page = visit(f"draw/?state={state}")
     d = state_data(state)
     assert page.evaluate("[S.data.abbr, S.prep.n, S.k]") == [state, d["n"], d["seats"]]
-    assert page.text_content("#sub").startswith(f"{d['name']}: {d['seats']} districts")
+    assert page.text_content("#sub").startswith(f"{d['name']}: {d['seats']} district{'s' if d['seats'] > 1 else ''}, ")
     assert page.evaluate("Array.from(S.officialLabels)") == d["current"]
     assert page.problems == []
 
@@ -244,55 +293,50 @@ def test_unknown_state_code_leaves_fair_lines_usable(visit):
 
 def test_unknown_state_code_leaves_draw_usable(visit):
     page = visit("draw/?state=ZZ")
-    assert "could not load state ZZ" in page.text_content("#log")
+    assert page.text_content("#msg") == "This link names no known state, so this is Pennsylvania."
     assert page.evaluate("[S.data.abbr, S.k]") == ["PA", 17]
-    assert page.problems and all("404" in p for p in page.problems), page.problems
+    # An unknown code goes into no request, so nothing fails.
+    assert not [u for u in page.urls if "ZZ.json" in u] and page.problems == []
 
 
 # ---------------------------------------------------------------- fair-lines: solver and slider
 
-# The page keeps its map private, but it sends every map that it scores through this function.
-RECORD_MAP = """() => {
-  const stats = DistrictEngine.stats;
-  DistrictEngine.stats = function (prep, labels, k) {
-    window.scored = { labels: Array.from(labels), k };
-    return stats.apply(this, arguments);
-  };
-}"""
-
-
 def solve(page, clock):
-    """Press "Draw it fresh" with a fixed clock (the page seeds its start from the clock)."""
+    """Press "Draw a new fair map" with a fixed clock (the page seeds its start from the clock)."""
     page.evaluate("clock => { Date.now = () => clock; }", clock)
     page.click("#btnGen")
-    page.wait_for_selector("#logList li.done", timeout=30_000)
+    page.wait_for_selector("#logList li.done", state="attached", timeout=60_000)  # the steps are inside a closed fold
     page.wait_for_function("!document.getElementById('btnGen').textContent.includes('Stop')")
-    return page.evaluate("window.scored")
+    return page.evaluate("onScreen.state()")
 
 
-@pytest.mark.parametrize("state", ["NM", "HI"])
+@pytest.mark.parametrize("state", ["NM", "HI", "SC"])
 def test_fair_lines_solve_is_balanced_contiguous_and_repeatable(visit, state):
     page = visit(f"fair-lines/#{state}")
-    page.evaluate(RECORD_MAP)
     seats = state_data(state)["seats"]
     first = solve(page, 1_000_000)
     found = measure(first["labels"], state, seats)
-    assert first["k"] == found["pieces"] == seats
+    assert first["k"] == seats
     assert found["deviation"] < 0.5
     # The scorecard shows the numbers of this very map.
     assert page.text_content("#kvDev").split("%")[0] == f"{found['deviation']:.2f}"
     assert page.text_content("#kvCty") == str(found["split"])
-    assert page.text_content("#kvCut") == f"{found['cut']:.1f}%"
-    # The same start gives the same map; another start gives another map.
+    # In one piece on the real borders, and the length of those borders.
+    real = recount(state, first["labels"], country=read(state))
+    assert real["all_in_one_piece"], real["pieces"]
+    assert page.text_content("#kvCut") == f"{real['border_cut_km']:,.0f} km"
+    # The same start gives the same map, and the page says so. Another start gives another map in a state with several good
+    # maps; in New Mexico the best of eight starts is one and the same map.
     assert solve(page, 1_000_000)["labels"] == first["labels"]
-    if state == "NM":
+    assert "The same map came out again." in page.text_content("#verdict")
+    if state == "SC":
         assert solve(page, 2_000_000)["labels"] != first["labels"]
+        assert "The same map" not in page.text_content("#verdict")
     assert page.problems == []
 
 
 def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     page = visit("fair-lines/#NM")
-    page.evaluate(RECORD_MAP)
     d = state_data("NM")
 
     def slide(value):
@@ -300,7 +344,7 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
           s.value = value; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }""", value)
         words = {0: "Official", 100: "Fair map"}.get(value, "% of people are in a different district")
         page.wait_for_function("w => document.getElementById('lcOut').textContent.includes(w)", arg=words)
-        return page.evaluate("window.scored.labels")
+        return page.evaluate("onScreen.state().labels")
 
     def same_map(a, b):
         return len(set(zip(a, b))) == len(set(a)) == len(set(b))
@@ -314,7 +358,8 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     numbers = measure(middle, "NM", 3)
     text = page.text_content("#lcOut")
     assert text.startswith(f"{100 * moved:.1f}% of people")
-    assert f"{numbers['cut']:.1f}% of neighbour links cut" in text
+    border = recount("NM", middle, country=read("NM"))["border_cut_km"]
+    assert f"{border:,.0f} km of borders between districts" in text
     assert f"worst population gap {numbers['deviation']:.2f}%" in text
     assert page.problems == []
 
@@ -329,7 +374,7 @@ def test_scorecard_counts_votes_and_seats_correctly(visit):
         assert page.text_content("#stD") == str((dem > rep).sum())
         assert page.text_content("#stR") == str((rep > dem).sum())
         share = 100 * dem.sum() / (dem + rep).sum()
-        assert page.text_content("#kvVote") == f"D {share:.1f}%"
+        assert page.text_content("#kvVote") == f"D {share:.1f}% · R {100 - share:.1f}%"  # of the two parties; the label says so
         # Wasted votes: all votes for the loser, and the winner's votes above half.
         half = (dem + rep) / 2
         wasted_dem = np.where(dem > rep, dem - half, dem).sum()
@@ -379,35 +424,43 @@ def test_draw_finish_completes_a_started_map(visit):
 
 
 def regions_map(page):
-    """The new state of each of the 435 districts, and the seats and pieces of each new state."""
-    owner, neighbours = page.evaluate("[Array.from(dnew), G.nb]")
-    links = np.array([(a, b) for a, near in enumerate(neighbours) for b in near if owner[a] == owner[b]])
+    """The new state of each of the 435 districts, and the districts and pieces of each new state."""
+    d = json.loads((SITE / "data" / "borderless.json").read_text())
+    owner = np.array(page.evaluate("Array.from(S.map)"))
+    links = np.array(d["pair"] + [v for a, b, _ in d["water"] for v in (a, b)]).reshape(-1, 2)
+    links = links[owner[links[:, 0]] == owner[links[:, 1]]]
     graph = coo_matrix((np.ones(len(links)), (links[:, 0], links[:, 1])), shape=(435, 435))
     return np.bincount(owner, minlength=50).tolist(), connected_components(graph, directed=False)[0]
 
 
 def test_regions_page_controls_and_simulator_work(visit):
+    """More about this page, with an independent recount: tests/test_site_new_states.py."""
     page = visit("regions/")
-    seats = page.evaluate("R.seats")
+    seats = page.evaluate("D.states.map(s => s[2])")
     assert sum(seats) == 435
+    page.click("#sizeToday")
+    page.wait_for_function("S.run === 0", timeout=30_000)
     assert regions_map(page) == (seats, 50), "each new state keeps its seats and is one piece"
 
-    picture = "document.getElementById('map').toDataURL().length + ':' + document.getElementById('legend').textContent"
-    before = page.evaluate(picture)
-    page.click("#l-both")
-    assert page.get_attribute("#l-both", "aria-pressed") == "true"
-    assert page.get_attribute("#l-new", "aria-pressed") == "false"
-    assert page.evaluate(picture) != before
+    lines = "document.getElementById('l-old').getAttribute('d') + document.getElementById('l-new').getAttribute('d')"
+    before = page.evaluate(lines)
+    page.check("#oldLines")
+    assert page.evaluate(lines) != before
+    page.click("#showToday")
+    assert page.get_attribute("#showToday", "aria-pressed") == "true"
+    assert page.get_attribute("#showNew", "aria-pressed") == "false"
+    page.click("#showNew")
 
-    page.locator("#tbl tbody tr").first.click()
-    assert page.locator("#tbl tbody tr.hi").count() == 1
+    page.locator("#rows button").first.click()
+    assert page.locator("#rows tr.hi").count() == 1
 
-    page.click("#run")
-    page.wait_for_function("SIM.done === true", timeout=30_000)
-    assert "Every state meets its seat count." in page.text_content("#total")
+    drawn = page.evaluate("Array.from(S.map)")
+    page.click("#draw")
+    page.wait_for_function("S.run === 0", timeout=30_000)
+    assert page.evaluate("Array.from(S.map)") != drawn
     assert regions_map(page) == (seats, 50)
-    page.click("#reset")
-    assert page.evaluate("Array.from(dnew)") == page.evaluate("R.district_new")
+    page.click("#undo")
+    assert page.evaluate("Array.from(S.map)") == drawn
     assert page.problems == []
 
 
@@ -416,13 +469,16 @@ def test_regions_page_controls_and_simulator_work(visit):
 
 @pytest.mark.parametrize("path, wanted", [
     ("", {"themeBtn"}),
-    ("fair-lines/#WY", {"themeBtn", "natViewMos", "statePick", "btnGen", "kMinus", "kPlus", "showCur",
-                        "btnReset", "swing"}),
+    ("fair-lines/#NM", {"themeBtn", "natViewMos", "natSize", "btnNatSolve", "statePick", "btnGen", "kMinus", "kPlus", "stZin", "colDistrict",
+                        "showCur", "showMesh", "btnLink", "btnPic", "lcSlider", "btnDrag", "btnPaint", "btnReset", "el-pres2020", "swing"}),
     ("draw/?state=WY", {"theme", "t-seed", "t-pan", "cmode", "tol", "el", "v-mine", "v-off", "budget"}),
-    ("regions/", {"theme", "l-old", "l-new", "l-both", "f-lost", "run", "undo", "reset", "m-move", "seeds"}),
+    ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "oldLines",
+                  "compare", "county", "year", "scroll"}),
 ], ids=["landing", "fair-lines", "draw", "regions"])
 def test_tab_key_reaches_the_main_controls(visit, path, wanted):
     page = visit(path)
+    if path == "regions/":
+        page.locator("#votes").evaluate("e => { e.open = true; }")
     reached, links = set(), set()
     for _ in range(100):
         page.keyboard.press("Tab")
@@ -438,6 +494,7 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
 
 def test_a_focused_button_works_with_the_enter_key(visit):
     page = visit("regions/")
-    page.focus("#l-old")
+    page.focus("#draw")
     page.keyboard.press("Enter")
-    assert page.get_attribute("#l-old", "aria-pressed") == "true"
+    page.wait_for_function("S.map !== null && S.run === 0", timeout=30_000)
+    assert page.get_attribute("#showNew", "aria-pressed") == "true"
