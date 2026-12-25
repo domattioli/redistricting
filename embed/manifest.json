@@ -10,7 +10,7 @@
       "../data/"
     ],
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
-    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 69.0 MB (65.8 MiB); the toys only fetch what the visitor opens."
+    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 68.9 MB (65.7 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
     {
@@ -24,7 +24,7 @@
   ],
   "totals": {
     "site_mb": 71.8,
-    "site_data_mb": 69.0,
+    "site_data_mb": 68.9,
     "site_without_data_mb": 2.9
   },
   "toys": [
@@ -355,9 +355,10 @@
       "needs_web_worker": true,
       "needs_files": [
         "site/play/engine.js",
+        "site/play/view.js",
         "site/play/worker.js"
       ],
-      "csp": "script-src 'self' 'unsafe-inline' (engine.js plus inline script), worker-src 'self' (worker.js), style-src 'self' 'unsafe-inline', font-src 'self', connect-src 'self' plus the CDN origin if used.",
+      "csp": "script-src 'self' 'unsafe-inline' (engine.js, view.js plus inline script), worker-src 'self' (worker.js), style-src 'self' 'unsafe-inline', font-src 'self', connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/play.webp",
       "data_base_config": {
         "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",

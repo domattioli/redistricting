@@ -111,6 +111,8 @@
     g.county = ints(data.county); g.place = ints(data.place); g.today = ints(data.today);
     g.votes_d = nums(data.votes_d); g.votes_r = nums(data.votes_r);
     g.counties = data.counties || []; g.places = data.places || [];
+    // Real shape of each unit (see outlines()); without it a unit counts as a disc at its middle.
+    g.ga = nums(data.ga); g.gx = nums(data.gx); g.gy = nums(data.gy); g.gi = nums(data.gi);
     var a = Array.from(data.a), b = Array.from(data.b);
     var km = data.km ? Array.from(data.km) : a.map(function () { return 1; });
     var water = data.water ? Array.from(data.water) : null;
@@ -156,6 +158,34 @@
     g.xadj = c.xadj; g.adj = c.adj; g.eid = c.eid;
     g.byState = byState;
     return g;
+  }
+
+  /* Area, middle and second moment of every unit from its outline, in real kilometres: { ga, gx, gy, gi }.
+   * The map draws Alaska at 0.35 of its size and moves Alaska and Hawaii under California. Here they go back to
+   * their true size and place, so that a piece that joins them to the mainland is seen for what it is. */
+  var INSETS = { AK: { scale: 0.35, from: [-1822, -1158], to: [-2965, 3314] }, HI: { scale: 1, from: [-1042, -1218], to: [-6047, 99] } };
+  function outlines(data, shapes) {
+    var n = data.n, q = shapes.q, out = { ga: new Array(n), gx: new Array(n), gy: new Array(n), gi: new Array(n) };
+    for (var u = 0; u < n; u++) {
+      var inset = INSETS[data.states[data.state[u]][0]], z = inset ? 1 / inset.scale : 1;
+      var ox = inset ? inset.to[0] - inset.from[0] * z : 0, oy = inset ? inset.to[1] - inset.from[1] * z : 0;
+      var A = 0, X = 0, Y = 0, I = 0;
+      shapes.units[u].forEach(function (r) {
+        var x0 = r[0], y0 = r[1], x = x0, y = y0;
+        for (var i = 2; i <= r.length; i += 2) {
+          var nx = i < r.length ? x + r[i] : x0, ny = i < r.length ? y + r[i + 1] : y0;
+          var ax = x * q * z + ox, ay = y * q * z + oy, bx = nx * q * z + ox, by = ny * q * z + oy, c = ax * by - bx * ay;
+          A += c / 2; X += (ax + bx) * c / 6; Y += (ay + by) * c / 6;
+          I += (ax * ax + ax * bx + bx * bx + ay * ay + ay * by + by * by) * c / 12;
+          x = nx; y = ny;
+        }
+      });
+      var sign = A < 0 ? -1 : 1;
+      out.ga[u] = sign * A; out.gx[u] = A ? X / A : data.x[u]; out.gy[u] = A ? Y / A : data.y[u];
+      // The moment about the unit's own middle.
+      out.gi[u] = Math.max(0, sign * I - out.ga[u] * (out.gx[u] * out.gx[u] + out.gy[u] * out.gy[u]));
+    }
+    return out;
   }
 
   /* ---------------- statistics ---------------- */
@@ -249,12 +279,14 @@
   // Area, and compactness from the moment of inertia (a disc is 1), of every piece.
   function shapes(g, labels, k) {
     var A = new Float64Array(k), sx = new Float64Array(k), sy = new Float64Array(k), sr = new Float64Array(k), own = new Float64Array(k);
+    var real = g.ga && g.gx && g.gy && g.gi, land = new Float64Array(k);
     for (var i = 0; i < g.n; i++) {
       var l = labels[i];
       if (l < 0) continue;
-      var a = g.area[i];
-      A[l] += a; sx[l] += a * g.x[i]; sy[l] += a * g.y[i];
-      sr[l] += a * (g.x[i] * g.x[i] + g.y[i] * g.y[i]); own[l] += a * a / (2 * Math.PI);
+      var a = real ? g.ga[i] : g.area[i], x = real ? g.gx[i] : g.x[i], y = real ? g.gy[i] : g.y[i];
+      land[l] += g.area[i];
+      A[l] += a; sx[l] += a * x; sy[l] += a * y;
+      sr[l] += a * (x * x + y * y); own[l] += real ? g.gi[i] : a * a / (2 * Math.PI);
     }
     var compact = new Float64Array(k);
     for (var q = 0; q < k; q++) {
@@ -262,7 +294,7 @@
       var inertia = sr[q] - (sx[q] * sx[q] + sy[q] * sy[q]) / A[q] + own[q];
       if (inertia > 0) compact[q] = Math.min(1, A[q] * A[q] / (2 * Math.PI * inertia));
     }
-    return { area: A, compactness: compact };
+    return { area: land, compactness: compact };
   }
 
   // Facts about each piece. counties, states (abbreviations) and place are names; the most people come first.
@@ -345,6 +377,14 @@
       if (st[q] < 0) st[q] = g.state[i]; else if (st[q] !== g.state[i]) mixed[q] = 1;
     }
     for (i = 0; i < k; i++) crossed += mixed[i];
+    // When no piece crosses a state line: the largest gap from the equal share of the piece's own state.
+    var stateDev = null;
+    if (!crossed) {
+      var sum = new Map(), many = new Map();
+      for (i = 0; i < k; i++) { sum.set(st[i], (sum.get(st[i]) || 0) + measure[i]); many.set(st[i], (many.get(st[i]) || 0) + 1); }
+      stateDev = 0;
+      for (i = 0; i < k; i++) if (sum.get(st[i]) > 0) stateDev = Math.max(stateDev, Math.abs(measure[i] * many.get(st[i]) / sum.get(st[i]) - 1));
+    }
     var moved = null;
     if (g.today && P > 0) moved = Math.max(0, 1 - bestKept(labels, g.today, g.pop, k, n) / P);
     var seatsD = null, seatsR = null;
@@ -355,7 +395,7 @@
       for (i = 0; i < k; i++) { if (vd[i] > vr[i]) seatsD++; else if (vr[i] > vd[i]) seatsR++; }
     }
     return {
-      people_min: lo === Infinity ? 0 : lo, people_max: hi, max_dev: dev, pieces_ok: ok,
+      people_min: lo === Infinity ? 0 : lo, people_max: hi, max_dev: dev, state_dev: stateDev, pieces_ok: ok,
       counties_split: g.county ? splitCount(labels, g.county) : 0,
       cities_split: g.place ? splitCount(labels, g.place) : 0,
       states_crossed: crossed, border_km: border, compactness: compact / k,
@@ -365,7 +405,7 @@
 
   /* ---------------- one problem: a set of units cut into k pieces ---------------- */
 
-  // raw = {n, a, b, base, wat, rid, sci, x, y, mass, area, county, state, place, today}
+  // raw = {n, a, b, base, len, wat, rid, sci, x, y, mass, area, county, state, place, today}
   function Problem(raw, k, o, rng) {
     var n = raw.n, i, e;
     this.n = n; this.k = k; this.o = o; this.rng = rng;
@@ -386,7 +426,8 @@
       if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
       if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
       if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
-      ew[i] = raw.base[i] * (1 + t);
+      // Round shapes: a long border costs more, whatever it runs along.
+      ew[i] = raw.base[i] * (1 + t) + 3 * W.compact * raw.len[i];
       sum += ew[i];
     }
     this.meanW = raw.a.length ? sum / raw.a.length : 1;
@@ -400,7 +441,7 @@
     this.cnt = new Int32Array(k);
     this.stamp = new Int32Array(n); this.tick = 0;
     this.side = new Int32Array(n);
-    // Terms used when a single unit moves: whole groups, today's map, round shape.
+    // Terms used when a single unit moves: whole groups, today's map.
     this.groups = [];
     var add = function (self, arr, wt) { if (arr && wt > 0) self.groups.push({ of: arr, lambda: 6 * wt * self.meanW, count: new Map() }); };
     add(this, raw.county, county); add(this, raw.state, W.state); add(this, raw.place, W.city);
@@ -545,7 +586,7 @@
     }
   };
 
-  // Gain of moving u from its piece to piece B: less weighted border, fewer split groups, nearer today's map, rounder.
+  // Gain of moving u from its piece to piece B: less weighted border, fewer split groups, nearer today's map.
   Problem.prototype.gain = function (u, B) {
     var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, A = lab[u], g = 0, i;
     for (var e = xadj[u]; e < xadj[u + 1]; e++) {
@@ -563,11 +604,6 @@
       if (t === this.todayOf[B]) g += lambda;
       if (t === this.todayOf[A]) g -= lambda;
     }
-    if (this.cx) {
-      var dx = this.x[u] - this.cx[A], dy = this.y[u] - this.cy[A], ex = this.x[u] - this.cx[B], ey = this.y[u] - this.cy[B];
-      var scale = Math.sqrt(this.rad2[A] * this.rad2[B]) || 1;
-      g += 12 * this.o.weights.compact * this.meanW * (dx * dx + dy * dy - ex * ex - ey * ey) / scale;
-    }
     return g;
   };
 
@@ -582,17 +618,6 @@
       }
     }
     if (this.o.weights.today && this.today) this.todayOf = matchToday(lab, this.today, this.mass, this.k, this.n).of;
-    if (this.o.weights.compact) {
-      var k = this.k, cx = new Float64Array(k), cy = new Float64Array(k), A = new Float64Array(k), r = new Float64Array(k);
-      for (i = 0; i < this.n; i++) { var l = lab[i], a = this.area[i]; A[l] += a; cx[l] += a * this.x[i]; cy[l] += a * this.y[i]; }
-      for (i = 0; i < k; i++) { cx[i] /= A[i] || 1; cy[i] /= A[i] || 1; }
-      for (i = 0; i < this.n; i++) {
-        var q = lab[i], dx = this.x[i] - cx[q], dy = this.y[i] - cy[q];
-        r[q] += this.area[i] * (dx * dx + dy * dy);
-      }
-      for (i = 0; i < k; i++) r[i] = r[i] / (A[i] || 1) + 1e-9;
-      this.cx = cx; this.cy = cy; this.rad2 = r;
-    }
   };
 
   // One pass of single-unit moves that lower the cost and keep people within tolerance.
@@ -1274,6 +1299,18 @@
     this.repair();
   };
 
+  // Join two neighbouring pieces and cut them again, `steps` times. Heat lets a longer border pass early on.
+  Problem.prototype.recut = function* (steps, heat) {
+    var edges = this.cutEdges(), every = Math.max(1, Math.floor(steps / 12)), since = 0;
+    for (var s = 0; s < steps; s++) {
+      if (since > this.k / 2 + 10 || !edges.length) { edges = this.cutEdges(); since = 0; }
+      var j = 2 * Math.floor(this.rng() * (edges.length / 2)), u = edges[j], v = edges[j + 1];
+      if (this.lab[u] === this.lab[v]) { since += 1; continue; }
+      if (this.recom(u, v, 'cost', heat * (1 - s / steps) * (this.rng() < 0.5 ? 1 : 0))) since++;
+      if (s % every === every - 1) yield;
+    }
+  };
+
   Problem.prototype.improve = function* () {
     var o = this.o, W = o.weights, alg = o.algorithm, k = this.k, i;
     if (k < 2) return;
@@ -1282,22 +1319,14 @@
     WEIGHTS.forEach(function (name) { if (W[name] > heaviest) heaviest = W[name]; });
     if (this.countyW > heaviest) heaviest = this.countyW;
     // Cut pairs again: the state solver does this many times, the others only when a setting asks for it.
-    var per = alg === 'anneal' ? 14 : alg === 'short' ? 1.5 : 0;
+    var steps = 0, per = alg === 'anneal' ? 60 : alg === 'short' ? 1.5 : 0;
     var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
     per += 5 * extra;
     if (per > 0) {
       var size = 2 * this.n / k;
-      var steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? 2.5e6 : 2e6) / size));
+      steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? 2e7 : 2e6) / size));
       steps = Math.max(steps, alg === 'anneal' ? 200 : 30);
-      var edges = this.cutEdges(), every = Math.max(1, Math.floor(steps / 12)), since = 0;
-      var heat = alg === 'anneal' ? 6 * this.meanW : 0;
-      for (var s = 0; s < steps; s++) {
-        if (since > k / 2 + 10 || !edges.length) { edges = this.cutEdges(); since = 0; }
-        var j = 2 * Math.floor(this.rng() * (edges.length / 2)), u = edges[j], v = edges[j + 1];
-        if (this.lab[u] === this.lab[v]) { since += 1; continue; }
-        if (this.recom(u, v, 'cost', heat * (1 - s / steps) * (this.rng() < 0.5 ? 1 : 0))) since++;
-        if (s % every === every - 1) yield;
-      }
+      yield* this.recut(steps, alg === 'anneal' ? 6 * this.meanW : 0);
     }
     var passes = alg === 'short' || alg === 'counties' || heaviest > 0 ? 8 : alg === 'anneal' || alg === 'power' ? 4 : 0;
     for (i = 0; i < passes; i++) {
@@ -1305,7 +1334,9 @@
       if (i % 2) yield;
     }
     yield* this.balance(2);
-    if (heaviest > 0) { this.refinePass(); this.refinePass(); }
+    // Balancing leaves ragged edges: cut some pairs again, then smooth for as long as that helps.
+    if (steps) yield* this.recut(Math.ceil(steps / 4), 0);
+    for (i = 0; i < 25 && this.refinePass(); i++) if (i % 4 === 3) yield;
   };
 
   /* ---------------- the whole job ---------------- */
@@ -1372,13 +1403,14 @@
   function extract(g, ids, mass) {
     var at = new Int32Array(g.n).fill(-1), i, n = ids.length;
     for (i = 0; i < n; i++) at[ids[i]] = i;
-    var a = [], b = [], base = [], wat = [], rid = [], sci = [], flow = [], mean = 0, many = 0;
+    var a = [], b = [], base = [], len = [], wat = [], rid = [], sci = [], flow = [], mean = 0, many = 0;
     for (i = 0; i < g.m; i++) if (g.km[i] > 0) { mean += g.km[i]; many++; }
     mean = mean / many || 1;
     for (i = 0; i < g.m; i++) {
       var u = at[g.a[i]], v = at[g.b[i]];
       if (u < 0 || v < 0) continue;
       a.push(u); b.push(v);
+      len.push(g.km[i] / mean);
       base.push(g.km[i] > 0 ? 0.2 + 0.8 * Math.min(6, g.km[i] / mean) : 0.4);
       if (g.water) wat.push(g.water[i]);
       if (g.ridge) rid.push(g.ridge[i]);
@@ -1392,7 +1424,7 @@
       return out;
     };
     return {
-      n: n, a: a, b: b, base: base, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
+      n: n, a: a, b: b, base: base, len: len, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
       x: take(g.x, Float64Array), y: take(g.y, Float64Array), mass: take(mass, Float64Array), area: take(g.area, Float64Array),
       county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.place, Int32Array),
       today: take(g.today, Int32Array)
@@ -1402,7 +1434,7 @@
   // The states as units, for fewer pieces than states that must stay whole.
   function stateGraph(g, list, mass) {
     var n = list.length, at = new Map(list.map(function (s, i) { return [s, i]; }));
-    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, today: null };
+    var raw = { n: n, a: [], b: [], base: [], len: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, today: null };
     raw.x = new Float64Array(n); raw.y = new Float64Array(n); raw.mass = new Float64Array(n); raw.area = new Float64Array(n);
     list.forEach(function (s, i) {
       g.byState[s].forEach(function (u) {
@@ -1417,8 +1449,8 @@
       var p = at.get(g.state[g.a[e]]), q = at.get(g.state[g.b[e]]);
       if (p === q) continue;
       var key = Math.min(p, q) * 1024 + Math.max(p, q), len = g.km[e];
-      if (seen.has(key)) raw.base[seen.get(key)] += len / 100;
-      else { seen.set(key, raw.a.length); raw.a.push(p); raw.b.push(q); raw.base.push(0.4 + len / 100); }
+      if (seen.has(key)) { raw.base[seen.get(key)] += len / 100; raw.len[seen.get(key)] += len / 100; }
+      else { seen.set(key, raw.a.length); raw.a.push(p); raw.b.push(q); raw.base.push(0.4 + len / 100); raw.len.push(len / 100); }
     }
     return raw;
   }
@@ -1554,7 +1586,7 @@
     yield final;
   }
 
-  var api = { load: load, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  var api = { load: load, outlines: outlines, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
   root.PlayEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);

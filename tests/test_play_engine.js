@@ -320,3 +320,40 @@ test('the count of counties bigger than a piece matches a recount', () => {
   assert.ok(big > 1);
   assert.ok(r.stats.notes.includes(big + ' counties are bigger than one piece and must be split.'), r.stats.notes.join(' '));
 });
+
+// The real country, with true outlines as the page uses it.
+const whole = (() => {
+  const us = JSON.parse(fs.readFileSync(path.join(R, 'play', 'us.json')));
+  const shapes = JSON.parse(fs.readFileSync(path.join(R, 'play', 'shapes.json')));
+  Object.assign(us, E.outlines(us, shapes));
+  return { us, g: E.load(us) };
+})();
+
+test('Alaska and Hawaii are measured at their true size, and are not rated as circles', () => {
+  const { us, g } = whole;
+  const real = { AK: [1.45e6, 1.8e6], HI: [1.5e4, 1.8e4] };
+  for (const [abbr, [low, high]] of Object.entries(real)) {
+    const s = us.states.findIndex(t => t[0] === abbr);
+    let area = 0;
+    for (let i = 0; i < us.n; i++) if (us.state[i] === s) area += us.ga[i];
+    assert.ok(area > low && area < high, abbr + ' ' + area);
+    const labels = Int16Array.from(us.state, t => t === s ? 0 : 1);
+    const c = E.pieceStats(g, labels, 2)[0].compactness;
+    assert.ok(c > .05 && c < .7, abbr + ' roundness ' + c);
+  }
+});
+
+test('the first map of the page: no state line crossed, equal inside each state, fewer counties cut than today', () => {
+  const { us, g } = whole;
+  const { labels, stats } = solve(g, { k: 435, algorithm: 'anneal', weights: { state: 1, county: 1, compact: .5 }, size: 0, tolerance: .02, seed: 0, stateOnly: -1 });
+  checkPieces(g, labels, 435, -1);
+  assert.strictEqual(stats.states_crossed, 0);
+  assert.ok(stats.state_dev <= .0201, String(stats.state_dev));
+  assert.ok(stats.counties_split < 300, String(stats.counties_split));
+  assert.ok(E.stats(g, Int16Array.from(us.today), 435).counties_split > 350);
+});
+
+test('state_dev is null once a piece crosses a state line', () => {
+  const labels = Int16Array.from({ length: small.n }, (_, i) => i < small.n / 2 ? 0 : 1);
+  assert.strictEqual(E.stats(small, labels, 2).state_dev, null);
+});

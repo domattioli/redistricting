@@ -21,9 +21,17 @@ button { cursor:pointer; }
 button:disabled { opacity:.45; cursor:default; }
 button.main { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; font-size:17px; }
 button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
-button.chip::before { content:"+\00a0"; opacity:.6; }
-button[aria-pressed="true"].chip::before { content:"\2713\00a0"; opacity:1; }
-#onLine { margin:0 0 6px; font-weight:700; }
+/* Rules keep their size and place when they go on or off, so that a second press hits what it aims at. */
+.rules { display:grid; gap:6px; }
+button.chip { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; font-weight:700; }
+button.chip i { font-style:normal; font-weight:400; }
+#onLine { margin:6px 0 0; min-height:2.8em; }
+#change { margin:8px 2px 0; font-weight:700; min-height:1.4em; }
+#pWhy { margin:4px 0 8px; }
+.bar { display:grid; grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 3em; gap:10px; align-items:center; font-size:14px; margin:3px 0; }
+.bar i { display:block; height:12px; background:var(--ink-2); border-radius:2px; } .bar.own i { background:var(--accent); }
+.bar span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#seeMap { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:5; box-shadow:0 2px 12px rgba(0,0,0,.4); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .wrap { display:grid; grid-template-columns:minmax(0,1fr) 370px; grid-template-areas:"goal goal" "map panel" "below panel"; grid-template-rows:auto auto 1fr; gap:8px 14px; padding:4px 12px 20px; align-items:start; }
 #goalBar { grid-area:goal; display:flex; gap:10px; align-items:center; background:var(--panel); border:1px solid var(--rule); border-radius:10px; padding:6px 10px; }
@@ -101,79 +109,82 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
 
   <section id="mapArea" aria-label="Map">
     <div class="stage" id="stage">
-      <canvas id="map" tabindex="0" role="application" aria-roledescription="map" aria-label="Map of the United States cut into numbered pieces" aria-describedby="keys"></canvas>
+      <canvas id="map" tabindex="0" role="application" aria-roledescription="map" aria-label="Map of the United States cut into districts" aria-describedby="keys"></canvas>
       <div id="bar" aria-hidden="true"></div>
       <p id="mapSay" role="status">Loading the map&hellip;</p>
       <div class="zoom" role="group" aria-label="Zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">&minus;</button><button id="zall" type="button" aria-label="Whole map">&#x26F6;</button></div>
       <noscript><p>This map needs JavaScript.</p></noscript>
     </div>
-    <span id="keys" hidden>Arrow keys move, plus and minus zoom, N and P step through the pieces, Escape lets go.</span>
+    <span id="keys" hidden>Arrow keys move, plus and minus zoom, N and P step through the districts, Escape lets go.</span>
     <div class="acts">
       <button class="main" id="go" type="button" disabled>Try another map</button>
-      <button id="hold" type="button" disabled aria-pressed="false" title="Press and hold">Hold for today</button>
+      <button id="hold" type="button" disabled aria-pressed="false">Today&rsquo;s districts</button>
+      <button id="odd" type="button" disabled aria-pressed="false">Mark odd shapes</button>
       <button id="undo" type="button" disabled>Undo</button>
     </div>
-    <div class="card" id="notesCard" hidden><h2>What the solver says</h2><ul id="notes"></ul></div>
+    <p id="change" role="status"></p>
     <div class="card" id="pick" hidden>
-      <div class="row"><h2 id="pName" style="flex:1;margin:0"></h2><button id="pClose" type="button" aria-label="Close piece facts">&times;</button></div>
-      <p id="pFacts"></p><p class="soft" id="pMore"></p><p class="soft" id="pVote" hidden></p>
+      <div class="row"><h2 id="pName" style="flex:1;margin:0"></h2><button id="pClose" type="button" aria-label="Close district facts">&times;</button></div>
+      <p id="pFacts"></p><p id="pOdd"></p><ul id="pWhy"></ul><div id="pBars"></div><p class="soft" id="pMore"></p><p class="soft" id="pVote" hidden></p>
       <button id="pZoom" type="button" class="wide"></button>
     </div>
+    <div class="card" id="notesCard" hidden><h2>What the solver says</h2><ul id="notes"></ul></div>
   </section>
 
   <section id="panel" aria-label="Controls">
     <div class="card">
-      <h2 id="wholeH">Keep whole</h2>
-      <p id="onLine" role="status"></p>
-      <div class="row" id="chips" role="group" aria-labelledby="wholeH"></div>
-    </div>
-    <div class="card">
-      <h2>Pieces</h2>
+      <h2>1. How many districts?</h2>
       <div class="row">
-        <button type="button" data-k="50">50 states</button><button type="button" data-k="435">435 districts</button>
+        <button type="button" data-k="435">435, like the House</button><button type="button" data-k="50">50</button>
       </div>
       <p class="soft" id="kHint" hidden></p>
-      <div class="slide"><label for="k">How many</label><input type="range" id="k" min="0" max="1000" step="1"><output id="kOut" for="k"></output></div>
-      <div class="row"><span>Equal</span><span class="seg" role="group" aria-label="What is equal"><button type="button" data-size="0">People</button><button type="button" data-size="1">Land</button></span></div>
-      <p class="soft" id="sizeHint" hidden>Games score equal people only. Land gets a score in Free play.</p>
+      <div class="slide"><label for="k">Or slide</label><input type="range" id="k" min="0" max="1000" step="1"><output id="kOut" for="k"></output></div>
     </div>
-    <fieldset class="card" id="algos"><legend><b>How the map is drawn</b></legend></fieldset>
     <div class="card">
+      <h2 id="wholeH">2. What must stay whole?</h2>
+      <div class="rules" id="chips" role="group" aria-labelledby="wholeH"></div>
+      <p class="soft" id="onLine" role="status"></p>
+      <p class="soft">Each rule makes the others harder to keep, so shapes can get odder.</p>
+    </div>
+    <div class="card">
+      <label for="find"><b>3. Find my town</b></label>
+      <input type="search" id="find" class="wide" list="names" placeholder="Town, county or state, e.g. Dayton, OH" autocomplete="off" disabled>
+      <datalist id="names"></datalist><p class="soft" id="findOut" role="status"></p>
+    </div>
+    <details class="card" id="more"><summary>More choices</summary>
+      <div class="row"><label for="ch">Game</label><select id="ch" style="flex:1"></select></div>
+      <div class="row" style="margin-top:6px"><label for="area">Area</label><select id="area" disabled style="flex:1"></select></div>
+      <div class="rules" id="chips2" role="group" aria-label="More rules" style="margin-top:10px"></div>
       <div class="slide"><label for="compact">Round shapes</label><input type="range" id="compact" min="0" max="100" step="5"><output id="compactOut" for="compact"></output></div>
       <div class="slide"><label for="today">Close to today</label><input type="range" id="today" min="0" max="100" step="5"><output id="todayOut" for="today"></output></div>
       <p class="soft" id="todayHint" hidden></p>
       <p class="soft" id="todayNote">“Today” here is rebuilt from US Census Bureau TIGER 2026, 120th Congress districts, block groups by centre point. It is not the exact official map: district sizes can be a little off and a district can show in separate parts.</p>
-    </div>
-    <div class="card">
-      <label for="find"><b>Find my town</b></label>
-      <input type="search" id="find" class="wide" list="names" placeholder="Town, county or state, e.g. Dayton, OH" autocomplete="off" disabled>
-      <datalist id="names"></datalist><p class="soft" id="findOut" role="status"></p>
-    </div>
-    <div class="card">
-      <div class="row"><label for="area">Area</label><select id="area" disabled style="flex:1"></select></div>
-      <div class="row" style="margin-top:6px"><label for="ch">Game</label><select id="ch" style="flex:1"></select></div>
+      <div class="row"><span>Equal</span><span class="seg" role="group" aria-label="What is equal"><button type="button" data-size="0">People</button><button type="button" data-size="1">Land</button></span></div>
+      <p class="soft" id="sizeHint" hidden>Games score equal people only. Land gets a score in Free play.</p>
       <details id="strengthFold"><summary>Strength of each rule</summary><div id="strength"></div><p class="soft" id="noStrength">Switch a rule on to set how hard it pulls.</p></details>
-    </div>
+      <fieldset class="card" id="algos"><legend><b>How the map is drawn</b></legend></fieldset>
+    </details>
     <div class="row">
       <button id="share" type="button" disabled>Share link</button>
       <button id="save" type="button" disabled>Save picture</button>
       <button id="reset" type="button" disabled>Start over</button>
     </div>
     <p class="soft" id="shareOut" role="status"></p>
+    <button id="seeMap" class="main" type="button" hidden>See the new map</button>
   </section>
 
   <section id="below" aria-label="Explanations">
     <div class="legend" aria-label="Legend">
-      <span><i></i>piece border</span><span><i class="st"></i>state line</span><span>Thick outline: the piece you tapped</span><span>Pin: your town</span><span>Numbers name the pieces. Colors only tell neighbors apart.</span>
+      <span><i></i>district border</span><span><i class="st"></i>state line</span><span>Tap a district to see why it has its shape. Double-tap opens its state.</span><span>Colors only tell neighbors apart.</span>
     </div>
     <p><b>A high score does not mean a good map.</b> It only counts the few things in the goal.</p>
-    <details class="card" id="versus"><summary>Compare this map with today</summary>
+    <details class="card" id="versus" open><summary>This map and today&rsquo;s districts</summary>
       <table><thead><tr><th scope="col">Measure</th><th scope="col">This map</th><th scope="col">Today</th></tr></thead><tbody id="vsBody"></tbody></table>
-      <p class="soft">Today&rsquo;s map is rebuilt from small census areas, so it is close to the official one but not exact.</p>
+      <p class="soft">Today&rsquo;s map is rebuilt from small census areas, so it is close to the official one but not exact. Smoothness compares each district with a circle of the same area: a circle is 100. Coasts pull it down on every map. Roundness is high when a district is not stretched out, even if its edge is ragged.</p>
     </details>
     <details class="card" id="how"><summary>How the score works</summary><div id="howBody"></div></details>
-    <details class="card" id="votes"><summary>Presidential vote by piece</summary>
-      <p id="vOut" role="status"></p><p id="vToday"></p><div class="scroll"><table id="vTable" hidden><thead><tr><th scope="col">Piece</th><th scope="col">Democrat</th><th scope="col">Republican</th></tr></thead><tbody></tbody></table></div>
+    <details class="card" id="votes"><summary>Presidential vote by district</summary>
+      <p id="vOut" role="status"></p><p id="vToday"></p><div class="scroll"><table id="vTable" hidden><thead><tr><th scope="col">District</th><th scope="col">Democrat</th><th scope="col">Republican</th></tr></thead><tbody></tbody></table></div>
       <p class="soft">2024 estimates, counted after the map is finished. The solver never reads them.</p>
     </details>
     <details class="card" id="sources"><summary>Sources and licenses</summary>
@@ -191,38 +202,40 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
   </section>
 </main>
 <script src="engine.js"></script>
+<script src="view.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const RULES = [ // key in opt.weights, label, field of us.json that must exist
   ['state', 'State lines', 'state'], ['county', 'Counties', 'county'], ['city', 'Cities', 'place'],
-  ['water', 'Rivers & lakes', 'water'], ['ridge', 'Ridges', 'ridge'],
+  ['water', 'Rivers & lakes', 'water'], ['ridge', 'Mountain ridges', 'ridge'],
   ['social', 'Facebook friendships (not all social ties)', 'sci'], ['flow', 'Commuting ties (who works where)', 'flow']];
 const WKEYS = RULES.map(r => r[0]).concat(['compact', 'today']);
 const ALGOS = [
+  ['anneal', 'Join and re-cut (smoothest)', 'Joins two neighbor districts and cuts them again, many times.'],
   ['bisect', 'Split in halves', 'Cuts the country in two, then each half again.'],
-  ['power', 'Center points', 'Drops a point per piece; each place joins a near one.'],
+  ['power', 'Center points', 'Drops a point per district; each place joins a near one.'],
   ['short', 'Short borders', 'Joins neighbors so that the borders stay short.'],
   ['counties', 'Counties first', 'Straight cuts that hold on to whole counties.'],
   ['straight', 'Straight cuts', 'Cuts only north to south or east to west.'],
-  ['mesh', 'Mesh walk', 'Walks a square mesh end to end and cuts the walk into equal lengths.'],
-  ['anneal', 'Join and re-cut', 'Joins two neighbor pieces and cuts them again, many times. Slower.']];
+  ['mesh', 'Mesh walk', 'Walks a square mesh end to end and cuts the walk into equal lengths.']];
 // Colors that stay apart with the common kinds of color blindness (Okabe and Ito).
 const PAL = ['#56b4e9', '#e69f00', '#009e73', '#f0e442', '#0072b2', '#cc79a7', '#d55e00'];
-const DEFAULTS = () => ({ ch: 'county', k: 50, w: { compact: .5 }, size: 0, algo: 'bisect', seed: 0, area: '' });
+const DEFAULTS = () => ({ ch: 'county', k: 435, w: { compact: .5, state: 1, county: 1 }, size: 0, algo: 'anneal', seed: 0, area: '' });
 
 // ---------------------------------------------------------------- the game
 const today_ = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const PARTS = {
-  county: 'Counties kept whole', city: 'Cities kept whole', equal: 'Pieces equal', round: 'Round shapes', state: 'State lines kept', stay: 'People who stay in their district',
+  county: 'Counties kept whole', city: 'Cities kept whole', equal: 'Districts equal', round: 'Round shapes', state: 'State lines kept', stay: 'People who stay in their district',
 };
+// Every game but Free play switches its own rules on.
 const CHALLENGES = {
-  county: { name: 'Whole counties', goal: '{k} pieces: keep counties whole and pieces equal: how close?', k: 50, parts: ['county', 'equal'] },
-  round: { name: 'Round shapes', goal: 'Draw {k} round, equal pieces.', k: 50, parts: ['round', 'equal'] },
-  home: { name: 'Cities and state lines', goal: '{k} pieces: keep cities and state lines whole.', k: 435, parts: ['city', 'state'] },
-  stay: { name: 'Move few people (435 only)', goal: '435 round districts that move as few people as you can.', k: 435, parts: ['stay', 'round'], only: 435 },
+  county: { name: 'Whole counties', goal: '{k} districts: keep counties whole and districts equal.', k: 435, parts: ['county', 'equal'], w: { compact: .5, state: 1, county: 1 } },
+  round: { name: 'Round shapes', goal: 'Draw {k} round, equal districts.', k: 50, parts: ['round', 'equal'], w: { compact: 1 } },
+  home: { name: 'Cities and state lines', goal: '{k} districts: keep cities and state lines whole.', k: 435, parts: ['city', 'state'], w: { compact: .5, state: 1, city: 1 } },
+  stay: { name: 'Move few people (435 only)', goal: '435 round districts that move as few people as you can.', k: 435, parts: ['stay', 'round'], only: 435, w: { compact: .5, today: 1 } },
   daily: null,
-  free: { name: 'Free play', goal: 'Free play, {k} pieces: counties whole, equal and round.', k: 0, parts: ['county', 'equal', 'round'] },
+  free: { name: 'Free play', goal: 'Free play, {k} districts: counties whole, equal and round.', k: 0, parts: ['county', 'equal', 'round'] },
 };
 function daily(date) {
   let h = 2166136261;
@@ -231,20 +244,24 @@ function daily(date) {
   let p = a[(h >>> 8) % a.length];
   if (p === 'state' && k < 50) p = 'county';
   const words = { county: 'counties whole', city: 'cities whole', round: 'round shapes', state: 'state lines' };
-  return { name: 'Daily puzzle', goal: 'Daily ' + date + ': {k} equal pieces, ' + words[p] + '.', k, parts: [p, 'equal'], date };
+  return { name: 'Daily puzzle', goal: 'Daily ' + date + ': {k} equal districts, ' + words[p] + '.', k, parts: [p, 'equal'], date, w: Object.assign({ compact: .5 }, p === 'round' ? { compact: 1 } : { [p]: 1 }) };
 }
 const challenge = s => s.ch === 'daily' ? daily(s.date) : CHALLENGES[s.ch];
 function goalText(s) {
   const c = challenge(s);
-  return c.goal.replace('{k}', s.k) + (s.ch === 'daily' && s.k !== c.k ? ' Today’s puzzle is ' + c.k + ' pieces.' : '');
+  return c.goal.replace('{k}', s.k) + (s.ch === 'daily' && s.k !== c.k ? ' Today’s puzzle is ' + c.k + ' districts.' : '');
 }
 const clamp = v => Math.max(0, Math.min(100, v));
+/* With 435 districts the seats are shared out by state, as in the House. When no district crosses a state line,
+   equal means equal inside each state: between states nobody can do better. */
+const byState = (st, k) => k === 435 && !S.area && st.state_dev != null;
+const gapOf = (st, k) => byState(st, k) ? st.state_dev : st.max_dev;
 function partScore(part, st, k, big) {
-  // With few pieces most maps cut more than three per piece, so the zero point never drops under 300.
+  // With few districts most maps cut more than three per district, so the zero point never drops under 300.
   const cut = (split, forced) => clamp(100 * (1 - Math.max(0, split - forced) / Math.max(3 * k, 300)));
   if (part === 'county') return cut(st.counties_split, big.county);
   if (part === 'city') return cut(st.cities_split, big.city);
-  if (part === 'equal') return clamp(100 * (1 - Math.max(0, st.max_dev - .021) / .5));
+  if (part === 'equal') return clamp(100 * (1 - Math.max(0, gapOf(st, k) - .021) / .5));
   if (part === 'round') return clamp(100 * (st.compactness - .4) / .45);
   if (part === 'state') return clamp(100 * (1 - st.states_crossed / k));
   if (part === 'stay') return clamp(100 * (1 - (st.moved_share == null ? 1 : st.moved_share)));
@@ -267,6 +284,7 @@ function decode(text) {
   if (s.ch === 'daily') s.date = /^\d{4}-\d\d-\d\d$/.test(q.get('d') || '') ? q.get('d') : today_();
   const k = parseInt(q.get('k'), 10);
   s.k = k >= 2 && k <= 1000 ? k : challenge(s).k || 50;
+  if (challenge(s).w) s.w = Object.assign({}, challenge(s).w);
   if (q.has('w')) {
     s.w = {};
     for (const bit of q.get('w').split(',')) { const [n, v] = bit.split(':'); if (WKEYS.includes(n) && +v > 0) s.w[n] = Math.min(100, Math.round(+v)) / 100; }
@@ -283,8 +301,10 @@ const BASE = String(window.REDISTRICTING_DATA_BASE || '../data/').replace(/\/?$/
 let US = null, SH = null, G = null, worker = null, workerReady = false;
 let shown = null;              // {labels, k, stats, done, stopped}
 let todayLabels = null, todayStats = null, holding = false;
-let jobId = 0, running = false, selected = -1, pin = null;
-let pinned = null, follow = false; // the town looked up, and whether the piece facts follow it
+let jobId = 0, running = false, startedAt = 0, pin = null;
+let selected = -1, selUnit = -1;     // the chosen district, and the place in it that keeps it chosen on the next map
+let pinned = null;                 // the town looked up
+let odd = false, last = null, what = ''; // odd shapes marked; the finished map before this one, and what was changed
 let acted = false;                 // a map opened by a link or on arrival is not "your best"
 const cache = new Map();
 let U = null;                  // per unit drawing data
@@ -307,7 +327,7 @@ function ringsPath(rings, q, path) {
 /* Outlines of the units, and the segments two units share (for the borders between pieces). */
 function prepareShapes() {
   const q = SH.q, n = SH.units.length, paths = new Array(n), box = new Float64Array(4 * n);
-  const points = new Map(), px = [], py = [], segs = new Map();
+  const points = new Map(), px = [], py = [], segs = new Map(), size = new Float64Array(n);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const point = (x, y) => { const key = (x + 131072) * 262144 + (y + 131072); let i = points.get(key); if (i === undefined) { i = px.length; points.set(key, i); px.push(x * q); py.push(-y * q); } return i; };
   for (let u = 0; u < n; u++) {
@@ -316,27 +336,44 @@ function prepareShapes() {
     for (const r of SH.units[u]) {
       let x = r[0], y = r[1];
       const ids = [];
+      let twice = 0;
       for (let i = 0; i < r.length; i += 2) {
         if (i) { x += r[i]; y += r[i + 1]; }
         ids.push(point(x, y));
         a = Math.min(a, x * q); c = Math.max(c, x * q); b = Math.min(b, -y * q); d = Math.max(d, -y * q);
       }
       for (let i = 0; i < ids.length; i++) {
-        const p = ids[i], r2 = ids[(i + 1) % ids.length], key = p < r2 ? p * 4194304 + r2 : r2 * 4194304 + p, s = segs.get(key);
-        if (s === undefined) segs.set(key, [p, r2, u, -1]); else if (s[2] !== u) s[3] = u;
+        const p = ids[i], r2 = ids[(i + 1) % ids.length];
+        twice += px[p] * py[r2] - px[r2] * py[p];
+        const key = p < r2 ? p * 4194304 + r2 : r2 * 4194304 + p, s = segs.get(key);
+        if (s === undefined) segs.set(key, [p, r2, u, -1, Math.hypot(px[p] - px[r2], py[p] - py[r2]), 0]); else if (s[2] !== u) s[3] = u;
       }
+      size[u] += twice / 2;
     }
     box.set([a, b, c, d], 4 * u);
     x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
   }
+  for (let u = 0; u < n; u++) size[u] = Math.abs(size[u]);
   const states = SH.states.map(r => ringsPath(r, q, new Path2D()));
-  U = { n, paths, box, segs: Array.from(segs.values()), px, py, states, bounds: [x0, y0, x1, y1], frames: {} };
+  U = { n, paths, box, size, segs: Array.from(segs.values()), px, py, states, bounds: [x0, y0, x1, y1], frames: {} };
 }
+
+/* What each stretch of border runs along: 0 coast or national border, 1 state line, 2 river or lake, 3 county line, 4 none. */
+function nameBorders() {
+  const wet = new Set(), key = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
+  if (US.water) for (let i = 0; i < US.m; i++) if (US.water[i]) wet.add(key(US.a[i], US.b[i]));
+  for (const s of U.segs) { const u = s[2], v = s[3]; s[5] = v < 0 ? 0 : US.state[u] !== US.state[v] ? 1 : wet.has(key(u, v)) ? 2 : US.county[u] !== US.county[v] ? 3 : 4; }
+}
+let lines = null;
+const linesOf = (labels, k) => lines && lines.labels === labels ? lines : lines = Object.assign(PlayView.outline(U.segs, labels, U.size, k), { labels });
+const meanOf = a => a.reduce((t, v) => t + v, 0) / a.length;
+const smoothOf = (labels, k) => Math.round(100 * meanOf(PlayView.outline(U.segs, labels, U.size, k).smooth));
 
 // ---------------------------------------------------------------- drawing
 const canvas = $('map'), ctx = canvas.getContext('2d');
 const view = { z: 1, cx: 0, cy: 0 }; // zoom, and the map point at the middle of the canvas
-let W = 300, H = 200, dpr = 1, drawing = 0, paint = null;
+let W = 300, H = 200, dpr = 1, drawing = 0, paint = null, paintToday = null;
+let onScreen = null;                 // per unit, the color drawn last: the next map keeps to it
 const stateIndex = () => S.area && US ? US.states.findIndex(s => s[0] === S.area) : -1;
 function frame() {
   const i = stateIndex();
@@ -370,7 +407,8 @@ function resize() {
 
 /* Colors and label places for one set of labels; kept until the labels change. */
 function paintFor(labels, k) {
-  if (paint && paint.labels === labels) return paint;
+  const kept = holding ? paintToday : paint;
+  if (kept && kept.labels === labels) return kept;
   const near = Array.from({ length: k }, () => new Set()), border = new Path2D(), coast = new Path2D();
   for (const [p, q, u, v] of U.segs) {
     const a = labels[u], b = v < 0 ? -1 : labels[v];
@@ -379,13 +417,7 @@ function paintFor(labels, k) {
     if (a >= 0 && b >= 0) { near[a].add(b); near[b].add(a); }
     path.moveTo(U.px[p], U.py[p]); path.lineTo(U.px[q], U.py[q]);
   }
-  const color = new Int8Array(k).fill(-1), used = new Array(PAL.length).fill(0);
-  Array.from({ length: k }, (_, i) => i).sort((a, b) => near[b].size - near[a].size).forEach(i => {
-    const taken = new Set(Array.from(near[i], j => color[j]));
-    let best = -1;
-    for (let c = 0; c < PAL.length; c++) if (!taken.has(c) && (best < 0 || used[c] < used[best])) best = c;
-    color[i] = best < 0 ? i % PAL.length : best; used[color[i]]++;
-  });
+  const color = PlayView.colors(near, labels, U.size, onScreen, k, PAL.length);
   const fills = PAL.map(() => new Path2D()), rest = new Path2D();
   const sum = Array.from({ length: k }, () => [0, 0, 0]);
   const mid = u => [(U.box[4 * u] + U.box[4 * u + 2]) / 2, (U.box[4 * u + 1] + U.box[4 * u + 3]) / 2];
@@ -397,17 +429,26 @@ function paintFor(labels, k) {
     t[0] += w * x; t[1] += w * y; t[2] += w;
   }
   // The number sits on the unit of the piece that is nearest to the middle of its people.
-  const at = new Array(k).fill(null), dist = new Float64Array(k).fill(Infinity), span = Array.from({ length: k }, () => [Infinity, Infinity, -Infinity, -Infinity]);
+  const at = new Array(k).fill(null), atUnit = new Int32Array(k).fill(-1), dist = new Float64Array(k).fill(Infinity), span = Array.from({ length: k }, () => [Infinity, Infinity, -Infinity, -Infinity]);
   for (let u = 0; u < U.n; u++) {
     const l = labels[u];
     if (l < 0) continue;
     const [x, y] = mid(u), t = sum[l], d = (x - t[0] / t[2]) ** 2 + (y - t[1] / t[2]) ** 2, b = span[l];
-    if (d < dist[l]) { dist[l] = d; at[l] = [x, y]; }
+    if (d < dist[l]) { dist[l] = d; at[l] = [x, y]; atUnit[l] = u; }
     b[0] = Math.min(b[0], U.box[4 * u]); b[1] = Math.min(b[1], U.box[4 * u + 1]); b[2] = Math.max(b[2], U.box[4 * u + 2]); b[3] = Math.max(b[3], U.box[4 * u + 3]);
   }
   const room = i => (span[i][2] - span[i][0]) * (span[i][3] - span[i][1]);
   const order = Array.from({ length: k }, (_, i) => i).filter(i => at[i]).sort((a, b) => room(b) - room(a));
-  return paint = { labels, fills, rest, border, coast, at, order };
+  const made = { labels, fills, rest, border, coast, at, atUnit, order, ragged: null };
+  if (holding) return paintToday = made;
+  onScreen = Int8Array.from(labels, l => l < 0 ? -1 : color[l]);
+  return paint = made;
+}
+function raggedOf(P, k) {
+  if (P.ragged) return P.ragged;
+  const smooth = linesOf(P.labels, k).smooth, line = PlayView.oddLine(smooth), path = new Path2D();
+  for (let u = 0; u < U.n; u++) if (P.labels[u] >= 0 && smooth[P.labels[u]] <= line) path.addPath(U.paths[u]);
+  return P.ragged = path;
 }
 const face = () => getComputedStyle(document.body).fontFamily;
 function draw() { if (!drawing) drawing = requestAnimationFrame(render); }
@@ -429,7 +470,9 @@ function render() {
   const k = holding ? seatsHere() : shown.k, P = paintFor(labels, k);
   ctx.fillStyle = soft; ctx.fill(P.rest, 'evenodd');
   ctx.globalAlpha = .72;
-  P.fills.forEach((path, c) => { ctx.fillStyle = PAL[c]; ctx.fill(path, 'evenodd'); });
+  const marked = odd && US && !running;
+  P.fills.forEach((path, c) => { ctx.fillStyle = marked ? '#a9c4c4' : PAL[c]; ctx.fill(path, 'evenodd'); });
+  if (marked) { ctx.fillStyle = '#d55e00'; ctx.globalAlpha = 1; ctx.fill(raggedOf(P, k), 'evenodd'); }
   ctx.globalAlpha = 1;
   ctx.strokeStyle = '#101418'; ctx.lineWidth = .5 / s; ctx.stroke(P.coast);
   const many = k > 120 && view.z < 2.5;
@@ -442,12 +485,12 @@ function render() {
     for (const [p, q, u, v] of U.segs) if ((labels[u] === selected) !== (v >= 0 && labels[v] === selected)) { sel.moveTo(U.px[p], U.py[p]); sel.lineTo(U.px[q], U.py[q]); }
     ctx.strokeStyle = ink; ctx.lineWidth = 3.5 / s; ctx.stroke(sel);
   }
-  // Numbers, biggest pieces first, none on top of another.
+  // Numbers, biggest districts first, none on top of another. Not while drawing, and not on a crowded whole map.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const size = W < 500 ? 11 : 12.5;
   ctx.font = '700 ' + size + 'px ' + face(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#101418';
   const taken = [];
-  for (const i of P.order) {
+  for (const i of running ? [] : many ? P.order.filter(i => i === selected && !holding) : P.order) {
     const [x, y] = toScreen(P.at[i][0], P.at[i][1]);
     if (x < 0 || y < 0 || x > W || y > H) continue;
     const text = String(i + 1), w = ctx.measureText(text).width + 3;
@@ -471,22 +514,32 @@ function solve() {
   jobId++;
   if (worker && running) worker.postMessage({ type: 'stop' });
   if (hit) { running = false; show(Object.assign({ done: true }, hit)); return; }
-  running = true; busy(0);
+  running = true; startedAt = performance.now(); drawnAt = 0; busy(0);
   if (workerReady) worker.postMessage({ type: 'solve', id: jobId, opt: opt() });
 }
+let grip = null; // the control that was used last, and where it was on screen
+function keepPlace() {
+  if (!grip || !grip.el.isConnected) return;
+  const by = grip.el.getBoundingClientRect().top - grip.top;
+  if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+}
+let drawnAt = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function busy(p) {
   $('bar').style.width = running ? Math.max(4, p * 100) + '%' : '0';
   $('go').textContent = running ? 'Stop' : 'Try another map';
   $('mapSay').textContent = running ? 'Drawing… ' + Math.round(p * 100) + '%' : '';
   if (running) { $('goalSub').textContent = 'Drawing the map…'; $('score').textContent = '…'; }
+  keepPlace();
 }
 function show(result) {
   shown = result;
   if (result.done) busy(1);
-  if (selected >= result.k) selected = -1;
+  selected = selUnit >= 0 ? result.labels[selUnit] : -1;
   if (result.done) tellPin();
   draw();
-  if (result.done) { report(); facts(); votes(); versus(); }
+  if (result.done) { report(); facts(); votes(); versus(); compared(); }
+  keepPlace();
 }
 function onWorker(ev) {
   const m = ev.data;
@@ -497,7 +550,13 @@ function onWorker(ev) {
     return;
   }
   if (m.id !== jobId) return;
-  if (m.type === 'step') { busy(m.progress); show({ labels: m.labels, k: piecesNow(), done: false }); }
+  if (m.type === 'step') {
+    busy(m.progress);
+    // Half-made maps are shown a few times a second at most, and not at all to people who asked for less motion.
+    if (calm.matches || performance.now() - drawnAt < 400) return;
+    drawnAt = performance.now();
+    show({ labels: m.labels, k: piecesNow(), done: false });
+  }
   else if (m.type === 'done') {
     running = false;
     const res = { labels: m.labels, k: piecesNow(), stats: m.stats, stopped: m.stopped };
@@ -512,7 +571,7 @@ const num = v => Math.round(v).toLocaleString('en-US');
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const forced = {};
 function bigOnes(field, k) {
-  // Counties or cities with more people (or land) than one piece holds: they have to be split.
+  // Counties or cities with more people (or land) than one district holds: they have to be split.
   const key = field + k + '|' + S.size + '|' + S.area;
   if (key in forced) return forced[key];
   const i = stateIndex(), by = new Map();
@@ -532,11 +591,12 @@ const offGoal = () => {
   const c = challenge(S);
   if (!c.k) return '';
   if (S.area) return 'This game is for the whole US.';
-  if (c.only && S.k !== c.only) return 'This game needs ' + c.only + ' pieces: today has ' + c.only + ' districts to stay in.';
+  if (c.only && S.k !== c.only) return 'This game needs ' + c.only + ' districts: today has ' + c.only + ' districts to stay in.';
   if (S.size !== 0) return 'This game needs equal people.';
   return '';
 };
-const bestKey = () => 'play-best-' + S.ch + (S.ch === 'daily' ? '-' + S.date : '') + (S.ch === 'free' ? '-' + S.k + '-' + S.size + '-' + S.area : S.k !== challenge(S).k ? '-' + S.k : '');
+// best2: scores from before December 25, 2026 came from another solver and are not compared.
+const bestKey = () => 'play-best2-' + S.ch + (S.ch === 'daily' ? '-' + S.date : '') + (S.ch === 'free' ? '-' + S.k + '-' + S.size + '-' + S.area : S.k !== challenge(S).k ? '-' + S.k : '');
 const readBest = () => { try { const v = localStorage.getItem(bestKey()); return v === null ? null : +v; } catch (e) { return null; } };
 function report() {
   const st = shown && shown.stats;
@@ -550,33 +610,66 @@ function report() {
     if (before !== null) reward();
   }
   $('best').textContent = best === null ? 'score 0–100' : 'your best ' + best;
-  $('best').title = 'Kept apart for each number of pieces.';
+  $('best').title = 'Kept apart for each number of districts.';
   const bits = c.parts.map(p => ({
     county: () => st.counties_split + ' counties cut',
     city: () => st.cities_split + ' cities cut',
-    equal: () => 'worst piece ' + pct(st.max_dev) + ' off',
+    equal: () => 'worst district ' + pct(gapOf(st, shown.k)) + (byState(st, shown.k) ? ' off its state’s equal share' : ' off'),
     round: () => 'roundness ' + Math.round(st.compactness * 100) + '%',
-    state: () => st.states_crossed + ' pieces cross a state line',
+    state: () => st.states_crossed + ' districts cross a state line',
     stay: () => st.moved_share == null ? 'no comparison with today' : pct(st.moved_share) + ' of people moved',
   })[p]());
-  if (!c.parts.includes('equal') && st.max_dev > .05) bits.push('worst piece ' + pct(st.max_dev) + ' off (not scored)');
+  if (!c.parts.includes('equal') && gapOf(st, shown.k) > .05) bits.push('worst district ' + pct(gapOf(st, shown.k)) + ' off (not scored)');
+  const theirs = todayScore();
+  if (!off && theirs !== null) bits.push('today’s map scores ' + theirs);
   $('goalSub').textContent = off || bits.join(' · ');
-  const notes = st.notes || [];
+  const notes = (st.notes || []).concat(extraNotes()).map(inDistricts);
   $('notesCard').hidden = !notes.length;
   $('notes').replaceChildren(...notes.map(t => el('li', t)));
   how(sc);
+}
+const inDistricts = t => t.replace(/\b([Pp])iece(s?)\b/g, (all, p, many) => (p === 'P' ? 'D' : 'd') + 'istrict' + many);
+function todayScore() {
+  if (S.area || S.size || shown.k !== 435 || !todayLabels || challenge(S).parts.includes('stay')) return null;
+  return scoreOf(todayFacts().stats, 435).total;
+}
+function todayFacts() {
+  if (!todayStats || todayStats.size !== S.size) todayStats = { size: S.size, stats: PlayEngine.stats(graph(), todayLabels, seatsHere(), { size: S.size }), smooth: smoothOf(todayLabels, seatsHere()) };
+  return todayStats;
+}
+// Districts that join Alaska or Hawaii to another state.
+const SEA = 'Alaska and Hawaii touch no other state. The solver ties them to the West Coast by sea, so one district can hold places far apart. Keep state lines to stop that.';
+const FAR = ['AK', 'HI'];
+const overSea = states => states.length > 1 && states.some(a => FAR.includes(a));
+function extraNotes() {
+  const more = [];
+  if (S.area) return more;
+  if (S.w.state >= 1 && shown.k === 50) more.push('These are the real 50 states. They hold very different numbers of people, so they are far from equal.');
+  const far = new Set();
+  for (let u = 0; u < US.n; u++) if (FAR.includes(US.states[US.state[u]][0])) far.add(shown.labels[u]);
+  if (Array.from(far).some(i => overSea(piecesOf()[i].states))) more.push(SEA);
+  return more;
+}
+/* One line on what the last change did, against the finished map before it. */
+function compared() {
+  const st = shown.stats, now = { k: shown.k, area: S.area, size: S.size, cut: st.counties_split, city: st.cities_split, smooth: Math.round(100 * meanOf(linesOf(shown.labels, shown.k).smooth)) };
+  if (what && last && last.k === now.k && last.area === now.area && last.size === now.size) {
+    const bits = [['counties cut', 'cut'], ['cities cut', 'city'], ['smoothness', 'smooth']].filter(([, f]) => last[f] !== now[f]).map(([name, f]) => name + ' from ' + num(last[f]) + ' to ' + num(now[f]));
+    $('change').textContent = what + ': ' + (bits.join(', ') || 'the same figures') + '.';
+  } else $('change').textContent = '';
+  what = ''; last = now;
 }
 function how(sc) {
   const k = shown.k;
   const ul = document.createElement('ul');
   ul.append(...sc.parts.map(([p, v]) => el('li', PARTS[p] + ': ' + Math.round(v) + ' of 100')));
   const rule = {
-    county: 'Counties: 100 when only the counties too big for one piece are cut (' + sc.big.county + ' here). 0 at ' + Math.max(3 * k, 300) + ' extra cut counties.',
+    county: 'Counties: 100 when only the counties too big for one district are cut (' + sc.big.county + ' here). 0 at ' + Math.max(3 * k, 300) + ' extra cut counties.',
     city: 'Cities: the same rule as counties, with cities and towns (' + sc.big.city + ' are too big here).',
-    equal: 'Equal: 100 when every piece is within 2% of an equal share. 0 when the worst piece is 52% off.',
-    round: 'Round: compares each piece with a circle. 40% roundness scores 0 and 85% scores 100.',
-    state: 'State lines: the share of pieces that stay inside one state.',
-    stay: 'Stay: the share of people whose piece matches their district today.',
+    equal: 'Equal: 100 when every district is within 2% of an equal share. 0 when the worst district is 52% off.' + (byState(shown.stats, k) ? ' With 435 districts and no state line crossed, the share is that of the state.' : ''),
+    round: 'Round: compares each district with a circle. 40% roundness scores 0 and 85% scores 100.',
+    state: 'State lines: the share of districts that stay inside one state.',
+    stay: 'Stay: the share of people whose district matches the one they have today.',
   };
   $('howBody').replaceChildren(el('p', 'The score is the average of the parts in the goal.'), ul, ...sc.parts.map(p => el('p', rule[p[0]], 'soft')), el('p', 'A high score does not mean a good map.'));
 }
@@ -596,13 +689,36 @@ function reward() {
 let pieces = null;
 const piecesOf = () => { if (!pieces || pieces.labels !== shown.labels) pieces = { labels: shown.labels, list: PlayEngine.pieceStats(graph(), shown.labels, shown.k) }; return pieces.list; };
 const stateByAbbr = a => US.states.find(s => s[0] === a);
+// A district goes by its biggest town, with the town's own state.
+function titleOf(i) {
+  const by = new Map();
+  let top = -1;
+  for (let u = 0; u < US.n; u++) if (shown.labels[u] === i) {
+    if (top < 0 || US.pop[u] > US.pop[top]) top = u;
+    if (US.place && US.place[u] >= 0) { const name = US.places[US.place[u]].replace(/ \(balance\)$/, '') + ', ' + US.states[US.state[u]][0]; by.set(name, (by.get(name) || 0) + US.pop[u]); }
+  }
+  const best = Array.from(by).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : US.counties[US.county[top]][1] + ' County, ' + US.states[US.state[top]][0];
+}
 function facts() {
   $('pick').hidden = selected < 0 || !US || !shown || !shown.done;
   if ($('pick').hidden) return;
   const p = piecesOf()[selected], st = p.states;
-  $('pName').textContent = 'Piece ' + (selected + 1);
+  $('pName').textContent = titleOf(selected);
   $('pFacts').textContent = num(p.people) + ' people on ' + num(p.area) + ' km², in ' + st.slice(0, 4).map(a => stateByAbbr(a)[1]).join(', ') + (st.length > 4 ? ' and ' + (st.length - 4) + ' more' : '') + '.';
-  $('pMore').textContent = p.counties.length + (p.counties.length === 1 ? ' county or part of one' : ' counties or parts') + ' (most people: ' + p.counties.slice(0, 3).join(', ') + '). Biggest town: ' + (p.place || 'none') + '. Roundness ' + Math.round(p.compactness * 100) + '%.';
+  const out = linesOf(shown.labels, shown.k), smooth = out.smooth[selected], rank = out.smooth.filter(v => v < smooth).length, isOdd = smooth <= PlayView.oddLine(out.smooth);
+  $('pOdd').textContent = (isOdd ? 'Odd shape: smoothness ' : 'Smoothness ') + Math.round(100 * smooth) + ' of 100. ' + (isOdd ? (rank ? 'Only ' + rank + ' of ' + shown.k + ' are more ragged. ' : 'No district is more ragged. ') : '') + 'Why this shape?';
+  let ring = -1, most = .6;
+  out.near[selected].forEach((d, j) => { if (d / out.length[j] > most) { most = d / out.length[j]; ring = j; } });
+  const why = PlayView.reasons(out, selected, S.w, ring >= 0 ? titleOf(ring) : '');
+  if (overSea(st)) why.say.unshift(SEA);
+  $('pWhy').replaceChildren(...why.say.map(t => el('li', t)));
+  $('pBars').replaceChildren(...['Coast or border', 'State line', 'River or lake', 'County line', 'Solver’s own choice'].map((name, i) => {
+    const row = el('div', '', i === 4 ? 'bar own' : 'bar'), track = el('span', ''), fill = el('i', '');
+    fill.style.width = Math.max(.5, 100 * why.share[i]) + '%'; track.append(fill);
+    row.append(el('span', name), track, el('span', Math.round(100 * why.share[i]) + '%')); return row;
+  }));
+  $('pMore').textContent = 'District ' + (selected + 1) + '. ' + p.counties.length + (p.counties.length === 1 ? ' county or part of one' : ' counties or parts') + ' (most people: ' + p.counties.slice(0, 3).join(', ') + '). Roundness ' + Math.round(p.compactness * 100) + '%.';
   $('pVote').hidden = !($('votes').open && p.votes_d != null && p.votes_r != null);
   if (!$('pVote').hidden) {
     const two = p.votes_d + p.votes_r || 1;
@@ -615,9 +731,11 @@ function facts() {
 }
 function versus() {
   if (!$('versus').open || !US || !shown || !shown.done || !todayLabels) return;
-  const a = shown.stats, b = PlayEngine.stats(graph(), todayLabels, seatsHere(), { size: S.size });
-  const rows = [['Pieces', () => shown.k, () => seatsHere()], ['Counties cut', s => s.counties_split], ['Cities cut', s => s.cities_split],
-    ['Worst piece off an equal share', s => pct(s.max_dev)], ['Roundness', s => Math.round(s.compactness * 100) + '%'], ['Pieces crossing a state line', s => s.states_crossed]];
+  const a = Object.assign({ smooth: Math.round(100 * meanOf(linesOf(shown.labels, shown.k).smooth)) }, shown.stats), b = Object.assign({ smooth: todayFacts().smooth }, todayFacts().stats);
+  const rows = [['Districts', () => shown.k, () => seatsHere()], ['Counties cut', s => s.counties_split], ['Cities cut', s => s.cities_split],
+    ['Smoothness, out of 100', s => s.smooth], ['Roundness', s => Math.round(s.compactness * 100) + '%'],
+    ['Worst district off an equal share', s => pct(s.max_dev)], ['Districts crossing a state line', s => s.states_crossed]];
+  if (byState(a, shown.k)) rows.splice(6, 0, ['Worst district off its state’s share', s => pct(s.state_dev)]);
   $('vsBody').replaceChildren(...rows.map(([name, mine, theirs]) => {
     const tr = document.createElement('tr');
     tr.append(el('td', name), el('td', mine(a)), el('td', (theirs || mine)(b)));
@@ -634,7 +752,7 @@ function votes() {
     tr.append(el('td', i + 1), el('td', pct(p.votes_d / two)), el('td', pct(p.votes_r / two)));
     return tr;
   });
-  $('vOut').textContent = 'This map: Democrat ahead in ' + nd + ' pieces, Republican in ' + (shown.k - nd) + '.';
+  $('vOut').textContent = 'This map: Democrat ahead in ' + nd + ' districts, Republican in ' + (shown.k - nd) + '.';
   if (todayLabels) {
     const t = PlayEngine.stats(graph(), todayLabels, seatsHere(), { size: 0 });
     $('vToday').textContent = 'Today’s ' + seatsHere() + ' districts (rebuilt), same votes: Democrat ahead in ' + t.seats_d + ', Republican in ' + t.seats_r + '.';
@@ -647,7 +765,8 @@ function names() {
   const at = new Map();
   const add = (label, u) => {
     let t = at.get(label);
-    if (!t) at.set(label, t = [0, 0, 0, u]);
+    if (!t) at.set(label, t = [0, 0, 0, u, []]);
+    t[4].push(u);
     const w = US.pop[u] + 1;
     t[0] += w * (U.box[4 * u] + U.box[4 * u + 2]) / 2; t[1] += w * (U.box[4 * u + 1] + U.box[4 * u + 3]) / 2; t[2] += w;
     if (US.pop[u] > US.pop[t[3]]) t[3] = u;
@@ -658,19 +777,22 @@ function names() {
     if (US.county) add(US.counties[US.county[u]][1] + ' County, ' + st, u);
   }
   for (let u = 0; u < US.n; u++) add(US.states[US.state[u]][1] + ' (state)', u);
-  return NAMES = Array.from(at, ([label, t]) => ({ label, low: label.toLowerCase(), x: t[0] / t[2], y: t[1] / t[2], unit: t[3], people: t[2] })).sort((a, b) => b.people - a.people);
+  return NAMES = Array.from(at, ([label, t]) => ({ label, low: label.toLowerCase(), x: t[0] / t[2], y: t[1] / t[2], unit: t[3], units: t[4], people: t[2] })).sort((a, b) => b.people - a.people);
 }
 function suggest() {
   const q = $('find').value.trim().toLowerCase();
   if (q.length < 2) return;
   $('names').replaceChildren(...names().filter(n => n.low.startsWith(q)).slice(0, 20).map(n => { const o = document.createElement('option'); o.value = n.label; return o; }));
 }
-/* Piece numbers change with every map, so the sentence about the town is written again for each one. */
+/* District numbers change with every map, so the sentence about the town is written again for each one. */
 function tellPin() {
   if (!pinned || !shown) return;
-  const l = shown.labels[pinned.unit];
-  if (follow) selected = l;
-  $('findOut').textContent = pinned.label + (l >= 0 ? ' is in piece ' + (l + 1) + '.' : ' is outside the area being drawn.');
+  const by = new Map();
+  for (const u of pinned.units) { const l = shown.labels[u]; if (l >= 0) by.set(l, (by.get(l) || 0) + US.pop[u] + 1); }
+  if (!by.size) { $('findOut').textContent = pinned.label + ' is outside the area being drawn.'; return; }
+  const l = Array.from(by).sort((a, b) => b[1] - a[1])[0][0];
+  if (pinned.follow) { selUnit = pinned.units.find(u => shown.labels[u] === l); selected = l; }
+  $('findOut').textContent = by.size === 1 ? pinned.label + ' is whole, in district ' + (l + 1) + '.' : pinned.label + ' is cut into ' + by.size + ' districts. District ' + (l + 1) + ' has the most of it.';
 }
 function findTown() {
   const q = $('find').value.trim().toLowerCase();
@@ -678,9 +800,10 @@ function findTown() {
   found = q;
   if (!q) { pin = null; pinned = null; $('findOut').textContent = ''; draw(); return; }
   const hit = names().find(n => n.low === q) || names().find(n => n.low.startsWith(q));
+  if (/^washington,? d\.?c\.?$/.test(q)) { $('findOut').textContent = 'Washington, DC has no voting House seat, so it is not on this map.'; return; }
   if (!hit) { $('findOut').textContent = 'Not found. ZIP codes do not work, and some New England towns are only listed by county.'; return; }
   pin = [hit.x, hit.y];
-  pinned = hit; follow = true;
+  pinned = Object.assign({}, hit, { follow: true });
   tellPin();
   view.z = Math.max(view.z, 4); view.cx = hit.x; view.cy = hit.y; canvas.classList.add('zoomed');
   draw(); facts(); showMap();
@@ -691,16 +814,20 @@ const sliderToK = v => v <= 0 ? 2 : Math.round(2 * Math.pow(500, v / 1000));
 const kToSlider = k => Math.round(1000 * Math.log(k / 2) / Math.log(500));
 const seatsHere = () => stateIndex() < 0 ? 435 : US.states[stateIndex()][2];
 function controls() {
-  for (const b of $('chips').children) b.setAttribute('aria-pressed', S.w[b.dataset.rule] > 0);
-  $('k').value = kToSlider(S.k); $('k').setAttribute('aria-valuetext', S.k + ' pieces'); $('kOut').textContent = S.k;
+  for (const b of document.querySelectorAll('.chip')) {
+    const v = S.w[b.dataset.rule] || 0;
+    b.setAttribute('aria-pressed', v > 0); b.lastChild.textContent = v ? 'Keep' + (v < 1 ? ' ' + Math.round(v * 100) + '%' : '') : 'Ignore';
+    b.disabled = b.dataset.rule === 'state' && !!S.area;
+  }
+  $('k').value = kToSlider(S.k); $('k').setAttribute('aria-valuetext', S.k + ' districts'); $('kOut').textContent = S.k;
   for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', +b.dataset.k === S.k);
   for (const b of document.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', +b.dataset.size === S.size);
   const only = challenge(S).only;
   $('kHint').hidden = !only;
-  $('kHint').textContent = only ? 'This game is scored with ' + only + ' pieces only: today has ' + only + ' districts to stay in.' : '';
+  $('kHint').textContent = only ? 'This game is scored with ' + only + ' districts only: today has ' + only + ' districts to stay in.' : '';
   for (const b of document.querySelectorAll('[data-k]')) {
     const none = !!only && +b.dataset.k !== only;
-    b.textContent = b.dataset.k + (b.dataset.k === '50' ? ' states' : ' districts') + (none ? ' (no score)' : '');
+    b.textContent = (b.dataset.k === '435' ? '435, like the House' : b.dataset.k) + (none ? ' (no score)' : '');
     if (none) b.setAttribute('aria-describedby', 'kHint'); else b.removeAttribute('aria-describedby');
   }
   $('sizeHint').hidden = S.ch === 'free';
@@ -709,23 +836,24 @@ function controls() {
   $('ch').value = S.ch; $('area').value = S.area;
   if (US) {
     $('todayHint').hidden = !(S.w.today && S.k !== seatsHere());
-    $('todayHint').textContent = 'Today’s map has ' + seatsHere() + ' districts here, so this only works with ' + seatsHere() + ' pieces.';
+    $('todayHint').textContent = 'Today’s map has ' + seatsHere() + ' districts here, so this only works with ' + seatsHere() + ' districts.';
   }
   const on = US ? offeredRules().filter(r => S.w[r[0]] > 0) : [];
   const said = on.map(r => r[1]).concat(S.w.compact ? ['round shapes'] : [], S.w.today ? ['close to today'] : []);
-  $('onLine').textContent = 'On: ' + (said.join(', ') || 'nothing but equal size and pieces in one part');
+  $('onLine').textContent = 'On: ' + (said.join(', ') || 'nothing but equal size and districts in one part');
   $('noStrength').hidden = on.length > 0;
   const focused = document.activeElement && document.activeElement.id;
   $('strength').replaceChildren(...on.map(([key, label]) => {
     const row = el('div', '', 'slide'), input = document.createElement('input'), out = el('output', Math.round(S.w[key] * 100) + '%'), lab = el('label', label);
     input.type = 'range'; input.min = 5; input.max = 100; input.step = 5; input.value = Math.round(S.w[key] * 100); input.id = 'w-' + key;
     input.oninput = () => out.textContent = input.value + '%';
-    input.onchange = () => change(() => S.w[key] = input.value / 100);
+    input.onchange = () => change(() => S.w[key] = input.value / 100, label + ' ' + input.value + '%');
     lab.htmlFor = input.id;
     row.append(lab, input, out); return row;
   }));
   if (focused && focused.startsWith('w-') && $(focused)) $(focused).focus({ preventScroll: true });
   $('goal').textContent = goalText(S);
+  $('hold').setAttribute('aria-pressed', holding); $('odd').setAttribute('aria-pressed', odd);
   $('undo').disabled = !(history.state && history.state.i > 0);
 }
 function apply(next) {
@@ -734,33 +862,49 @@ function apply(next) {
   Object.assign(S, next);
   if (!US) { controls(); return; }
   if (S.area && stateIndex() < 0) S.area = '';
-  if (area !== S.area) { selected = -1; pin = null; pinned = null; found = ''; $('find').value = ''; $('findOut').textContent = ''; paint = null; todayView(); home(); }
+  if (area !== S.area) { selected = selUnit = -1; onScreen = null; pin = null; pinned = null; found = ''; $('find').value = ''; $('findOut').textContent = ''; paint = null; todayView(); home(); }
+  hold(false);
   controls();
   solve();
-  showMap();
+  offerMap(true);
 }
-// After a change the map must be where the eye is.
+/* A change does not move the page: whoever tries one setting after another stays where they are. If the map is out of
+   sight, a button leads to it. */
+let unseen = false;
+function offerMap(changed) {
+  const r = $('stage').getBoundingClientRect(), away = r.bottom < 90 || r.top > innerHeight - 90;
+  unseen = away && (unseen || changed === true);
+  $('seeMap').hidden = !unseen;
+}
 function showMap() {
+  grip = null;
   const r = $('stage').getBoundingClientRect();
   if (r.top < 0 || r.bottom > innerHeight) $('goalBar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 /* Every change goes in the browser's history, so Back and Undo are the same thing. */
-function change(edit) {
+function change(edit, said) {
   const before = encode(S), area = S.area;
   edit();
   const after = encode(S);
   if (after === before) return;
-  acted = true;
+  acted = true; what = said || '';
   history.pushState({ i: (history.state && history.state.i || 0) + 1 }, '', '#' + after);
   const next = Object.assign({}, S, { w: Object.assign({}, S.w) });
   S.area = area;
   apply(next);
 }
+let wholeUS = null; // the settings to go back to after a visit to one state
 function enterState(i) {
+  if (i >= 0 && !S.area) wholeUS = encode(S);
   change(() => {
-    S.area = i < 0 ? '' : US.states[i][0];
-    S.k = i < 0 ? challenge(S).k || 50 : Math.max(2, US.states[i][2]);
-    if (i >= 0) { S.ch = 'free'; delete S.date; delete S.w.state; }
+    if (i < 0) {
+      const back = wholeUS ? decode(wholeUS) : Object.assign(DEFAULTS(), { ch: S.ch });
+      for (const k of Object.keys(S)) delete S[k];
+      Object.assign(S, back, { area: '' });
+      return;
+    }
+    S.area = US.states[i][0]; S.k = Math.max(2, US.states[i][2]);
+    S.ch = 'free'; delete S.date; delete S.w.state;
   });
 }
 function todayView() {
@@ -769,18 +913,18 @@ function todayView() {
   todayLabels = Int16Array.from(US.today, (d, u) => i < 0 || US.state[u] === i ? d : -1);
   // Districts of one state are numbered from 1.
   if (i >= 0) { const low = todayLabels.reduce((m, d) => d >= 0 && d < m ? d : m, 1e9); todayLabels = todayLabels.map(d => d < 0 ? d : d - low); }
-  todayStats = null;
-  $('hold').disabled = false;
+  todayStats = null; paintToday = null;
+  $('hold').disabled = $('odd').disabled = false;
 }
 function hold(on) {
   if (on === holding || !todayLabels) return;
-  holding = on; paint = null;
+  holding = on;
+  if (on) paintToday = null;
   $('hold').setAttribute('aria-pressed', on);
   if (on) {
     const k = seatsHere();
-    if (!todayStats || todayStats.size !== S.size) todayStats = { size: S.size, stats: PlayEngine.stats(graph(), todayLabels, k, { size: S.size }) };
-    const t = todayStats.stats;
-    $('mapSay').textContent = 'Today (rebuilt, not exact): ' + k + ' districts · ' + t.counties_split + ' counties cut · worst ' + pct(t.max_dev) + ' off';
+    const t = todayFacts().stats;
+    $('mapSay').textContent = 'Today (rebuilt, not exact): ' + k + ' districts · ' + t.counties_split + ' counties cut · worst ' + pct(t.max_dev) + ' off' + (S.area ? '' : ' the national share');
   } else $('mapSay').textContent = running ? 'Drawing…' : '';
   draw();
 }
@@ -793,7 +937,11 @@ function unitAt(sx, sy) {
   }
   return -1;
 }
-function select(piece) { follow = false; selected = piece; facts(); draw(); }
+function select(piece, unit) {
+  if (pinned) pinned.follow = false;
+  selected = piece; selUnit = piece < 0 ? -1 : unit >= 0 ? unit : paint && paint.labels === shown.labels ? paint.atUnit[piece] : shown.labels.indexOf(piece);
+  facts(); draw();
+}
 
 function gestures() {
   const down = new Map();
@@ -818,7 +966,8 @@ function gestures() {
     // A second tap soon after, in the same state, zooms to that state.
     if (e.timeStamp - last.t < 400 && last.u >= 0 && US.state[last.u] === US.state[u] && !S.area) { enterState(US.state[u]); return; }
     last = { t: e.timeStamp, u };
-    select(shown.labels[u]);
+    if (holding) hold(false);
+    select(shown.labels[u], u);
   });
   canvas.addEventListener('pointercancel', e => { down.delete(e.pointerId); pinch = 0; });
   canvas.addEventListener('wheel', e => { if (!e.ctrlKey && view.z === 1 && e.deltaY > 0) return; e.preventDefault(); zoomAt(Math.exp(-e.deltaY / 300), ...pos(e)); }, { passive: false });
@@ -834,12 +983,6 @@ function gestures() {
     else return;
     e.preventDefault();
   });
-  const h = $('hold');
-  h.addEventListener('pointerdown', e => { if (h.setPointerCapture) h.setPointerCapture(e.pointerId); hold(true); });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) h.addEventListener(n, () => hold(false));
-  h.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hold(true); } });
-  h.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') hold(false); });
-  h.addEventListener('contextmenu', e => e.preventDefault());
 }
 
 async function share() {
@@ -862,7 +1005,7 @@ function savePicture() {
   c.drawImage(canvas, 0, 0);
   c.fillStyle = '#101418'; c.font = 13 * dpr + 'px ' + face();
   const on = WKEYS.filter(n => S.w[n]).map(n => (RULES.find(r => r[0] === n) || [n, n === 'compact' ? 'round shapes' : 'close to today'])[1].toLowerCase());
-  c.fillText(S.k + ' pieces' + (S.area ? ' of ' + S.area : ' of the US') + ' · ' + (on.join(', ') || 'no rules'), 8 * dpr, canvas.height + 22 * dpr, out.width - 16 * dpr);
+  c.fillText(S.k + ' districts' + (S.area ? ' of ' + S.area : ' of the US') + ' · ' + (on.join(', ') || 'no rules'), 8 * dpr, canvas.height + 22 * dpr, out.width - 16 * dpr);
   c.fillText((/^\d+$/.test($('score').textContent) ? 'Score ' + $('score').textContent + '. ' : '') + 'A high score does not mean a good map.', 8 * dpr, canvas.height + 46 * dpr, out.width - 16 * dpr);
   out.toBlob(b => {
     const a = document.createElement('a');
@@ -874,33 +1017,48 @@ function savePicture() {
 function wire() {
   for (const [id, label, line] of ALGOS) {
     const lab = document.createElement('label'), input = document.createElement('input'), text = el('span', label);
-    input.type = 'radio'; input.name = 'algo'; input.value = id; input.onchange = () => change(() => S.algo = id);
+    input.type = 'radio'; input.name = 'algo'; input.value = id; input.onchange = () => change(() => S.algo = id, label.replace(/ \(.*/, ''));
     text.append(el('small', line)); lab.append(input, text); $('algos').append(lab);
   }
   for (const id of Object.keys(CHALLENGES)) $('ch').add(new Option(id === 'daily' ? 'Daily puzzle' : CHALLENGES[id].name, id));
   $('theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', r.dataset.theme); } catch (e) { /* private window */ } draw(); };
   $('k').oninput = () => $('kOut').textContent = sliderToK(+$('k').value);
   $('k').onchange = () => change(() => S.k = sliderToK(+$('k').value));
-  // Arrow keys step by one piece.
+  // Arrow keys step by one district.
   $('k').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); change(() => S.k = Math.max(2, Math.min(1000, S.k + d))); } };
   for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => change(() => S.k = +b.dataset.k);
   for (const b of document.querySelectorAll('[data-size]')) b.onclick = () => change(() => S.size = +b.dataset.size);
   for (const n of ['compact', 'today']) {
     $(n).oninput = () => $(n + 'Out').textContent = +$(n).value ? $(n).value + '%' : 'off';
-    $(n).onchange = () => change(() => { if (+$(n).value) S.w[n] = $(n).value / 100; else delete S.w[n]; });
+    $(n).onchange = () => change(() => { if (+$(n).value) S.w[n] = $(n).value / 100; else delete S.w[n]; }, (n === 'compact' ? 'Round shapes ' : 'Close to today ') + $(n + 'Out').textContent);
   }
   $('ch').onchange = () => change(() => {
     S.ch = $('ch').value;
-    if (S.ch === 'daily') { S.date = today_(); S.seed = 0; S.w = { compact: .5 }; S.algo = 'bisect'; } else delete S.date;
+    // The same start for everyone who opens today's puzzle.
+    if (S.ch === 'daily') { S.date = today_(); S.seed = 0; S.algo = 'anneal'; } else delete S.date;
+    if (challenge(S).w) S.w = Object.assign({}, challenge(S).w);
     if (S.ch !== 'free') { S.k = challenge(S).k; S.size = 0; S.area = ''; }
   });
   $('area').onchange = () => enterState($('area').value ? US.states.findIndex(s => s[0] === $('area').value) : -1);
   $('go').onclick = () => {
-    if (running) { if (workerReady) worker.postMessage({ type: 'stop' }); }
-    else change(() => S.seed++);
+    // The button turns into Stop while drawing. The second press of a quick double press is not a Stop.
+    if (running) { if (workerReady && performance.now() - startedAt > 700) worker.postMessage({ type: 'stop' }); }
+    else change(() => S.seed++, 'Another map, same rules');
   };
   $('undo').onclick = () => history.back();
-  $('reset').onclick = () => { pin = null; pinned = null; selected = -1; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
+  $('hold').onclick = () => hold(!holding);
+  $('odd').onclick = () => { odd = !odd; controls(); draw(); };
+  // The texts above the controls change length while a map is drawn. The control in use stays where it is until the next touch or key.
+  for (const type of ['click', 'input']) $('panel').addEventListener(type, e => {
+    const el = e.target.closest('button, input, select, summary');
+    if (el) grip = { el, top: el.getBoundingClientRect().top };
+  }, true);
+  for (const type of ['pointerdown', 'touchmove', 'wheel', 'keydown']) addEventListener(type, () => { grip = null; }, { passive: true, capture: true });
+  const watch = new ResizeObserver(keepPlace);
+  for (const id of ['goalBar', 'mapArea']) watch.observe($(id));
+  $('seeMap').onclick = () => { grip = null; unseen = false; $('seeMap').hidden = true; $('goalBar').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
+  addEventListener('scroll', offerMap, { passive: true });
+  $('reset').onclick = () => { pin = null; pinned = null; selected = selUnit = -1; wholeUS = null; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
   $('share').onclick = share;
   $('save').onclick = savePicture;
   $('zin').onclick = () => zoomAt(1.5);
@@ -920,12 +1078,15 @@ function wire() {
 const offeredRules = () => RULES.filter(r => Array.isArray(US[r[2]]));
 function chips() {
   $('sciSource').hidden = !Array.isArray(US.sci);
-  $('chips').replaceChildren(...offeredRules().map(([key, label]) => {
+  const make = ([key, label]) => {
     const b = el('button', label, 'chip');
-    b.type = 'button'; b.dataset.rule = key;
-    b.onclick = () => change(() => { if (S.w[key]) delete S.w[key]; else S.w[key] = 1; });
+    b.type = 'button'; b.dataset.rule = key; b.append(el('i', ''));
+    b.onclick = () => { const on = !S.w[key]; change(() => { if (on) S.w[key] = 1; else delete S.w[key]; }, label.replace(/ \(.*/, '') + (on ? ' on' : ' off')); };
     return b;
-  }));
+  };
+  const ties = ['social', 'flow'];
+  $('chips').replaceChildren(...offeredRules().filter(r => !ties.includes(r[0])).map(make));
+  $('chips2').replaceChildren(...offeredRules().filter(r => ties.includes(r[0])).map(make));
 }
 /* Stored results, so that a map is on screen before the solver's data has arrived. */
 function unpack(runs, n) {
@@ -954,7 +1115,8 @@ async function start() {
     }
     US = await getJson('us.json');
     if (US.n !== U.n) throw new Error('The outlines and the graph do not match.');
-    paint = null;
+    Object.assign(US, PlayEngine.outlines(US, SH));
+    nameBorders();
     $('area').add(new Option('Whole US', ''));
     for (const s of US.states) $('area').add(new Option(s[1], s[0]));
     if (stateIndex() < 0) S.area = '';
