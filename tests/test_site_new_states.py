@@ -131,15 +131,42 @@ def test_the_page_says_that_water_links_join_states_and_draws_them(visit):  # no
     assert page.evaluate("getComputedStyle(document.getElementById('l-sea')).strokeDasharray") != "none"
 
 
-def test_a_state_has_the_name_of_its_largest_city(visit):  # noqa: F811
-    page = visit("regions/#states=50&map=1")
-    owner, names, cities = grouping(page), page.evaluate("G.names"), stored("borderless.json")["cities"]
-    for s in range(50):
-        here = [c for c in cities if owner[c[3]] == s]
-        top = max(here, key=lambda c: c[2])
-        assert names[s] in (top[0], f"{top[0]}, {top[1]}")
-    assert {"Queens", "New York"} <= set(names), "boroughs give names too, and the page says so"
-    assert "largest city or borough" in page.locator("#method").evaluate("e => e.textContent")
+@pytest.mark.parametrize("states, seed", [(50, 1), (50, 2), (60, 3), (12, 4), (4, 5), (2, 6)])
+def test_a_new_state_has_a_name_that_is_true(visit, states, seed):  # noqa: F811
+    """The old name, a landscape most of which lies here, the old state with a direction, or the largest city or county."""
+    page = visit(f"regions/#states={states}&map={seed}")
+    d, owner, names = stored("borderless.json"), grouping(page), page.evaluate("G.names")
+    assert len(set(names)) == states and all(names)
+    old = {s[1]: i for i, s in enumerate(d["states"])}
+    lands = {name: [(c[:-3], c[-2:]) for c in at] for name, at in page.evaluate("LANDS.map(([n, at]) => [n, at.map(c => c.join(' '))])")}
+    county = {(name, d["states"][s][0]): held for s, name, held in d["counties"]}
+    made = np.zeros((states, 50))
+    for block, held in enumerate(d["from"]):
+        for state, people in zip(held[::2], held[1::2]):
+            made[owner[block], state] += people
+    kinds = set()
+    for s, name in enumerate(names):
+        way, _, rest = name.partition(" ")
+        if name in old:
+            kinds.add("old")
+            assert made[s, old[name]] > d["states"][old[name]][3] / 2 and made[s, old[name]] > made[s].sum() / 2
+        elif name in lands:
+            kinds.add("landscape")
+            here = [owner[max(zip(county[c][1::2], county[c][::2]), key=lambda x: x[0])[1]] == s for c in lands[name]]
+            assert sum(here) > len(here) / 2, name
+        elif way in ("Northern", "Southern", "Eastern", "Western", "Central") and rest in old:
+            kinds.add("direction")
+            assert made[s, old[rest]] > made[s].sum() / 2
+        else:
+            top = max((c for c in d["cities"] if owner[c[3]] == s), key=lambda c: c[2], default=None)
+            assert top and name in (top[0], f"{top[0]}, {top[1]}") or " County, " in name
+    assert "landscape" in kinds and (states < 50 or kinds >= {"old", "landscape", "direction"})
+    assert not page.problems
+
+
+def test_no_two_landscapes_share_a_name_and_none_is_a_state(visit):  # noqa: F811
+    lands = visit("regions/").evaluate("LANDS.map(l => l[0])")
+    assert len(set(lands)) == len(lands) and not set(lands) & {s[1] for s in stored("borderless.json")["states"]}
 
 
 def test_the_engine_never_leaves_a_state_in_two_pieces(visit):  # noqa: F811

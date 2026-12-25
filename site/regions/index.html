@@ -383,7 +383,7 @@ function prepare() {
     `One piece: over land or listed water links. ${D.links.n} links join shores and islands inside ${D.links.districts} of the ${D.k} districts: half are under ${Math.ceil(D.links.median_km)} km, the longest is ${num(Math.round(D.links.longest_km))} km (Hawaii). Two join districts: ` + D.water.map(([a, b, km]) => `${stateName(a)}–${stateName(b)} ${num(Math.round(km))} km`).join(', ') + '. Dots show the ones you can see.',
     'The drawing knows people and places only. No votes, parties or race.',
     `${num(sum(D.pop))} people are on the map. The District of Columbia (no voting seat) is left out.`,
-    'Names: largest city or borough, or largest county if there is none.',
+    'Names: the old name if most of that state is here and most people here come from it. Else a landscape most of which lies here, or the old state with a direction. Else the largest city, borough or county.',
     'The page “Fair Lines” solves its own country map live, so its 435 districts differ from these.',
     'Data: U.S. Census Bureau. 2020 Census block groups and their boundaries, 2020 region and division codes, 2020 place files. Votes: precinct and county returns, see the repository (CC BY-SA 4.0).']) list.append(text('li', t));
 }
@@ -403,6 +403,31 @@ function paint(next, was) {
   }
   return col;
 }
+// Landscapes to name new states after, each with counties that lie in it. A new state may use one that lies mostly inside it.
+const LANDS = 'West:King WA,Los Angeles CA,Denver CO,Maricopa AZ,Salt Lake UT;East:Suffolk MA,New York NY,Fulton GA,Mecklenburg NC,Philadelphia PA;Northeast:Suffolk MA,New York NY,Allegheny PA,Baltimore MD;Southeast:Fulton GA,Mecklenburg NC,Miami-Dade FL,Davidson TN;Northwest:King WA,Multnomah OR,Ada ID,Missoula MT;Southwest:Los Angeles CA,Clark NV,Maricopa AZ,Bernalillo NM;Heartland:Cook IL,St. Louis MO,Polk IA,Jackson MO,Marion IN;South:Fulton GA,Dallas TX,Orleans LA,Shelby TN,Jefferson AL;North:Hennepin MN,Milwaukee WI,Wayne MI,Cook IL;Pacific:King WA,Multnomah OR,San Francisco CA,Los Angeles CA;Atlantic:New York NY,Philadelphia PA,Norfolk VA,New Hanover NC,Charleston SC;Rockies:Missoula MT,Ada ID,Salt Lake UT,Denver CO;Great Plains:Burleigh ND,Minnehaha SD,Douglas NE,Sedgwick KS;Great Lakes:Milwaukee WI,Cook IL,Wayne MI,Cuyahoga OH;Gulf:Harris TX,Orleans LA,Mobile AL,Hillsborough FL;New England:Suffolk MA,Hartford CT,Cumberland ME,Hillsborough NH;Desert:Clark NV,Maricopa AZ,Pima AZ,Bernalillo NM;Cascadia:King WA,Pierce WA,Multnomah OR,Lane OR;Olympic:Clallam WA,Kitsap WA,Thurston WA;Columbia:Yakima WA,Benton WA,Spokane WA;Great Basin:Washoe NV,Elko NV,Salt Lake UT;Wasatch:Salt Lake UT,Utah UT,Weber UT;Yellowstone:Park WY,Gallatin MT,Yellowstone MT;High Plains:Laramie WY,Weld CO,Scotts Bluff NE;Front Range:Denver CO,El Paso CO,Larimer CO;Dakota:Burleigh ND,Cass ND,Minnehaha SD,Pennington SD;Redwood:Humboldt CA,Mendocino CA,Sonoma CA;Golden Gate:San Francisco CA,Alameda CA,Marin CA;Sierra:Placer CA,El Dorado CA,Fresno CA;San Joaquin:Fresno CA,Kern CA,Tulare CA;Mojave:San Bernardino CA,Kern CA,Clark NV;Channel Islands:Ventura CA,Santa Barbara CA;Palomar:San Diego CA,Riverside CA;Sonora:Maricopa AZ,Pima AZ,Pinal AZ;Rio Grande:El Paso TX,Bernalillo NM,Doña Ana NM;Brazos:McLennan TX,Brazos TX,Williamson TX;Trinity:Dallas TX,Tarrant TX;Galveston:Harris TX,Galveston TX;Red River:Tarrant TX,Wichita TX,Grayson TX;Bayou:Orleans LA,East Baton Rouge LA,Lafayette LA;Delta:Shelby TN,Washington MS,Phillips AR;Ozark:Greene MO,Washington AR,Benton AR;Flint Hills:Riley KS,Lyon KS,Shawnee KS;Prairie:Polk IA,Lancaster NE,Douglas NE;Lakeland:Hennepin MN,St. Louis MN,Ramsey MN;Superior:St. Louis MN,Marquette MI,Douglas WI;Huron:Wayne MI,Genesee MI,Saginaw MI;Erie:Cuyahoga OH,Lucas OH,Erie PA;Wabash:Marion IN,Tippecanoe IN,Vigo IN;Gateway:St. Louis MO,St. Clair IL,St. Charles MO;Bluegrass:Jefferson KY,Fayette KY,Franklin KY;Cumberland:Davidson TN,Rutherford TN,Montgomery TN;Smoky Mountains:Knox TN,Sevier TN,Buncombe NC;Ohio Valley:Hamilton OH,Montgomery OH,Kenton KY;Scioto:Franklin OH,Ross OH,Pickaway OH;Allegheny:Allegheny PA,Westmoreland PA,Monongalia WV;Appalachia:Kanawha WV,Pike KY,Washington TN;Blue Ridge:Buncombe NC,Watauga NC,Roanoke VA;Piedmont:Mecklenburg NC,Guilford NC,Wake NC;Tidewater:Norfolk VA,Virginia Beach VA,Newport News VA;Cape Fear:New Hanover NC,Cumberland NC,Bladen NC;Savannah:Chatham GA,Richmond GA,Aiken SC;Magnolia:Hinds MS,Jefferson AL,Lauderdale MS;Emerald Coast:Escambia FL,Bay FL,Okaloosa FL;Everglades:Miami-Dade FL,Broward FL,Collier FL;Suncoast:Hillsborough FL,Pinellas FL,Sarasota FL;Canaveral:Brevard FL,Orange FL;St. Johns:Duval FL,St. Johns FL,Clay FL;Potomac:Arlington VA,Fairfax VA,Montgomery MD;Chesapeake:Baltimore MD,Anne Arundel MD,Kent MD;Delaware Valley:Philadelphia PA,Camden NJ,New Castle DE;Susquehanna:Dauphin PA,Lancaster PA,Lycoming PA;Pocono:Monroe PA,Northampton PA,Lackawanna PA;Hudson:New York NY,Bronx NY,Westchester NY;Long Island:Nassau NY,Suffolk NY,Queens NY;Adirondack:Essex NY,Warren NY,Onondaga NY;Finger Lakes:Monroe NY,Onondaga NY,Tompkins NY;Narragansett:Providence RI,Kent RI,Bristol MA;Berkshire:Berkshire MA,Hampden MA,Hartford CT;Massachusetts Bay:Suffolk MA,Essex MA,Norfolk MA'.split(';').map(l => { const [name, at] = l.split(':'); return [name, at.split(',').map(c => [c.slice(0, -3), c.slice(-2)])]; });
+let SPOTS = null;                                                      // for every landscape: the blocks of its counties
+function nameStates(g, map, top) {
+  const main = g.from.map(m => mixOf(m)[0] || [0, 0]), most = main.map(([, p], s) => p > g.pop[s] / 2);
+  if (!SPOTS) SPOTS = LANDS.map(([, at]) => at.map(([c, st]) => { const v = D.counties.find(x => x[1] === c && D.states[x[0]][0] === st)[2]; let b = 0; for (let i = 2; i < v.length; i += 2) if (v[i + 1] > v[b + 1]) b = i; return v[b]; }));
+  const names = g.own.map((own, s) => own ? D.states[s][1] : null), used = new Set(names), give = (s, name) => { if (!names[s] && !used.has(name)) { names[s] = name; used.add(name); } };
+  // 1. The old name, when most of the old state is here and most people here come from it.
+  if (!g.keep) main.forEach(([t, p], s) => { if (most[s] && p > D.states[t][3] / 2) give(s, D.states[t][1]); });
+  // 2. A landscape: the one that fits the place and the size of the new state best.
+  const box = ds => { let x = 0, y = 0, a = 0, v = 0; for (const d of ds) { const [px, py, r] = D.spot[d]; x += px * r * r; y += py * r * r; a += r * r; } x /= a; y /= a; for (const d of ds) { const [px, py, r] = D.spot[d]; v += r * r * ((px - x) ** 2 + (py - y) ** 2 + r * r / 2); } return [x, y, Math.sqrt(v / a)]; };
+  const where = g.members.map(m => { const land = m.filter(d => !isOwn(d)); return m.length ? box(land.length ? land : m) : [0, 0, 1]; }), fits = [];
+  SPOTS.forEach((ds, i) => { const c = new Map(); for (const d of ds) c.set(map[d], (c.get(map[d]) || 0) + 1); const [s, n] = mixOf(c)[0]; if (n <= ds.length / 2) return;
+    const a = where[s], b = box(ds); fits.push([Math.hypot(a[0] - b[0], a[1] - b[1]) / a[2] + Math.abs(Math.log(a[2] / b[2])), s, LANDS[i][0]]); });
+  fits.sort((a, b) => a[0] - b[0]); const land = limit => { for (const [v, s, name] of fits) if (v <= limit) give(s, name); };
+  land(2);
+  // 3. The old state with a direction. 4. Any landscape inside. 5. The largest city or county.
+  main.forEach(([t], s) => { if (names[s] || !most[s]) return; const [x, y, r] = D.state_lines.spot[t], dx = where[s][0] - x, dy = where[s][1] - y;
+    give(s, `${Math.hypot(dx, dy) < r / 3 ? 'Central' : Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'Eastern' : 'Western' : dy > 0 ? 'Southern' : 'Northern'} ${D.states[t][1]}`); });
+  land(Infinity);
+  names.forEach((name, s) => { if (name) return; const c = top[s]; if (c) { if (!D.states.some(t => t[1] === c[0])) give(s, c[0]); give(s, `${c[0]}, ${c[1]}`); } if (names[s]) return;
+    const list = []; for (const c of D.counties) { let p = 0; for (let i = 0; i < c[2].length; i += 2) if (map[c[2][i]] === s) p += c[2][i + 1]; if (p) list.push([p, c]); }
+    for (const [, c] of list.sort((a, b) => b[0] - a[0])) give(s, `${c[1]} County, ${D.states[c[0]][0]}`); give(s, 'State ' + (s + 1)); });
+  return names;
+}
 function describe(map, plan, tint) {
   const n = plan.n, g = { n, pop: new Array(n).fill(0), size: new Array(n).fill(0), from: Array.from({ length: n }, () => new Map()), members: Array.from({ length: n }, () => []), next: Array.from({ length: n }, () => new Set()), keep: plan.keep };
   map.forEach((s, d) => { g.pop[s] += D.pop[d]; g.size[s]++; g.members[s].push(d); const f = D.from[d]; for (let i = 0; i < f.length; i += 2) g.from[s].set(f[i], (g.from[s].get(f[i]) || 0) + f[i + 1]); for (let i = 0; i < near[d].length; i += 2) if (map[near[d][i]] !== s) g.next[s].add(map[near[d][i]]); });
@@ -412,11 +437,7 @@ function describe(map, plan, tint) {
   for (const c of D.cities) { const s = map[c[3]]; if (!top[s]) top[s] = c; if (g.cities[s].length < 4 && !g.cities[s].includes(c[0])) g.cities[s].push(c[0]); }
   // With today's sizes a state has its own name, but only on land that holds at least a quarter of its people.
   g.own = top.map((_, s) => !!plan.keep && (g.from[s].get(s) || 0) >= Engine.QUARTER * D.states[s][3]);
-  g.names = top.map((c, s) => g.own[s] ? D.states[s][1] : c ? c[0] : null);
-  if (g.own.includes(false)) {
-    g.names.forEach((name, s) => { if (!name) { let best = null, v = 0; for (const c of D.counties) { let p = 0; for (let i = 0; i < c[2].length; i += 2) if (map[c[2][i]] === s) p += c[2][i + 1]; if (p > v) { v = p; best = c; } } g.names[s] = best ? best[1] + ' County' : 'State ' + (s + 1); } });
-    const count = {}; g.names.forEach(x => { count[x] = (count[x] || 0) + 1; }); g.names = g.names.map((x, s) => count[x] > 1 && !g.own[s] ? `${x}, ${top[s] ? top[s][1] : ''}` : x);
-  }
+  g.names = nameStates(g, map, top);
   return g;
 }
 const ratio = pop => { const live = pop.filter(p => p > 0); return Math.max(...live) / Math.min(...live); };

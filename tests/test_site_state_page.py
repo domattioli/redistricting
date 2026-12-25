@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from recount import read, recount
+from recount import read, read_national_borders, recount
 
 SITE = Path(__file__).resolve().parents[1] / "site"
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
@@ -718,7 +718,12 @@ def assert_country_is_true(page):
     crossing = sum(len(set(nation["state"][labels == district].tolist())) > 1 for district in range(435))
     assert number(page.text_content("#nsDev")) == pytest.approx(real["worst_deviation_pct"], abs=0.0051)
     assert page.text_content("#nsContig") == f"{sum(n == 1 for n in real['pieces'])} of 435"
-    assert number(page.text_content("#nsCut").replace("km", "")) == pytest.approx(real["border_cut_km"], abs=1.1)
+    # The page adds up lengths stored to 0.01 km, the recount lengths stored to 0.001 km. A country map cuts about
+    # 100,000 borders, and the rounding (0.0029 km each) then adds up to about 1 km, seldom to more than 4 km.
+    pairs, km, _, _ = read_national_borders(SITE / "data")
+    cut = km[labels[pairs[:, 0]] != labels[pairs[:, 1]]].sum()
+    assert number(page.text_content("#nsCut").replace("km", "")) == pytest.approx(cut, abs=0.51)
+    assert cut == pytest.approx(real["border_cut_km"], abs=5)
     assert number(page.text_content("#nsCty")) == real["counties_split"]
     assert number(page.text_content("#nsCross")) == crossing
     votes = {party: np.bincount(labels, nation_votes("pres2020", party), 435) for party in "dr"}
