@@ -1,0 +1,17 @@
+state,elements_per_district,size,not_crossed,price,price_per_district,no_cut_possible,largest_element,elements,price_strict,strict_share,commit,plan_sha
+OK,30,people,-,1.074,1.114,0,0.08062,150,1.163,1,b6869bec5970,232ec6dd0cf2
+OK,30,people,county,0.9925,1.049,0,0.08359,150,1.093,1,b6869bec5970,232ec6dd0cf2
+OK,30,even+cap,-,1.112,1.087,0,0.1314,149,1.13,1,b6869bec5970,232ec6dd0cf2
+OK,30,even+cap,county,1.016,1.056,0,0.1407,148.3,1.098,1,b6869bec5970,232ec6dd0cf2
+OK,30,even,-,1.126,1.163,0,0.8196,149.7,1.187,1,b6869bec5970,232ec6dd0cf2
+OK,30,even,county,1.038,1.086,0,0.8452,149.7,1.114,1,b6869bec5970,232ec6dd0cf2
+OK,30,"people, border lengths ignored",-,1.188,1.266,0,0.08635,150,1.321,1,b6869bec5970,232ec6dd0cf2
+OK,30,"people, border lengths ignored",county,0.9991,1.068,0,0.1011,150.3,1.112,1,b6869bec5970,232ec6dd0cf2
+OK,100,people,-,1.062,1.085,0,0.03269,499.3,1.101,1,b6869bec5970,232ec6dd0cf2
+OK,100,people,county,1.014,1.044,0,0.03269,501.7,1.066,1,b6869bec5970,232ec6dd0cf2
+OK,100,even+cap,-,1.062,1.099,0,0.11,503,1.104,1,b6869bec5970,232ec6dd0cf2
+OK,100,even+cap,county,1.02,1.049,0,0.1131,502.3,1.052,1,b6869bec5970,232ec6dd0cf2
+OK,100,even,-,1.049,1.1,0,0.329,500.7,1.102,1,b6869bec5970,232ec6dd0cf2
+OK,100,even,county,1.021,1.06,0,0.3275,501.3,1.063,1,b6869bec5970,232ec6dd0cf2
+OK,100,"people, border lengths ignored",-,1.192,1.173,0,0.03418,499,1.185,1,b6869bec5970,232ec6dd0cf2
+OK,100,"people, border lengths ignored",county,1.02,1.064,0,0.03269,503.3,1.071,1,b6869bec5970,232ec6dd0cf2

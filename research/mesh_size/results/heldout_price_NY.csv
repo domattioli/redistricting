@@ -1,0 +1,17 @@
+state,elements_per_district,size,not_crossed,price,price_per_district,no_cut_possible,largest_element,elements,price_strict,strict_share,commit,plan_sha
+NY,30,people,-,1.059,1.091,0,0.07535,780,1.193,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,people,county,1.041,1.091,0,0.07329,783,1.189,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,even+cap,-,1.094,1.129,0,0.1381,786.3,1.261,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,even+cap,county,1.042,1.108,0,0.136,782.7,1.237,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,even,-,1.079,0.8615,0.3935,3.247,777.7,1.258,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,even,county,1.046,0.6785,0.2917,3.521,775.3,1.206,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,"people, border lengths ignored",-,1.228,1.222,0,0.0875,780,1.311,0.9167,b6869bec5970,232ec6dd0cf2
+NY,30,"people, border lengths ignored",county,1.051,1.147,0,0.09042,785.3,1.257,0.9167,b6869bec5970,232ec6dd0cf2
+NY,100,people,-,1.117,1.122,0,0.02708,2594,1.19,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,people,county,1.056,1.096,0,0.02854,2594,1.16,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,even+cap,-,1.027,1.087,0,0.1148,2615,1.233,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,even+cap,county,1.026,1.108,0,0.1154,2617,1.242,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,even,-,1.028,1.014,0.01389,0.7128,2618,1.274,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,even,county,1.026,1.024,0.009259,0.6255,2621,1.285,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,"people, border lengths ignored",-,1.212,1.183,0,0.0276,2598,1.266,0.9583,b6869bec5970,232ec6dd0cf2
+NY,100,"people, border lengths ignored",county,1.09,1.14,0,0.02849,2596,1.205,0.9583,b6869bec5970,232ec6dd0cf2
