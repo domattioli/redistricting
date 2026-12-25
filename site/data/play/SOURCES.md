@@ -1,34 +1,45 @@
 # Sources of the playground data
 
-Built by `scripts/build_play_graph.py` on 2026-12-25.
+Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on 2026-12-25.
+"Data date" is the vintage, or the file date the server reports, or the date of the pinned commit.
 
-| Input | Used for | Source | Licence |
-| --- | --- | --- | --- |
-| 2020 block groups: people, centres (`site/data/national.json`) | `pop`, `x`, `y` | U.S. Census Bureau, 2020 Centers of Population | public domain |
-| Block-group outlines `cb_2020_us_bg_500k` (sha256 `318e550249833310f32b4752961f3f557d19db5fb199aa9b4316b548dd5fee46`) | `shapes.json` | https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_bg_500k.zip | public domain |
-| Shared borders and water links (`site/data/national_borders.json`) | `a`, `b`, `km` | derived from the outlines above | public domain |
-| Places `cb_2020_us_place_500k` (sha256 `0d177eb93798cfbc88cdcbafed401dc0a3e6d9b062f80a3d431d4f903a0fc0e4`) | `place`, `places` | https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_place_500k.zip | public domain |
-| Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `9e02f6a6b0238c4c856e34e7ff87801e33edf48431c732252c393fda92c202b8`) | `ridge` | U.S. Geological Survey, https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/Shape/WBD_<01..22>_HU2_Shape.zip | public domain (USGS asks for the credit "U.S. Geological Survey") |
-| ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `1dbf52bede8af185ec487e193903e19332c9633cbb3da689afcc382fef7317ee`) | `flow` | U.S. Census Bureau, https://www2.census.gov/programs-surveys/demo/tables/metro-micro/2020/commuting-flows-2020/table1.xlsx | public domain (U.S. government work) |
-| Block-group areas (`site/data/shapes/<ST>.json`) | `area` | derived from the outlines above | public domain |
-| Rivers and lakes (`site/data/layers/<ST>.json`) | `water` | Natural Earth 10m, nvkelso/natural-earth-vector@ca96624a56 | public domain |
-| Commuting zones (`site/data/layers/<ST>.json`) | `cz` | Fowler 2024, csfowler/CommutingZones2020@90109bc2c9 | see that repository |
-| 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates; method in each state file, `meta` | CC BY-SA 4.0 (ALARM, DRA); VEST CC BY 4.0 |
-| District of each block group today (`site/data/<ST>.json`) | `today` | per state, below | see each source |
+| Input | Used for | Source | Data date | Licence |
+| --- | --- | --- | --- | --- |
+| 2020 centres of population of block groups (`site/data/national.json`) | `pop`, `x`, `y` | U.S. Census Bureau, https://www2.census.gov/geo/docs/reference/cenpop2020/blkgrp/CenPop2020_Mean_BG.txt | 2020; file of 2021-11-16 | Public domain: "Copyright protection is not available for any work of the United States Government (Title 17 U.S.C., Section 105)" (TIGER/Line 2020 technical documentation, 1.2) |
+| Block-group outlines `cb_2020_us_bg_500k` (sha256 `318e550249833310f32b4752961f3f557d19db5fb199aa9b4316b548dd5fee46`) | `shapes.json` | https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_bg_500k.zip | 2020; file of 2023-05-19 | Public domain: "Copyright protection is not available for any work of the United States Government (Title 17 U.S.C., Section 105)" (TIGER/Line 2020 technical documentation, 1.2) |
+| Shared borders and water links (`site/data/national_borders.json`), block-group areas (`site/data/shapes/<ST>.json`) | `a`, `b`, `km`, `area` | derived here from the outlines above | 2020 | derived from public-domain data |
+| Places `cb_2020_us_place_500k` (sha256 `0d177eb93798cfbc88cdcbafed401dc0a3e6d9b062f80a3d431d4f903a0fc0e4`) | `place`, `places` | https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_place_500k.zip | 2020; file of 2023-05-19 | Public domain: "Copyright protection is not available for any work of the United States Government (Title 17 U.S.C., Section 105)" (TIGER/Line 2020 technical documentation, 1.2) |
+| TIGER/Line 2020 AREAWATER, one zip per county (sha256 of all, in county order, `30e8044f01d12bdbc5b0b2a2d6568f1ca6e2587483e3d1632129e771a946a536`) | `water` | https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/tl_2020_<county FIPS>_areawater.zip (counties 21147 and 48287: the 2021 files, as the server refuses the 2020 ones) | 2020; files of 2021-02 | Public domain: "Copyright protection is not available for any work of the United States Government (Title 17 U.S.C., Section 105)" (TIGER/Line 2020 technical documentation, 1.2) |
+| Rivers and lakes (`site/data/layers/<ST>.json`) | `water` | Natural Earth 10m, https://github.com/nvkelso/natural-earth-vector at `ca96624a56` | commit of 2022-06-02 | "All versions of Natural Earth raster + vector map data found on this website are in the public domain." (`LICENSE.md`) |
+| Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `9e02f6a6b0238c4c856e34e7ff87801e33edf48431c732252c393fda92c202b8`) | `ridge` | U.S. Geological Survey, https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/Shape/WBD_<01..22>_HU2_Shape.zip | files of 2025-01 | "Data from The National Map is free and in the public domain." Requested credit: "Data available from U.S. Geological Survey, National Geospatial Program." ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) |
+| ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `1dbf52bede8af185ec487e193903e19332c9633cbb3da689afcc382fef7317ee`) | `flow` | U.S. Census Bureau, https://www2.census.gov/programs-surveys/demo/tables/metro-micro/2020/commuting-flows-2020/table1.xlsx | 2016-2020; file of 2023-06-30 | U.S. government work, public domain (17 U.S.C. 105). The table states no licence of its own |
+| Social Connectedness Index, US county pairs (`us_counties.csv`, sha256 `094dbc533aa5d371585db4b22478c9cd52a7464eb4319884c6e6d0110b85f504`) | `sci` | Meta, https://data.humdata.org/dataset/social-connectedness-index | resource of 2026-05-11 | "Public Domain / No restrictions (CC0)" (license id `other-pd-nr`, as the dataset's API record states) |
+| Commuting zones (`site/data/layers/<ST>.json`) | `cz` | C. S. Fowler (2024), "New Commuting Zone delineation for the U.S. using 2020 data", https://doi.org/10.17605/OSF.IO/J256U; file from https://github.com/csfowler/CommutingZones2020 at `90109bc2c9` | commit of 2024-08-08 | **Not clear.** The repository's `LICENSE` is GPL version 2; its README asks that use "be accompanied by citation of the accompanying paper"; the OSF record names no licence |
+| 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates from Dave's Redistricting / Redistricting Data Hub county totals on a VEST pattern carried by the ALARM Project (method in each state file, `meta`); https://github.com/dra2020/vtd_data, https://github.com/alarm-redist/census-2020 | 2024 election | CC BY-SA 4.0 (ALARM; DRA, which adds "YOU AGREE NOT TO SELL ANY OF THIS DATA UNDER ANY CIRCUMSTANCES"). VEST CC BY 4.0, as stated by DRA and ALARM; the VEST pages themselves were not reachable |
+| District of each block group today (`site/data/<ST>.json`) | `today` | https://github.com/jbeuckm/rednamyrreg at `0e52af2`, `docs/data/enacted.geojson` (from the Census 120th-Congress block equivalency file) | commit of 2026-10-27; map dates below | **No licence file in the repository.** The Census file it is made from is a U.S. government work |
+| Map names (`site/data/<ST>.json`) | the table below | https://github.com/rpivo/gerrymandering-map at `1ce47ff`, `data/sources/states.csv` | commit of 2026-11-06 | MIT License, Copyright (c) 2026 Ryan Pivovar |
 
 ## Notes
 
 * `place` holds incorporated places and census designated places. A town that the Census Bureau records only as a
   county subdivision (much of New England) is not a place here.
-* `water` is 1 when at least half of the shared border lies between block groups whose centre-to-centre line crosses a
-  river or lake, and for every water link. Natural Earth holds large rivers and lakes only.
+* `water` is 1 when at least half of the shared border lies between block groups with water between them, and for every
+  water link. Water between two block groups: their centre-to-centre line crosses a Natural Earth river or lake, or
+  runs at least 0.2 km over a TIGER/Line river, estuary or sea polygon. Narrow creeks do not count.
 * `ridge` is 1 when the two units lie mostly in different eight-digit watershed units. It follows the watershed of
   each unit, not the exact divide, and some watershed boundaries follow rivers or coasts rather than high ground.
 * `flow` is the commuting tie of the two units' counties, from 0 to 1: workers who live in one and work in the other,
   both directions, divided by the workers living in the county with fewer of them. 1 inside one county. It has no
   signal within a county. It is `null` where it could not be had: 184 edges, all between a
   Connecticut county and another county (the flows use Connecticut's planning regions, the units its old counties).
-* `sci` (social ties) is not in this build.
+* `sci` measures **friendships on Facebook (Meta) only, not all social ties**: people without an account, and ties kept
+  elsewhere, are not in it. It is the relative probability that two users of two counties are friends. Per edge it is 1
+  inside one county; else the logarithm of the index, from 0 at percentile 2 to 1 at percentile 98 of
+  neighbouring county pairs. It is `null` where the file has no value for the pair: 294 edges (Connecticut,
+  whose planning regions the file uses in place of the old counties, and some very small counties). The index is per
+  pair of users, so counties with many people score low against small neighbours.
+* The Northwestern Hawaiian Islands (no residents) are not drawn. The water links that join Alaska and Hawaii to the
+  rest come from `national_borders.json`; they make the graph one piece and are not real borders.
 * A unit can hold parts of more than one city or town after small units join; `place` is the one with most people.
 * People total 330,759,736: the 2020 count of the 50 states (the District of Columbia is not in the data).
 * Outlines are simplified (0.8 km) and rounded (0.1 km); islands under 1 km2 are not drawn.

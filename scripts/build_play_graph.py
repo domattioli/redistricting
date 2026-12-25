@@ -10,17 +10,20 @@ neighbour of the same state, county and district. Downloads go to the cache fold
 from __future__ import annotations
 
 import base64
+import csv
 import gzip
 import hashlib
 import heapq
 import io
 import json
 import math
+import os
 import struct
 import sys
 import time
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +51,20 @@ CAP = 12000  # a larger group is split
 AIM = 9000  # people aimed at in each part of a split group
 SMALL = 8000  # a smaller unit joins a neighbour ...
 MERGED_CAP = 14000  # ... if both together stay at or under this
+
+AREAWATER_URL = "https://www2.census.gov/geo/tiger/TIGER{0}/AREAWATER/tl_{0}_{1}_areawater.zip"
+AREAWATER_2021 = ("21147", "48287")  # the server refuses their 2020 files, so the 2021 ones are used
+CENPOP_URL = "https://www2.census.gov/geo/docs/reference/cenpop2020/blkgrp/CenPop2020_Mean_BG.txt"
+RETRIEVED = "2026-12-25"  # day the downloads were made and the licence pages read
+WIDE_WATER = ("H2051", "H2053", "H3010")  # TIGER feature classes: bay or estuary, sea, river
+MIN_WET_KM = 0.2  # a centre-to-centre line with this much of it on water crosses water
+SCI_PAGE = "https://data.humdata.org/dataset/social-connectedness-index"
+SCI_URL = ("https://data.humdata.org/dataset/e9988552-74e4-4ff4-943f-c782ac8bca87/resource/"
+           "97dc352f-c9c5-47d6-a6ef-88709e14006c/download/us_counties.csv")
+SCI_SHA256 = "094dbc533aa5d371585db4b22478c9cd52a7464eb4319884c6e6d0110b85f504"
+SCI_LOW, SCI_HIGH = 2, 98  # percentiles over neighbouring county pairs that map to 0 and 1
+NW_HAWAII_LON = -161.0  # west of this lie only the uninhabited Northwestern Hawaiian Islands: not drawn
+FAR_CENTRE = 50.0  # km, a unit centre further than this from its drawn outline is moved into it
 
 QUANTUM = 0.1  # km per integer step in shapes.json
 SIMPLIFY = 0.8  # km, tolerance of the coverage simplification
@@ -332,6 +349,58 @@ def water_crossings(names, state, own, xy, pairs) -> tuple[np.ndarray, list[floa
     return hit, residual
 
 
+def area_water(fips: list[str]) -> tuple[list, str]:
+    """River, estuary and sea polygons (longitude, latitude) of TIGER/Line AREAWATER, and the files' sha256."""
+    folder = cache_dir() / "areawater"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def fetch(code):
+        path = folder / f"{code}.zip"
+        for attempt in range(5):
+            if path.exists() and zipfile.is_zipfile(path):
+                return path
+            try:
+                with urllib.request.urlopen(AREAWATER_URL.format(2021 if code in AREAWATER_2021 else 2020, code), timeout=300) as r:
+                    data = r.read()
+                if not data.startswith(b"PK"):  # the server answers a burst with an HTML refusal, status 200
+                    raise OSError(f"not a zip: county {code}")
+                part = path.with_suffix(".part")
+                part.write_bytes(data)
+                os.replace(part, path)
+            except OSError:
+                if attempt == 4:
+                    raise
+                time.sleep(2 ** attempt)
+        if not (path.exists() and zipfile.is_zipfile(path)):
+            raise OSError(f"could not fetch {path.name}")
+        return path
+
+    with ThreadPoolExecutor(8) as pool:
+        paths = list(pool.map(fetch, sorted(fips)))
+    sha, polys = hashlib.sha256(), []
+    for path in paths:
+        sha.update(path.read_bytes())
+        with zipfile.ZipFile(path) as z:
+            kinds = read_dbf(zip_member(z, ".dbf"), ["MTFCC"])[0]
+            polys += [g for g, k in zip(read_shp(zip_member(z, ".shp")), kinds) if k in WIDE_WATER and not g.is_empty]
+    return polys, sha.hexdigest()
+
+
+def wide_water(polys: list, lon: np.ndarray, lat: np.ndarray, pairs: np.ndarray) -> np.ndarray:
+    """Which pairs have at least MIN_WET_KM of their centre-to-centre line on a river, estuary or the sea."""
+    ends = np.column_stack([lon, lat])
+    lines = shapely.linestrings(ends[pairs.ravel()], indices=np.repeat(np.arange(len(pairs)), 2))
+    polys = np.array(shapely.make_valid(np.array(polys, object)), object)
+    shapely.prepare(polys)
+    w, i = shapely.STRtree(lines).query(polys, predicate="intersects")
+    part = shapely.length(shapely.intersection(lines[i], polys[w])) / np.maximum(shapely.length(lines[i]), 1e-12)
+    a, b = ends[pairs[:, 0]], ends[pairs[:, 1]]
+    step = b - a
+    step[:, 0] *= np.cos(np.radians((a[:, 1] + b[:, 1]) / 2))
+    km = np.hypot(step[:, 0], step[:, 1]) * 111.2
+    return np.bincount(i, part, len(pairs)) * km >= MIN_WET_KM
+
+
 # ---------------------------------------------------------------- commuting
 
 
@@ -362,6 +431,28 @@ def tie(p: str, q: str, flows: dict, residents: dict) -> float | None:
     if p not in residents or q not in residents:  # Connecticut: the flows use planning regions, the units counties
         return None
     return min(1.0, (flows.get((p, q), 0) + flows.get((q, p), 0)) / min(residents[p], residents[q]))
+
+
+# ---------------------------------------------------------------- social ties
+
+
+def social_ties(pairs: list[tuple[str, str]]) -> list:
+    """Facebook friendship tie of each pair of counties on a 0..1 scale: 1 inside one county, else the log of the
+    scaled index between the SCI_LOW and SCI_HIGH percentiles of neighbouring county pairs; None if not in the file."""
+    path = _fetch(SCI_URL, cache_dir() / "facebook_sci_us_counties.csv", "sha256", SCI_SHA256)
+    wanted = {tuple(sorted(p)) for p in pairs if p[0] != p[1]}
+    found = {}
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            p = (row["user_region"], row["friend_region"])
+            if p in wanted:  # the file holds both directions with one value
+                found[p] = float(row["scaled_sci"])
+    keys = sorted(found)
+    logs = np.log([found[k] for k in keys])
+    low, high = np.percentile(logs, [SCI_LOW, SCI_HIGH])
+    scaled = dict(zip(keys, np.round(np.clip((logs - low) / (high - low), 0, 1), 2).tolist()))
+    out = [1 if p == q else scaled.get(tuple(sorted((p, q)))) for p, q in pairs]
+    return [None if v is None else int(v) if v in (0, 1) else v for v in out]
 
 
 # ---------------------------------------------------------------- outlines
@@ -405,6 +496,13 @@ def draw(geom, full) -> list[list[int]]:
 
 def compact(obj) -> str:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
+def write(path: Path, text: str) -> None:
+    """Write whole or not at all: others may be reading the file."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    os.replace(part, path)
 
 
 def main():
@@ -507,6 +605,9 @@ def main():
 
     # Edges between units.
     wet, frame_residual = water_crossings(names, state, own, xy, g.edges)
+    across = np.flatnonzero(label[g.edges[:, 0]] != label[g.edges[:, 1]])
+    water_polys, water_sha = area_water([c[0] for c in county_list])
+    wet[across] |= wide_water(water_polys, lon, lat, g.edges[across])
     wet = np.r_[wet, np.ones(len(g.water_links), bool)]
     ends = np.sort(label[links], axis=1)
     cross = ends[:, 0] != ends[:, 1]
@@ -524,6 +625,8 @@ def main():
     fips = [county_list[c][0] for c in ucounty.tolist()]
     flow = [tie(fips[p], fips[q], flows, residents) for p, q in pairs.tolist()]
     flow = [None if v is None else int(v) if v in (0, 1) else round(v, 3) for v in flow]
+
+    sci = social_ties([(fips[p], fips[q]) for p, q in pairs.tolist()])
 
     def tidy(v):
         return [int(t) if t == int(t) else float(t) for t in v]
@@ -555,6 +658,7 @@ def main():
         "water": ewater.tolist(),
         "ridge": ridge.tolist(),
         "flow": flow,
+        "sci": sci,
     }
 
     # Outlines: block-group polygons in the plane of national.json, dissolved, then simplified together.
@@ -569,11 +673,16 @@ def main():
         here = np.flatnonzero((state == i) & have)
         geoms = np.array([bg_geoms[row[geo]] for geo in geoid[here].tolist()], object)
         coords = shapely.get_coordinates(geoms)
+        if abbr == "HI":
+            geoms = shapely.intersection(geoms, shapely.box(NW_HAWAII_LON, -90, 0, 90))
+            coords = shapely.get_coordinates(geoms)
         flat[here] = shapely.set_coordinates(geoms, page_position(abbr, coords[:, 0], coords[:, 1], km_px))
+        here = here[~shapely.is_empty(flat[here])]
         d = shapely.distance(flat[here], shapely.points(xy[here]))
         inside_share.append((d < 0.05).sum())
         centre_miss.append(d)
     centre_miss = np.concatenate(centre_miss)
+    have &= ~np.array([f is not None and f.is_empty for f in flat])
     residual = {"units": int(have.sum()), "without_polygon": int((~have).sum()),
                 "inside_own_polygon": float(sum(inside_share) / have.sum()),
                 "p999_km": float(np.percentile(centre_miss, 99.9)), "max_km": float(centre_miss.max())}
@@ -584,9 +693,18 @@ def main():
         by_unit[label[i]].append(flat[i])
     full = np.empty(n, object)
     for u, geoms in enumerate(by_unit):
+        if not geoms and any(flat[i] is not None for i in np.flatnonzero(label == u)):
+            # All of it was clipped away (the uninhabited islands): put its centre on a neighbour, off no page.
+            other = pairs[(pairs == u).any(1)].ravel()
+            near = other[other != u][0]
+            us["x"][u], us["y"][u] = us["x"][near], us["y"][near]
+            ux[u], uy[u] = us["x"][u], us["y"][u]
         if not geoms:  # water only, no polygon: a small square at its centre
             geoms = [shapely.box(ux[u] - 0.2, uy[u] - 0.2, ux[u] + 0.2, uy[u] + 0.2)]
         full[u] = shapely.union_all(geoms)
+        if shapely.distance(full[u], shapely.Point(ux[u], uy[u])) > FAR_CENTRE:
+            inner = shapely.point_on_surface(full[u])
+            us["x"][u], us["y"][u] = tidy(np.round([inner.x, inner.y]))
     simple = shapely.coverage_simplify(full, SIMPLIFY)
 
     state_rings = []
@@ -611,7 +729,7 @@ def main():
     texts = {"us.json": compact(us), "shapes.json": compact(shapes)}
     sizes = {}
     for name, text in texts.items():
-        (OUT / name).write_text(text, encoding="utf-8")
+        write(OUT / name, text)
         sizes[name] = (len(text.encode()), len(gzip.compress(text.encode(), 9)))
 
     # ------------------------------------------------------------ checks
@@ -627,7 +745,7 @@ def main():
         "pop_is_apportionment_2020_base_minus_DC": int(upop.sum()) == 331449281 - dc,
         "pop_max": int(upop.max()), "pop_median": int(np.median(upop)), "units_over_cap": int((upop > MERGED_CAP).sum()),
         "water_edges": int(ewater.sum()), "ridge_edges": int(ridge.sum()),
-        "flow_missing": sum(v is None for v in flow), "water_link_edges": int((km == 0).sum()),
+        "flow_missing": sum(v is None for v in flow), "sci_missing": sum(v is None for v in sci), "water_link_edges": int((km == 0).sum()),
         "disconnected_units": broken, "graph_pieces": int(whole),
         "layer_frame_fit_rms_km_max": round(max(frame_residual), 2),
         "bytes_gzip": sizes,
@@ -637,37 +755,50 @@ def main():
     sha = hashlib.sha256()
     for f in sorted((cache_dir() / "wbd_hu8").iterdir()):
         sha.update(f.read_bytes())
-    (OUT / "SOURCES.md").write_text(f"""# Sources of the playground data
+    census = ("Public domain: \"Copyright protection is not available for any work of the United States Government "
+              "(Title 17 U.S.C., Section 105)\" (TIGER/Line 2020 technical documentation, 1.2)")
+    write(OUT / "SOURCES.md", f"""# Sources of the playground data
 
-Built by `scripts/build_play_graph.py` on {time.strftime('%Y-%m-%d', time.gmtime())}.
+Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on {RETRIEVED}.
+"Data date" is the vintage, or the file date the server reports, or the date of the pinned commit.
 
-| Input | Used for | Source | Licence |
-| --- | --- | --- | --- |
-| 2020 block groups: people, centres (`site/data/national.json`) | `pop`, `x`, `y` | U.S. Census Bureau, 2020 Centers of Population | public domain |
-| Block-group outlines `cb_2020_us_bg_500k` (sha256 `{borders.BOUNDARY_SHA256}`) | `shapes.json` | {borders.BOUNDARY_URL} | public domain |
-| Shared borders and water links (`site/data/national_borders.json`) | `a`, `b`, `km` | derived from the outlines above | public domain |
-| Places `cb_2020_us_place_500k` (sha256 `{PLACE_SHA256}`) | `place`, `places` | {PLACE_URL} | public domain |
-| Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `{sha.hexdigest()}`) | `ridge` | U.S. Geological Survey, {WBD_URL.format(1).replace('_01_', '_<01..22>_')} | public domain (USGS asks for the credit "U.S. Geological Survey") |
-| ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `{flow_sha}`) | `flow` | U.S. Census Bureau, {FLOW_URL} | public domain (U.S. government work) |
-| Block-group areas (`site/data/shapes/<ST>.json`) | `area` | derived from the outlines above | public domain |
-| Rivers and lakes (`site/data/layers/<ST>.json`) | `water` | Natural Earth 10m, nvkelso/natural-earth-vector@ca96624a56 | public domain |
-| Commuting zones (`site/data/layers/<ST>.json`) | `cz` | Fowler 2024, csfowler/CommutingZones2020@90109bc2c9 | see that repository |
-| 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates; method in each state file, `meta` | CC BY-SA 4.0 (ALARM, DRA); VEST CC BY 4.0 |
-| District of each block group today (`site/data/<ST>.json`) | `today` | per state, below | see each source |
+| Input | Used for | Source | Data date | Licence |
+| --- | --- | --- | --- | --- |
+| 2020 centres of population of block groups (`site/data/national.json`) | `pop`, `x`, `y` | U.S. Census Bureau, {CENPOP_URL} | 2020; file of 2021-11-16 | {census} |
+| Block-group outlines `cb_2020_us_bg_500k` (sha256 `{borders.BOUNDARY_SHA256}`) | `shapes.json` | {borders.BOUNDARY_URL} | 2020; file of 2023-05-19 | {census} |
+| Shared borders and water links (`site/data/national_borders.json`), block-group areas (`site/data/shapes/<ST>.json`) | `a`, `b`, `km`, `area` | derived here from the outlines above | 2020 | derived from public-domain data |
+| Places `cb_2020_us_place_500k` (sha256 `{PLACE_SHA256}`) | `place`, `places` | {PLACE_URL} | 2020; file of 2023-05-19 | {census} |
+| TIGER/Line 2020 AREAWATER, one zip per county (sha256 of all, in county order, `{water_sha}`) | `water` | {AREAWATER_URL.format(2020, '<county FIPS>')} (counties {' and '.join(AREAWATER_2021)}: the 2021 files, as the server refuses the 2020 ones) | 2020; files of 2021-02 | {census} |
+| Rivers and lakes (`site/data/layers/<ST>.json`) | `water` | Natural Earth 10m, https://github.com/nvkelso/natural-earth-vector at `ca96624a56` | commit of 2022-06-02 | "All versions of Natural Earth raster + vector map data found on this website are in the public domain." (`LICENSE.md`) |
+| Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `{sha.hexdigest()}`) | `ridge` | U.S. Geological Survey, {WBD_URL.format(1).replace('_01_', '_<01..22>_')} | files of 2025-01 | "Data from The National Map is free and in the public domain." Requested credit: "Data available from U.S. Geological Survey, National Geospatial Program." ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) |
+| ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `{flow_sha}`) | `flow` | U.S. Census Bureau, {FLOW_URL} | 2016-2020; file of 2023-06-30 | U.S. government work, public domain (17 U.S.C. 105). The table states no licence of its own |
+| Social Connectedness Index, US county pairs (`us_counties.csv`, sha256 `{SCI_SHA256}`) | `sci` | Meta, {SCI_PAGE} | resource of 2026-05-11 | "Public Domain / No restrictions (CC0)" (license id `other-pd-nr`, as the dataset's API record states) |
+| Commuting zones (`site/data/layers/<ST>.json`) | `cz` | C. S. Fowler (2024), "New Commuting Zone delineation for the U.S. using 2020 data", https://doi.org/10.17605/OSF.IO/J256U; file from https://github.com/csfowler/CommutingZones2020 at `90109bc2c9` | commit of 2024-08-08 | **Not clear.** The repository's `LICENSE` is GPL version 2; its README asks that use "be accompanied by citation of the accompanying paper"; the OSF record names no licence |
+| 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates from Dave's Redistricting / Redistricting Data Hub county totals on a VEST pattern carried by the ALARM Project (method in each state file, `meta`); https://github.com/dra2020/vtd_data, https://github.com/alarm-redist/census-2020 | 2024 election | CC BY-SA 4.0 (ALARM; DRA, which adds "YOU AGREE NOT TO SELL ANY OF THIS DATA UNDER ANY CIRCUMSTANCES"). VEST CC BY 4.0, as stated by DRA and ALARM; the VEST pages themselves were not reachable |
+| District of each block group today (`site/data/<ST>.json`) | `today` | https://github.com/jbeuckm/rednamyrreg at `0e52af2`, `docs/data/enacted.geojson` (from the Census 120th-Congress block equivalency file) | commit of 2026-10-27; map dates below | **No licence file in the repository.** The Census file it is made from is a U.S. government work |
+| Map names (`site/data/<ST>.json`) | the table below | https://github.com/rpivo/gerrymandering-map at `1ce47ff`, `data/sources/states.csv` | commit of 2026-11-06 | MIT License, Copyright (c) 2026 Ryan Pivovar |
 
 ## Notes
 
 * `place` holds incorporated places and census designated places. A town that the Census Bureau records only as a
   county subdivision (much of New England) is not a place here.
-* `water` is 1 when at least half of the shared border lies between block groups whose centre-to-centre line crosses a
-  river or lake, and for every water link. Natural Earth holds large rivers and lakes only.
+* `water` is 1 when at least half of the shared border lies between block groups with water between them, and for every
+  water link. Water between two block groups: their centre-to-centre line crosses a Natural Earth river or lake, or
+  runs at least {MIN_WET_KM} km over a TIGER/Line river, estuary or sea polygon. Narrow creeks do not count.
 * `ridge` is 1 when the two units lie mostly in different eight-digit watershed units. It follows the watershed of
   each unit, not the exact divide, and some watershed boundaries follow rivers or coasts rather than high ground.
 * `flow` is the commuting tie of the two units' counties, from 0 to 1: workers who live in one and work in the other,
   both directions, divided by the workers living in the county with fewer of them. 1 inside one county. It has no
   signal within a county. It is `null` where it could not be had: {sum(v is None for v in flow):,} edges, all between a
   Connecticut county and another county (the flows use Connecticut's planning regions, the units its old counties).
-* `sci` (social ties) is not in this build.
+* `sci` measures **friendships on Facebook (Meta) only, not all social ties**: people without an account, and ties kept
+  elsewhere, are not in it. It is the relative probability that two users of two counties are friends. Per edge it is 1
+  inside one county; else the logarithm of the index, from 0 at percentile {SCI_LOW} to 1 at percentile {SCI_HIGH} of
+  neighbouring county pairs. It is `null` where the file has no value for the pair: {sum(v is None for v in sci):,} edges (Connecticut,
+  whose planning regions the file uses in place of the old counties, and some very small counties). The index is per
+  pair of users, so counties with many people score low against small neighbours.
+* The Northwestern Hawaiian Islands (no residents) are not drawn. The water links that join Alaska and Hawaii to the
+  rest come from `national_borders.json`; they make the graph one piece and are not real borders.
 * A unit can hold parts of more than one city or town after small units join; `place` is the one with most people.
 * People total {int(upop.sum()):,}: the 2020 count of the 50 states (the District of Columbia is not in the data).
 * Outlines are simplified ({SIMPLIFY} km) and rounded ({QUANTUM} km); islands under {MIN_RING:g} km2 are not drawn.
@@ -678,7 +809,7 @@ Built by `scripts/build_play_graph.py` on {time.strftime('%Y-%m-%d', time.gmtime
 
 | State | Map | As of | Source |
 | --- | --- | --- | --- |
-""" + "\n".join(current_src) + "\n", encoding="utf-8")
+""" + "\n".join(current_src) + "\n")
 
 
 if __name__ == "__main__":
