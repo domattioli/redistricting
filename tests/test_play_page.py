@@ -46,7 +46,7 @@ def test_opens_with_a_map_the_goal_and_the_main_button_in_view(play, size):
     assert 0 <= int(page.inner_text("#score")) <= 100
     assert page.locator("#go").bounding_box()["y"] + 44 <= page.viewport_size["height"]
     assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
-    small = page.evaluate("""() => Array.from(document.querySelectorAll('button, select, input, summary'))
+    small = page.evaluate("""() => Array.from(document.querySelectorAll('button, select, input:not([type=radio]), #algos label, summary'))
         .filter(e => e.offsetParent && !e.disabled).map(e => [e.id || e.textContent, e.getBoundingClientRect().height])
         .filter(p => p[1] < 43.5)""")
     assert small == []
@@ -56,11 +56,50 @@ def test_opens_with_a_map_the_goal_and_the_main_button_in_view(play, size):
 def test_only_rules_with_data_are_offered(play):
     page = play()
     fields = json.loads((SITE / "data" / "play" / "us.json").read_text())
-    need = {"state": "state", "county": "county", "city": "place", "water": "water", "ridge": "ridge",
-            "commute": "cz", "social": "flow"}
+    need = [("state", "state"), ("county", "county"), ("city", "place"), ("water", "water"), ("ridge", "ridge"),
+            ("commute", "cz"), ("social", "sci"), ("flow", "flow")]
     offered = page.eval_on_selector_all("#chips button", "all => all.map(b => b.dataset.rule)")
-    ties = page.evaluate("!!(graph().sci || graph().flow)")
-    assert offered == [rule for rule, field in need.items() if field in fields and (rule != "social" or ties)]
+    assert offered == [rule for rule, field in need if field in fields]
+
+
+def test_friendships_and_commuting_ties_are_separate_controls(play):
+    page = play()
+    assert "not all social ties" in page.inner_text('#chips [data-rule="social"]')
+    assert "who works where" in page.inner_text('#chips [data-rule="flow"]')
+    maps = [labels(page)]
+    for rule in ("social", "flow"):
+        page.click(f'#chips [data-rule="{rule}"]')
+        settle(page)
+        fragment = page.evaluate("location.hash")
+        assert f"{rule}:100" in fragment
+        checked(page, 50)
+        maps.append(labels(page))
+        again = play(fragment)
+        assert labels(again) == maps[-1]
+        assert again.get_attribute(f'#chips [data-rule="{rule}"]', "aria-pressed") == "true"
+        page.click(f'#chips [data-rule="{rule}"]')
+        settle(page)
+    assert maps[0] != maps[1] != maps[2]
+
+
+def test_what_is_on_is_said_and_every_method_draws(play):
+    page = play()
+    assert page.inner_text("#onLine") == "On: round shapes"
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    assert page.inner_text("#onLine") == "On: Counties, round shapes"
+    assert page.locator("#algos small").count() == 7
+    for method in ["power", "short", "counties", "straight", "mesh", "anneal", "bisect"]:
+        page.check(f'#algos input[value="{method}"]')
+        settle(page)
+        checked(page, 50)
+
+
+def test_the_map_is_compared_with_today(play):
+    page = play()
+    page.click("#versus summary")
+    page.wait_for_function("document.querySelectorAll('#vsBody tr').length === 6")
+    assert "435" in page.inner_text("#vsBody")
 
 
 def test_switching_a_rule_changes_the_map_and_undo_brings_it_back(play):

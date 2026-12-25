@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
 const site = path.join(__dirname, '..', 'site');
 const Engine = require(path.join(site, 'play', 'engine.js'));
 const us = JSON.parse(fs.readFileSync(path.join(site, 'data', 'play', 'us.json'), 'utf8'));
-const WKEYS = ['state', 'county', 'city', 'water', 'ridge', 'commute', 'social', 'compact', 'today'];
+const WKEYS = ['state', 'county', 'city', 'water', 'ridge', 'commute', 'social', 'flow', 'compact', 'today'];
 
 const STARTS = [50, 435].map(k => ({ k, algorithm: 'bisect', weights: { compact: 0.5 }, size: 0, tolerance: 0.02, seed: 0, stateOnly: -1 }));
 

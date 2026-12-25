@@ -11,7 +11,7 @@
 :root[data-theme="light"] { color-scheme:light; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.4; }
 header { display:flex; justify-content:space-between; gap:4px 12px; align-items:center; padding:2px 12px; }
 #theme, header .site-back { flex:none; }
 header h1 { flex:1 0 auto; white-space:nowrap; margin:0; font-size:clamp(19px,2.6vw,28px); }
@@ -20,7 +20,9 @@ button { cursor:pointer; }
 button:disabled { opacity:.45; cursor:default; }
 button.main { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; font-size:17px; }
 button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
-button[aria-pressed="true"].chip::before { content:"\2713\00a0"; }
+button.chip::before { content:"+\00a0"; opacity:.6; }
+button[aria-pressed="true"].chip::before { content:"\2713\00a0"; opacity:1; }
+#onLine { margin:0 0 6px; font-weight:700; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .wrap { display:grid; grid-template-columns:minmax(0,1fr) 370px; grid-template-areas:"goal goal" "map panel" "below panel"; grid-template-rows:auto auto 1fr; gap:8px 14px; padding:4px 12px 20px; align-items:start; }
 #goalBar { grid-area:goal; display:flex; gap:10px; align-items:center; background:var(--panel); border:1px solid var(--rule); border-radius:10px; padding:6px 10px; }
@@ -28,7 +30,7 @@ button[aria-pressed="true"].chip::before { content:"\2713\00a0"; }
 #goal { display:block; font-weight:700; line-height:1.25; }
 #goalSub { display:block; font-size:13.5px; color:var(--ink-2); }
 #scoreBox { text-align:center; min-width:74px; position:relative; }
-#score { display:block; text-align:center; font:700 34px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+#score { display:block; text-align:center; font-size:34px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
 #scoreBox small { color:var(--ink-2); font-size:12.5px; white-space:nowrap; }
 .pop #score { animation:pop .7s ease-out; }
 @keyframes pop { 30% { transform:scale(1.35); color:var(--accent); } }
@@ -52,6 +54,10 @@ button[aria-pressed="true"].chip::before { content:"\2713\00a0"; }
 #panel { grid-area:panel; min-width:0; }
 .card { background:var(--panel); border:1px solid var(--rule); border-radius:10px; padding:8px 10px; margin-bottom:8px; }
 .card h2 { font-size:15px; margin:0 0 4px; }
+fieldset.card { border:1px solid var(--rule); margin-left:0; margin-right:0; min-width:0; }
+#algos label { display:flex; gap:8px; align-items:flex-start; min-height:44px; padding:4px 0; cursor:pointer; }
+#algos input { width:20px; height:20px; margin:2px 0 0; accent-color:var(--accent); flex:none; }
+#algos small { display:block; color:var(--ink-2); font-size:13.5px; }
 .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .soft { color:var(--ink-2); font-size:13.5px; }
 #below a { color:var(--accent); display:inline-block; min-height:44px; padding:11px 0; }
@@ -117,6 +123,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
   <section id="panel" aria-label="Controls">
     <div class="card">
       <h2 id="wholeH">Keep whole</h2>
+      <p id="onLine" role="status"></p>
       <div class="row" id="chips" role="group" aria-labelledby="wholeH"></div>
     </div>
     <div class="card">
@@ -127,6 +134,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
       <div class="slide"><label for="k">How many</label><input type="range" id="k" min="0" max="1000" step="1"><output id="kOut" for="k"></output></div>
       <div class="row"><span>Equal</span><span class="seg" role="group" aria-label="What is equal"><button type="button" data-size="0">People</button><button type="button" data-size="1">Land</button></span></div>
     </div>
+    <fieldset class="card" id="algos"><legend><b>How the map is drawn</b></legend></fieldset>
     <div class="card">
       <div class="slide"><label for="compact">Round shapes</label><input type="range" id="compact" min="0" max="100" step="5"><output id="compactOut" for="compact"></output></div>
       <div class="slide"><label for="today">Close to today</label><input type="range" id="today" min="0" max="100" step="5"><output id="todayOut" for="today"></output></div>
@@ -135,13 +143,12 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     </div>
     <div class="card">
       <label for="find"><b>Find my town</b></label>
-      <input type="search" id="find" class="wide" list="names" placeholder="Town or county, e.g. Dayton, OH" autocomplete="off" disabled>
+      <input type="search" id="find" class="wide" list="names" placeholder="Town, county or state, e.g. Dayton, OH" autocomplete="off" disabled>
       <datalist id="names"></datalist><p class="soft" id="findOut" role="status"></p>
     </div>
     <div class="card">
       <div class="row"><label for="area">Area</label><select id="area" disabled style="flex:1"></select></div>
       <div class="row" style="margin-top:6px"><label for="ch">Game</label><select id="ch" style="flex:1"></select></div>
-      <div class="row" style="margin-top:6px"><label for="algo">Method</label><select id="algo" style="flex:1"></select></div>
       <details id="strengthFold"><summary>Strength of each rule</summary><div id="strength"></div><p class="soft" id="noStrength">Switch a rule on to set how hard it pulls.</p></details>
     </div>
     <div class="row">
@@ -157,6 +164,10 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
       <span><i></i>piece border</span><span><i class="st"></i>state line</span><span>Thick outline: the piece you tapped</span><span>Pin: your town</span><span>Numbers name the pieces. Colors only tell neighbors apart.</span>
     </div>
     <p><b>A high score does not mean a good map.</b> It only counts the few things in the goal.</p>
+    <details class="card" id="versus"><summary>Compare this map with today</summary>
+      <table><thead><tr><th scope="col">Measure</th><th scope="col">This map</th><th scope="col">Today</th></tr></thead><tbody id="vsBody"></tbody></table>
+      <p class="soft">Today&rsquo;s map is rebuilt from small census areas, so it is close to the official one but not exact.</p>
+    </details>
     <details class="card" id="how"><summary>How the score works</summary><div id="howBody"></div></details>
     <details class="card" id="votes"><summary>Presidential vote by piece</summary>
       <p id="vOut" role="status"></p><p id="vToday"></p><div class="scroll"><table id="vTable" hidden><thead><tr><th scope="col">Piece</th><th scope="col">Democrat</th><th scope="col">Republican</th></tr></thead><tbody></tbody></table></div>
@@ -168,6 +179,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
         <li>People, outlines, towns: U.S. Census Bureau (public domain).</li>
         <li>Watersheds: U.S. Geological Survey. Rivers and lakes: Natural Earth (public domain).</li>
         <li>Commuting zones: Fowler 2024. Commuting ties: U.S. Census Bureau.</li>
+        <li id="sciSource" hidden>Facebook friendships: Meta Social Connectedness Index (CC0).</li>
         <li>Presidential vote estimates: ALARM and DRA (CC BY-SA 4.0), VEST (CC BY 4.0).</li>
         <li>Today&rsquo;s districts: rebuilt per block group from the state sources listed in the full table.</li>
       </ul>
@@ -182,9 +194,16 @@ const $ = id => document.getElementById(id);
 const RULES = [ // key in opt.weights, label, field of us.json that must exist
   ['state', 'State lines', 'state'], ['county', 'Counties', 'county'], ['city', 'Cities', 'place'],
   ['water', 'Rivers & lakes', 'water'], ['ridge', 'Ridges', 'ridge'], ['commute', 'Commuting areas', 'cz'],
-  ['social', 'Commuting ties (who works where)', 'flow']];
+  ['social', 'Facebook friendships (not all social ties)', 'sci'], ['flow', 'Commuting ties (who works where)', 'flow']];
 const WKEYS = RULES.map(r => r[0]).concat(['compact', 'today']);
-const ALGOS = [['bisect', 'Split in halves'], ['power', 'Center points'], ['short', 'Short borders'], ['counties', 'Counties first'], ['straight', 'Straight cuts'], ['mesh', 'Mesh walk'], ['anneal', 'Join and re-cut (state solver)']];
+const ALGOS = [
+  ['bisect', 'Split in halves', 'Cuts the country in two, then each half again.'],
+  ['power', 'Center points', 'Drops a point per piece; each place joins a near one.'],
+  ['short', 'Short borders', 'Joins neighbors so that the borders stay short.'],
+  ['counties', 'Counties first', 'Straight cuts that hold on to whole counties.'],
+  ['straight', 'Straight cuts', 'Cuts only north to south or east to west.'],
+  ['mesh', 'Mesh walk', 'Walks a square mesh end to end and cuts the walk into equal lengths.'],
+  ['anneal', 'Join and re-cut', 'Joins two neighbor pieces and cuts them again, many times. Slower.']];
 // Colors that stay apart with the common kinds of color blindness (Okabe and Ito).
 const PAL = ['#56b4e9', '#e69f00', '#009e73', '#f0e442', '#0072b2', '#cc79a7', '#d55e00'];
 const DEFAULTS = () => ({ ch: 'county', k: 50, w: { compact: .5 }, size: 0, algo: 'bisect', seed: 0, area: '' });
@@ -380,6 +399,7 @@ function paintFor(labels, k) {
   const order = Array.from({ length: k }, (_, i) => i).filter(i => at[i]).sort((a, b) => room(b) - room(a));
   return paint = { labels, fills, rest, border, coast, at, order };
 }
+const face = () => getComputedStyle(document.body).fontFamily;
 function draw() { if (!drawing) drawing = requestAnimationFrame(render); }
 function render() {
   if (drawing) cancelAnimationFrame(drawing);
@@ -415,7 +435,7 @@ function render() {
   // Numbers, biggest pieces first, none on top of another.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const size = W < 500 ? 11 : 12.5;
-  ctx.font = '700 ' + size + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#101418';
+  ctx.font = '700 ' + size + 'px ' + face(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#101418';
   const taken = [];
   for (const i of P.order) {
     const [x, y] = toScreen(P.at[i][0], P.at[i][1]);
@@ -455,7 +475,7 @@ function show(result) {
   if (result.done) busy(1);
   if (selected >= result.k) selected = -1;
   draw();
-  if (result.done) { report(); facts(); votes(); }
+  if (result.done) { report(); facts(); votes(); versus(); }
 }
 function onWorker(ev) {
   const m = ev.data;
@@ -579,6 +599,17 @@ function facts() {
   z.textContent = 'Draw only ' + stateByAbbr(st[0])[1];
   z.onclick = () => enterState(US.states.findIndex(s => s[0] === st[0]));
 }
+function versus() {
+  if (!$('versus').open || !US || !shown || !shown.done || !todayLabels) return;
+  const a = shown.stats, b = PlayEngine.stats(graph(), todayLabels, seatsHere(), { size: S.size });
+  const rows = [['Pieces', () => shown.k, () => seatsHere()], ['Counties cut', s => s.counties_split], ['Cities cut', s => s.cities_split],
+    ['Worst piece off an equal share', s => pct(s.max_dev)], ['Roundness', s => Math.round(s.compactness * 100) + '%'], ['Pieces crossing a state line', s => s.states_crossed]];
+  $('vsBody').replaceChildren(...rows.map(([name, mine, theirs]) => {
+    const tr = document.createElement('tr');
+    tr.append(el('td', name), el('td', mine(a)), el('td', (theirs || mine)(b)));
+    return tr;
+  }));
+}
 function votes() {
   if (!$('votes').open || !US || !shown || !shown.done) return;
   if (!US.votes_d || !US.votes_r) { $('vOut').textContent = 'This data has no vote counts.'; return; }
@@ -596,7 +627,7 @@ function votes() {
   }
   $('vTable').hidden = false; $('vTable').tBodies[0].replaceChildren(...rows);
 }
-let NAMES = null;
+let NAMES = null, found = '';
 function names() {
   if (NAMES) return NAMES;
   const at = new Map();
@@ -612,6 +643,7 @@ function names() {
     if (US.place && US.place[u] >= 0) add(US.places[US.place[u]] + ', ' + st, u);
     if (US.county) add(US.counties[US.county[u]][1] + ' County, ' + st, u);
   }
+  for (let u = 0; u < US.n; u++) add(US.states[US.state[u]][1] + ' (state)', u);
   return NAMES = Array.from(at, ([label, t]) => ({ label, low: label.toLowerCase(), x: t[0] / t[2], y: t[1] / t[2], unit: t[3], people: t[2] })).sort((a, b) => b.people - a.people);
 }
 function suggest() {
@@ -621,9 +653,11 @@ function suggest() {
 }
 function findTown() {
   const q = $('find').value.trim().toLowerCase();
+  if (q === found) return;
+  found = q;
   if (!q) { pin = null; $('findOut').textContent = ''; draw(); return; }
   const hit = names().find(n => n.low === q) || names().find(n => n.low.startsWith(q));
-  if (!hit) { $('findOut').textContent = 'No town or county by that name. Some New England towns are only listed by county.'; return; }
+  if (!hit) { $('findOut').textContent = 'Not found. ZIP codes do not work, and some New England towns are only listed by county.'; return; }
   pin = [hit.x, hit.y];
   const l = shown ? shown.labels[hit.unit] : -1;
   selected = l;
@@ -642,12 +676,15 @@ function controls() {
   for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', +b.dataset.k === S.k);
   for (const b of document.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', +b.dataset.size === S.size);
   for (const n of ['compact', 'today']) { const v = Math.round((S.w[n] || 0) * 100); $(n).value = v; $(n + 'Out').textContent = v ? v + '%' : 'off'; }
-  $('algo').value = S.algo; $('ch').value = S.ch; $('area').value = S.area;
+  for (const i of $('algos').querySelectorAll('input')) i.checked = i.value === S.algo;
+  $('ch').value = S.ch; $('area').value = S.area;
   if (US) {
     $('todayHint').hidden = !(S.w.today && S.k !== seatsHere());
     $('todayHint').textContent = 'Today’s map has ' + seatsHere() + ' districts here, so this only works with ' + seatsHere() + ' pieces.';
   }
-  const on = RULES.filter(r => S.w[r[0]] > 0);
+  const on = US ? offeredRules().filter(r => S.w[r[0]] > 0) : [];
+  const said = on.map(r => r[1]).concat(S.w.compact ? ['round shapes'] : [], S.w.today ? ['close to today'] : []);
+  $('onLine').textContent = 'On: ' + (said.join(', ') || 'nothing but equal size and pieces in one part');
   $('noStrength').hidden = on.length > 0;
   $('strength').replaceChildren(...on.map(([key, label]) => {
     const row = el('div', '', 'slide'), input = document.createElement('input'), out = el('output', Math.round(S.w[key] * 100) + '%'), lab = el('label', label);
@@ -672,8 +709,8 @@ function apply(next) {
 }
 // After a change the map must be where the eye is.
 function showMap() {
-  const r = $('stage').getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
-  if (seen < r.height * .6) $('goalBar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const r = $('stage').getBoundingClientRect();
+  if (r.top < 0 || r.bottom > innerHeight) $('goalBar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 /* Every change goes in the browser's history, so Back and Undo are the same thing. */
 function change(edit) {
@@ -788,7 +825,7 @@ function savePicture() {
   const c = out.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, out.width, out.height);
   c.drawImage(canvas, 0, 0);
-  c.fillStyle = '#101418'; c.font = 13 * dpr + 'px system-ui,sans-serif';
+  c.fillStyle = '#101418'; c.font = 13 * dpr + 'px ' + face();
   const on = WKEYS.filter(n => S.w[n]).map(n => (RULES.find(r => r[0] === n) || [n, n === 'compact' ? 'round shapes' : 'close to today'])[1].toLowerCase());
   c.fillText(S.k + ' pieces' + (S.area ? ' of ' + S.area : ' of the US') + ' · ' + (on.join(', ') || 'no rules'), 8 * dpr, canvas.height + 22 * dpr, out.width - 16 * dpr);
   c.fillText((/^\d+$/.test($('score').textContent) ? 'Score ' + $('score').textContent + '. ' : '') + 'A high score does not mean a good map.', 8 * dpr, canvas.height + 46 * dpr, out.width - 16 * dpr);
@@ -800,7 +837,11 @@ function savePicture() {
 }
 
 function wire() {
-  for (const [id, label] of ALGOS) $('algo').add(new Option(label, id));
+  for (const [id, label, line] of ALGOS) {
+    const lab = document.createElement('label'), input = document.createElement('input'), text = el('span', label);
+    input.type = 'radio'; input.name = 'algo'; input.value = id; input.onchange = () => change(() => S.algo = id);
+    text.append(el('small', line)); lab.append(input, text); $('algos').append(lab);
+  }
   for (const id of Object.keys(CHALLENGES)) $('ch').add(new Option(id === 'daily' ? 'Daily puzzle' : CHALLENGES[id].name, id));
   $('theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', r.dataset.theme); } catch (e) { /* private window */ } draw(); };
   $('k').oninput = () => $('kOut').textContent = sliderToK(+$('k').value);
@@ -813,7 +854,6 @@ function wire() {
     $(n).oninput = () => $(n + 'Out').textContent = +$(n).value ? $(n).value + '%' : 'off';
     $(n).onchange = () => change(() => { if (+$(n).value) S.w[n] = $(n).value / 100; else delete S.w[n]; });
   }
-  $('algo').onchange = () => change(() => S.algo = $('algo').value);
   $('ch').onchange = () => change(() => {
     S.ch = $('ch').value;
     if (S.ch === 'daily') { S.date = today_(); S.seed = 0; S.w = { compact: .5 }; S.algo = 'bisect'; } else delete S.date;
@@ -825,7 +865,7 @@ function wire() {
     else change(() => S.seed++);
   };
   $('undo').onclick = () => history.back();
-  $('reset').onclick = () => { pin = null; selected = -1; $('find').value = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
+  $('reset').onclick = () => { pin = null; selected = -1; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
   $('share').onclick = share;
   $('save').onclick = savePicture;
   $('zin').onclick = () => zoomAt(1.5);
@@ -835,14 +875,17 @@ function wire() {
   $('find').oninput = () => { suggest(); if (names().some(n => n.label === $('find').value)) findTown(); };
   $('find').onchange = findTown;
   $('votes').addEventListener('toggle', () => { votes(); facts(); });
+  $('versus').addEventListener('toggle', versus);
   window.addEventListener('popstate', () => apply(decode(location.hash)));
   new ResizeObserver(resize).observe($('stage'));
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', draw);
   gestures();
 }
 
+const offeredRules = () => RULES.filter(r => Array.isArray(US[r[2]]));
 function chips() {
-  $('chips').replaceChildren(...RULES.filter(r => Array.isArray(US[r[2]]) && (r[0] !== 'social' || !!(graph().sci || graph().flow))).map(([key, label]) => {
+  $('sciSource').hidden = !Array.isArray(US.sci);
+  $('chips').replaceChildren(...offeredRules().map(([key, label]) => {
     const b = el('button', label, 'chip');
     b.type = 'button'; b.dataset.rule = key;
     b.onclick = () => change(() => { if (S.w[key]) delete S.w[key]; else S.w[key] = 1; });
