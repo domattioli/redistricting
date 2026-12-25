@@ -85,3 +85,10 @@ test('odd means the most ragged tenth, one at least', () => {
   assert.strictEqual(smooth.filter(v => v <= V.oddLine(smooth)).length, 5);
   assert.strictEqual([.3, .2].filter(v => v <= V.oddLine([.3, .2])).length, 1);
 });
+
+test('the page asks for its scripts by version, so a browser never mixes old and new files', () => {
+  const { page, stamped } = require('../scripts/stamp_play_files.js');
+  const html = fs.readFileSync(page, 'utf8');
+  assert.strictEqual(html.match(/<script src="(engine|view)\.js\?v=[0-9a-f]{10}"/g).length, 2);
+  assert.strictEqual(html, stamped(html), 'a script changed: run node scripts/stamp_play_files.js');
+});
