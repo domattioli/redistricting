@@ -3,7 +3,7 @@
 Serves site/ under the SUBPATH /projects/redistricting/ (any request outside that prefix is a 404, so a leading-slash URL
 or a ../ escape in a page fails the test) and a second, CORS-enabled data-only server on another port.
 Checks, with zero console errors and zero 4xx/failed requests:
-  subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; mesh.
+  subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; mesh; compare.
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
 --shots also renews the pictures in docs/img and site/img.
@@ -173,7 +173,7 @@ def main():
         check(any(u.endswith("/data/borderless.json") for u in pg.reqs) and not pg.errs, f"regions: loads clean {pg.errs}")
         pg.click("#draw")
         pg.wait_for_function("S.map !== null && S.run === 0", timeout=60000)
-        check(pg.inner_text("#tPiece") == "50 of 50" and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
+        check(pg.evaluate("G.pieces") == 50 and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/regions.png"))
         # mesh
@@ -183,9 +183,15 @@ def main():
             pg.screenshot(path=str(ROOT / "docs/img/mesh.png"))
         pg.click("#s2")
         check(pg.inner_text("#v0") == "17" and any(u.endswith("/data/mesh/PA.json") for u in pg.reqs) and not pg.errs, f"mesh: Pennsylvania ends with 17 districts {pg.errs}")
+        # compare
+        pg = page("compare/")
+        pg.wait_for_function("window.__ready === true", timeout=60000)
         if SHOTS:
-            # the landing page shows five of these pictures, so it comes last
-            for name in ("fair-lines-state", "fair-lines-borderless", "draw-overview", "regions", "mesh"):
+            pg.screenshot(path=str(ROOT / "docs/img/compare.png"))
+        check(pg.locator("#plot circle").count() == 5 and not pg.errs, f"compare: five maps in the plot {pg.errs}")
+        if SHOTS:
+            # the landing page shows six of these pictures, so it comes last
+            for name in ("fair-lines-state", "fair-lines-borderless", "draw-overview", "regions", "mesh", "compare"):
                 shutil.copyfile(ROOT / f"docs/img/{name}.png", SITE / f"img/{name}.png")
             pg = page("", 1280, 900)
             pg.wait_for_timeout(800)
@@ -224,7 +230,7 @@ def main():
             pg.on("request", lambda r: reqs.append(r.url))
             if setting:  # the line that recipe (b) puts into the toy pages
                 pg.add_init_script(setting)
-            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("mesh", "")))
+            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("mesh", ""), ("compare", "")))
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
             fl, dr = None, None

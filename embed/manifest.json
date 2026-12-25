@@ -15,7 +15,7 @@
   "shared_files": [
     {
       "path": "site/skin.css",
-      "note": "colours and fonts of the four toys, loaded as ../skin.css; without it a toy falls back to its own inline style"
+      "note": "colours and fonts of the toys, loaded as ../skin.css; without it a toy falls back to its own inline style"
     },
     {
       "path": "site/fonts/",
@@ -216,7 +216,7 @@
         "width": "100%",
         "aspect_ratio": "4 / 3",
         "min_height_px": 640,
-        "sandbox": "allow-scripts allow-same-origin",
+        "sandbox": "allow-scripts allow-same-origin allow-downloads",
         "referrerpolicy": "no-referrer",
         "allow": "clipboard-write (for the Copy link button)",
         "loading": "lazy"
@@ -283,10 +283,67 @@
         "site/mesh/ (Pennsylvania)",
         "site/mesh/#OH&step=3&blocks=100&cross=1"
       ]
+    },
+    {
+      "id": "compare",
+      "title": "Compare the maps",
+      "description": "The official map and four computed ones for the 44 states with two or more districts, measured the same way.",
+      "entry": "site/compare/index.html",
+      "data": {
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/us.json",
+            "mb": 0.09,
+            "required": true,
+            "note": "state names; fetched at load"
+          },
+          {
+            "path": "site/data/<ST>.json",
+            "mb": 21.0,
+            "required": "per state opened",
+            "note": "same 50 files as fair-lines"
+          },
+          {
+            "path": "site/data/compare/numbers.json",
+            "mb": 0.01,
+            "required": true,
+            "note": "four numbers for five maps of every state"
+          },
+          {
+            "path": "site/data/compare/<ST>.json",
+            "mb": 1.58,
+            "required": "per state opened",
+            "note": "44 files, five maps per state"
+          }
+        ],
+        "total_mb": 22.68,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,compare/numbers,compare/<ST>}.json"
+      },
+      "iframe": {
+        "width": "100%",
+        "aspect_ratio": "4 / 3",
+        "min_height_px": 640,
+        "sandbox": "allow-scripts allow-same-origin",
+        "referrerpolicy": "no-referrer",
+        "allow": "(no permissions-policy features needed)",
+        "loading": "lazy"
+      },
+      "needs_web_worker": false,
+      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
+      "screenshot": "site/img/compare.png",
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      },
+      "link_url_forms": [
+        "site/compare/ (all 44 states)",
+        "site/compare/#OH&map=county"
+      ]
     }
   ],
   "landing": {
     "entry": "site/index.html",
-    "note": "Optional index linking the four toys; not needed when embedding individually."
+    "note": "Optional index linking the toys; not needed when embedding individually."
   }
 }
