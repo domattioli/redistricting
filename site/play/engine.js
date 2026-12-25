@@ -176,20 +176,73 @@
     return split.size;
   }
 
+  // Area, and compactness from the moment of inertia (a disc is 1), of every piece.
+  function shapes(g, labels, k) {
+    var A = new Float64Array(k), sx = new Float64Array(k), sy = new Float64Array(k), sr = new Float64Array(k), own = new Float64Array(k);
+    for (var i = 0; i < g.n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      var a = g.area[i];
+      A[l] += a; sx[l] += a * g.x[i]; sy[l] += a * g.y[i];
+      sr[l] += a * (g.x[i] * g.x[i] + g.y[i] * g.y[i]); own[l] += a * a / (2 * Math.PI);
+    }
+    var compact = new Float64Array(k);
+    for (var q = 0; q < k; q++) {
+      if (!(A[q] > 0)) continue;
+      var inertia = sr[q] - (sx[q] * sx[q] + sy[q] * sy[q]) / A[q] + own[q];
+      if (inertia > 0) compact[q] = Math.min(1, A[q] * A[q] / (2 * Math.PI * inertia));
+    }
+    return { area: A, compactness: compact };
+  }
+
+  // Facts about each piece. counties, states (abbreviations) and place are names; the most people come first.
+  function pieceStats(g, labels, k) {
+    var shape = shapes(g, labels, k), out = [], tally = [], i;
+    for (i = 0; i < k; i++) {
+      out.push({
+        people: 0, area: shape.area[i], compactness: shape.compactness[i], counties: [], states: [], place: null,
+        votes_d: g.votes_d ? 0 : null, votes_r: g.votes_r ? 0 : null
+      });
+      tally.push({ county: new Map(), state: new Map(), place: new Map() });
+    }
+    var add = function (map, key, people) { map.set(key, (map.get(key) || 0) + people); };
+    for (i = 0; i < g.n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      var piece = out[l], t = tally[l], people = g.pop[i];
+      piece.people += people;
+      if (g.votes_d) piece.votes_d += g.votes_d[i];
+      if (g.votes_r) piece.votes_r += g.votes_r[i];
+      add(t.state, g.state[i], people);
+      if (g.county) add(t.county, g.county[i], people);
+      if (g.place && g.place[i] >= 0) add(t.place, g.place[i], people);
+    }
+    var ranked = function (map) {
+      return Array.from(map).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; }).map(function (e) { return e[0]; });
+    };
+    var nameOf = function (list, i) {
+      var e = list[i];
+      return e === undefined ? String(i) : Array.isArray(e) ? e[1] : e;
+    };
+    out.forEach(function (piece, q) {
+      piece.counties = ranked(tally[q].county).map(function (c) { return nameOf(g.counties, c); });
+      piece.states = ranked(tally[q].state).map(function (s) { return g.states[s] ? g.states[s][0] : String(s); });
+      var places = ranked(tally[q].place);
+      if (places.length) piece.place = nameOf(g.places, places[0]);
+    });
+    return out;
+  }
+
   function stats(g, labels, k, opt) {
     var n = g.n, size = opt && opt.size ? opt.size : 0, i;
-    var people = new Float64Array(k), count = new Int32Array(k), A = new Float64Array(k), measure = new Float64Array(k);
-    var sx = new Float64Array(k), sy = new Float64Array(k), sr = new Float64Array(k), own = new Float64Array(k);
+    var people = new Float64Array(k), measure = new Float64Array(k), shape = shapes(g, labels, k);
     var P = 0, AA = 0;
     for (i = 0; i < n; i++) if (labels[i] >= 0) { P += g.pop[i]; AA += g.area[i]; }
     for (i = 0; i < n; i++) {
       var l = labels[i];
       if (l < 0) continue;
-      var a = g.area[i];
-      people[l] += g.pop[i]; count[l]++; A[l] += a;
+      people[l] += g.pop[i];
       measure[l] += (1 - size) * g.pop[i] + size * g.area[i] * (P / (AA || 1));
-      sx[l] += a * g.x[i]; sy[l] += a * g.y[i];
-      sr[l] += a * (g.x[i] * g.x[i] + g.y[i] * g.y[i]); own[l] += a * a / (2 * Math.PI);
     }
     var seen = new Uint8Array(n), comps = new Int32Array(k), stack = [];
     for (i = 0; i < n; i++) {
@@ -211,10 +264,7 @@
       lo = Math.min(lo, people[i]); hi = Math.max(hi, people[i]);
       dev = Math.max(dev, target ? Math.abs(measure[i] / target - 1) : 0);
       if (comps[i] !== 1) ok = false;
-      if (A[i] > 0) {
-        var inertia = sr[i] - (sx[i] * sx[i] + sy[i] * sy[i]) / A[i] + own[i];
-        if (inertia > 0) compact += Math.min(1, A[i] * A[i] / (2 * Math.PI * inertia));
-      }
+      compact += shape.compactness[i];
     }
     var border = 0;
     for (i = 0; i < g.m; i++) if (labels[g.a[i]] !== labels[g.b[i]] && labels[g.a[i]] >= 0 && labels[g.b[i]] >= 0) border += g.km[i];
@@ -1394,7 +1444,7 @@
     yield final;
   }
 
-  var api = { load: load, solve: solve, stats: stats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  var api = { load: load, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
   root.PlayEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);

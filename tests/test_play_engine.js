@@ -233,3 +233,24 @@ test('the whole country', { skip: !fs.existsSync(usFile) && 'no site/data/play/u
     if (!opt.weights || !opt.weights.state) assert.ok(r.stats.max_dev <= 0.02 + 1e-9, JSON.stringify(opt) + r.stats.max_dev);
   }
 });
+
+test('facts about each piece add up to the whole', () => {
+  const { labels, stats } = solve(real, { k: 17, seed: 1 });
+  const facts = E.pieceStats(real, labels, 17);
+  const sum = key => facts.reduce((t, p) => t + p[key], 0);
+  assert.strictEqual(facts.length, 17);
+  assert.strictEqual(sum('people'), real.pop.reduce((a, b) => a + b, 0));
+  assert.strictEqual(sum('votes_d'), real.votes_d.reduce((a, b) => a + b, 0));
+  assert.ok(Math.abs(sum('compactness') / 17 - stats.compactness) < 1e-9);
+  for (const p of facts) {
+    assert.ok(p.area > 0 && p.counties.length >= 1 && typeof p.counties[0] === 'string');
+    assert.deepStrictEqual(p.states, ['PA']);
+  }
+  assert.ok(Number.isInteger(stats.cities_split) && stats.compactness > 0);
+  const bare = grid(12, 10, 1e6);
+  for (const name of ['county', 'place', 'votes_d', 'votes_r', 'area']) delete bare[name];
+  const g = E.load(bare), r = solve(g, { k: 4 });
+  assert.strictEqual(r.stats.cities_split, 0);
+  assert.ok(r.stats.compactness > 0);
+  assert.deepStrictEqual(E.pieceStats(g, r.labels, 4).map(p => [p.counties.length, p.place, p.votes_d]), new Array(4).fill([0, null, null]));
+});
