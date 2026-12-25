@@ -61,7 +61,7 @@ header .sub { color: var(--ink-2); flex: 1 1 360px; }
   .wrap > .draw > * { margin-bottom: 0; margin-top: 0; }
   .wrap { gap: 10px; }
   .wrap > .draw > .history, .wrap > .draw > #more { order: 1; }   /* map first: the tools come under it */
-  .side > .propcard.on { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -4px 14px rgba(0,0,0,.35); }
+  .side > .propcard.on { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -4px 14px rgba(0,0,0,.35); max-height: max(112px, 30vh); overflow: auto; }   /* a short screen keeps its map; the buttons are on top, the details scroll */
   .propcard.on h2 { display: none; }
   #layers > h2 { display: none; }
   main button, main select, header button { min-height: 40px; } .x { min-width: 40px; }
@@ -2850,7 +2850,7 @@ function setView(v, quiet) {
   S.view = v;
   $('copylink').disabled = !(S.labels && hasDistricts(displayLabels().lab));
   $('v-mine').setAttribute('aria-pressed', v === 'mine'); $('v-sol').setAttribute('aria-pressed', v === 'sol'); $('v-off').setAttribute('aria-pressed', v === 'off');
-  if (!quiet) { render(); showSide(); }
+  if (!quiet) { render(); showSide(); save(); }
 }
 
 /* ---------------- solver hand-off ---------------- */
@@ -3102,11 +3102,14 @@ const snapshot = () => hasDistricts(S.labels) || S.sol ? JSON.stringify({ mine: 
 const stored = () => { try { return JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) { return null; } };
 function save() {
   if (!S.restored || S.running) return;
+  $('sharetext').hidden = true;   // a link shown for copying is of the map as it was
   const now = snapshot(), shown = now && JSON.stringify([pack(S.labels), !!S.sol]);
   $('copylink').disabled = !hasDistricts(displayLabels().lab);
   if (S.linked !== null) {   // a map from a link is not kept over your own until you change it
     if (shown === S.linked) return;
-    S.linked = null; history.replaceState(history.state, '', location.pathname + location.search);
+    history.replaceState(history.state, '', location.pathname + location.search);
+    S.linked = now ? null : '';   // clearing the link's plan is no reason to delete your saved map
+    if (!now) return;
   }
   try { if (now) localStorage.setItem(storeKey(), now); else localStorage.removeItem(storeKey()); } catch (e) { log('not saved: ' + e.message); }
 }

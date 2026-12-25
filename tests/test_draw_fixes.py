@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_site_pages import PHONE, chromium, site_url, visit  # noqa: E402, F401
 
@@ -77,3 +79,63 @@ def test_the_page_names_its_sources_and_the_vote_row(visit):  # noqa: F811
     page.evaluate("S.labels.set(S.officialLabels); refreshAll()")
     assert "Districts won by presidential vote" in page.inner_text("#score")
     assert "fair" not in page.inner_text("body").lower().split()
+
+
+def test_clearing_a_linked_plan_keeps_your_saved_map(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate(DRAW % "5000, 200")
+    link = page.evaluate("shareLink()")
+    page.click("#reset")
+    page.evaluate(DRAW % "3000")
+    own = page.evaluate(LABELS)
+    page.goto(link)
+    page.wait_for_function("window.__ready === true && S.linked !== null")
+    page.click("#reset")
+    page.evaluate("refreshAll()")
+    reload(page)
+    assert page.evaluate(LABELS) == own
+    assert page.problems == []
+
+
+def test_the_view_you_chose_is_the_view_after_a_reload(visit):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate("S.sol = {labels: S.officialLabels, colors: S.officialColors, mode: 'finish', stage: 'done'};"
+                  "S.stats.sol = statsFor(S.sol.labels, S.k); $('v-sol').disabled = false; setView('sol'); refreshAll()")
+    reload(page)
+    assert page.evaluate("S.view") == "sol"
+    page.click("#v-mine")
+    reload(page)
+    assert page.evaluate("S.view") == "mine"
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("width, height", [(390, 844), (360, 640), (844, 390)])
+def test_the_accept_bar_leaves_most_of_the_screen_to_the_map(visit, width, height):  # noqa: F811
+    page = visit("draw/?state=PA", **{**PHONE, "viewport": {"width": width, "height": height}})
+    page.evaluate("onPoint(3000, 'new'); scrollTo(0, 0)")
+    assert page.locator(".propcard").bounding_box()["height"] <= max(112, 0.3 * height) + 1
+    for button in ("#accept", "#cancel"):
+        box = page.locator(button).bounding_box()
+        assert box["y"] >= 0 and box["y"] + box["height"] <= height
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("payload", ["#m=%3Cimg%20src%3Dx%3E", "#m=!!!", "#m=s8nMTVcoLkq2"])
+def test_a_garbage_link_keeps_the_saved_map(visit, payload):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate(DRAW % "5000")
+    own = page.evaluate(LABELS)
+    page.goto("about:blank")
+    page.goto(page.urls[0] + payload)
+    page.wait_for_function("window.__ready === true")
+    assert page.evaluate(LABELS) == own and "could not be read" in page.inner_text("#msg")
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("junk", ["{", "null", "5", '{"mine": null}', '{"mine": "1:zzzzzz"}'])
+def test_a_damaged_saved_map_does_not_break_the_page(visit, junk):  # noqa: F811
+    page = visit("draw/?state=OH")
+    page.evaluate("v => localStorage.setItem('draw-map:OH', v)", junk)
+    reload(page)
+    assert page.evaluate("usedSlots().size") == 0 and page.inner_text("#msg") == ""
+    assert page.problems == []
