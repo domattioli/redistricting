@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  var WEIGHTS = ['state', 'county', 'city', 'water', 'ridge', 'commute', 'social', 'compact', 'today'];
+  var WEIGHTS = ['state', 'county', 'city', 'water', 'ridge', 'commute', 'social', 'flow', 'compact', 'today'];
   var ALGORITHMS = ['bisect', 'power', 'short', 'counties', 'straight', 'mesh', 'anneal'];
 
   function makeRng(seed) {
@@ -124,7 +124,14 @@
       for (var t = 0; t < ties.length; t++) if (ties[t] !== null) { known++; total += ties[t]; }
       sci = Array.from(ties, function (v) { return v === null ? total / known : v; });
     }
+    var flow = null;
+    if (data.flow) {
+      var fk = 0, ft = 0;
+      data.flow.forEach(function (v) { if (v !== null) { fk++; ft += v; } });
+      flow = Array.from(data.flow, function (v) { return v === null ? ft / fk : v; });
+    }
     function addLink(u, v) {
+      if (flow) flow.push(0);
       a.push(u); b.push(v); km.push(0);
       if (water) water.push(1);
       if (ridge) ridge.push(0);
@@ -145,7 +152,7 @@
     missingLinks(all, c.xadj, c.adj, g.x, g.y, function () { return true; }).forEach(function (l) { addLink(l[0], l[1]); });
     c = csr(n, a, b);
     g.m = a.length; g.a = Int32Array.from(a); g.b = Int32Array.from(b); g.km = Float64Array.from(km);
-    g.water = water && Uint8Array.from(water); g.ridge = ridge && Uint8Array.from(ridge); g.sci = sci && Float64Array.from(sci);
+    g.water = water && Uint8Array.from(water); g.ridge = ridge && Uint8Array.from(ridge); g.sci = sci && Float64Array.from(sci); g.flow = flow && Float64Array.from(flow);
     g.xadj = c.xadj; g.adj = c.adj; g.eid = c.eid;
     g.byState = byState;
     return g;
@@ -378,6 +385,7 @@
       if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
       if (W.commute && raw.cz && raw.cz[u] === raw.cz[v]) t += 8 * W.commute;
       if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
+      if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
       if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
       ew[i] = raw.base[i] * (1 + t);
       sum += ew[i];
@@ -1277,7 +1285,7 @@
     if (this.countyW > heaviest) heaviest = this.countyW;
     // Cut pairs again: the state solver does this many times, the others only when a setting asks for it.
     var per = alg === 'anneal' ? 14 : alg === 'short' ? 1.5 : 0;
-    var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.commute, W.social, W.compact, W.today * 0.3, this.countyW);
+    var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.commute, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
     per += 5 * extra;
     if (per > 0) {
       var size = 2 * this.n / k;
@@ -1334,8 +1342,8 @@
   }
 
   function checkWeights(g, o, seatsHere) {
-    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, commute: g.cz, social: g.sci, today: g.today };
-    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', commute: 'commuting zones', social: 'social ties', today: "today's map" };
+    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, commute: g.cz, social: g.sci, flow: g.flow, today: g.today };
+    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', commute: 'commuting zones', social: 'social ties', flow: 'commuting ties', today: "today's map" };
     Object.keys(need).forEach(function (name) {
       if (!need[name]) off(o, name, 'The data has nothing on ' + words[name] + ', so that setting has no effect.');
     });
@@ -1366,7 +1374,7 @@
   function extract(g, ids, mass) {
     var at = new Int32Array(g.n).fill(-1), i, n = ids.length;
     for (i = 0; i < n; i++) at[ids[i]] = i;
-    var a = [], b = [], base = [], wat = [], rid = [], sci = [], mean = 0, many = 0;
+    var a = [], b = [], base = [], wat = [], rid = [], sci = [], flow = [], mean = 0, many = 0;
     for (i = 0; i < g.m; i++) if (g.km[i] > 0) { mean += g.km[i]; many++; }
     mean = mean / many || 1;
     for (i = 0; i < g.m; i++) {
@@ -1377,6 +1385,7 @@
       if (g.water) wat.push(g.water[i]);
       if (g.ridge) rid.push(g.ridge[i]);
       if (g.sci) sci.push(g.sci[i]);
+      if (g.flow) flow.push(g.flow[i]);
     }
     var take = function (arr, Type) {
       if (!arr) return null;
@@ -1385,7 +1394,7 @@
       return out;
     };
     return {
-      n: n, a: a, b: b, base: base, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci,
+      n: n, a: a, b: b, base: base, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
       x: take(g.x, Float64Array), y: take(g.y, Float64Array), mass: take(mass, Float64Array), area: take(g.area, Float64Array),
       county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.place, Int32Array),
       cz: take(g.cz, Int32Array), today: take(g.today, Int32Array)
@@ -1395,7 +1404,7 @@
   // The states as units, for fewer pieces than states that must stay whole.
   function stateGraph(g, list, mass) {
     var n = list.length, at = new Map(list.map(function (s, i) { return [s, i]; }));
-    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, county: null, state: null, place: null, cz: null, today: null };
+    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, cz: null, today: null };
     raw.x = new Float64Array(n); raw.y = new Float64Array(n); raw.mass = new Float64Array(n); raw.area = new Float64Array(n);
     list.forEach(function (s, i) {
       g.byState[s].forEach(function (u) {

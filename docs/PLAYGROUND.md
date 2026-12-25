@@ -35,7 +35,8 @@ Numbers are JSON arrays. All per-unit arrays have length `n`, all per-edge array
   `cz` (commuting zone), `today` (district 0..434 of the 2026 map), `votes_d`, `votes_r` (2024; measuring only).
 - `m`, `a`, `b` (unit indices), `km` (length of the shared border; 0 for a water link),
   `water` (1 if the edge crosses a river or lake), `ridge` (1 if it crosses a watershed boundary),
-  `sci` (social tie strength of the two counties, 0..1). A field whose data could not be had is left out, and the
+  `sci` (Facebook friendship strength of the two
+  counties, 0..1), `flow` (commuting between the two counties, 0..1). A field whose data could not be had is left out, and the
   page then does not offer that constraint.
 
 ## Engine interface (`engine.js`)
@@ -49,7 +50,7 @@ for (const s of run) { s.labels /* Int16Array(n) */; s.progress /* 0..1 */; s.st
 PlayEngine.stats(g, labels, k);
 ```
 
-`opt = { k, algorithm, weights: {state, county, city, water, ridge, commute, social, compact, today}, size, tolerance, seed, stateOnly }`
+`opt = { k, algorithm, weights: {state, county, city, water, ridge, commute, social, flow, compact, today}, size, tolerance, seed, stateOnly }`
 
 - `k`: number of pieces, 2..1000. `seed`: integer; the same `opt` gives the same map.
 - every weight 0..1; 0 = no effect. `state` = 1 means no piece crosses a state line (seats are shared out by
