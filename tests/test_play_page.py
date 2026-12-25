@@ -7,7 +7,6 @@ import pytest
 
 from test_site_pages import DESKTOP, PHONE, ROOT, SITE, chromium, site_url, visit  # noqa: F401 (fixtures)
 
-READY = "window.__ready === true && window.shown !== undefined && !!shown && shown.done && !running"
 DONE = "!running && !!shown && shown.done"
 
 
@@ -245,3 +244,100 @@ def test_the_stored_maps_match_the_solver():
         assert path.read_bytes() == before
     finally:
         path.write_bytes(before)
+
+
+def test_a_change_made_while_the_data_arrives_is_drawn(visit):
+    held = []
+    page = visit("play/", ready="typeof shown !== 'undefined' && !!shown",
+                 before=lambda context: context.route("**/data/play/us.json", lambda route: held.append(route)))
+    page.click('[data-k="435"]')
+    assert page.get_attribute('[data-k="435"]', "aria-pressed") == "true"
+    held[0].continue_()
+    page.wait_for_function("window.__ready === true && !running && !!shown && shown.done", timeout=90_000)
+    checked(page, 435)
+
+
+def test_the_town_stays_right_after_a_new_map(play):
+    page = play()
+    page.fill("#find", "Dayton, OH")
+    page.click('[data-k="435"]')
+    settle(page)
+    piece = page.evaluate("shown.labels[names().find(n => n.label === 'Dayton, OH').unit] + 1")
+    assert page.inner_text("#findOut") == f"Dayton, OH is in piece {piece}."
+    assert page.inner_text("#pName") == f"Piece {piece}"
+
+
+def test_a_strength_slider_keeps_the_keyboard(play):
+    page = play()
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    page.click("#strengthFold summary")
+    page.focus("#w-county")
+    page.keyboard.press("ArrowLeft")
+    settle(page)
+    page.keyboard.press("ArrowLeft")
+    settle(page)
+    assert "county:90" in page.evaluate("location.hash")
+
+
+def test_todays_figures_follow_what_is_equal(play):
+    page = play()
+
+    def held():
+        page.focus("#hold")
+        page.keyboard.down(" ")
+        text = page.inner_text("#mapSay")
+        page.keyboard.up(" ")
+        return text
+
+    people = held()
+    page.click('[data-size="1"]')
+    settle(page)
+    assert held() != people
+
+
+def test_your_best_counts_only_maps_you_made(play):
+    page = play()
+    assert page.inner_text("#best") == "score 0\u2013100"
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    assert page.inner_text("#best") == "your best " + page.inner_text("#score")
+
+
+@pytest.mark.parametrize("challenge, rule", [("county", "county"), ("home", "city"), ("home", "state")])
+def test_the_score_rises_when_a_rule_named_in_the_goal_is_switched_on(play, challenge, rule):
+    page = play()
+    if challenge != "county":
+        page.select_option("#ch", challenge)
+        settle(page)
+    before = int(page.inner_text("#score"))
+    assert 0 < before < 100
+    page.click(f'#chips [data-rule="{rule}"]')
+    settle(page)
+    assert int(page.inner_text("#score")) >= before + 10
+
+
+@pytest.mark.parametrize("fragment", [
+    "#g=__proto__&k=1e99&w=<img src=x onerror=alert(1)>&s=abc&a=zz&n=-5&in=ZZ",
+    "#%E0%A4%A&g=daily&d=<script>&w=compact:Infinity,state:NaN",
+    "#n=999999999999999999999&k=7",
+])
+def test_a_broken_link_still_gives_a_map_and_a_link_that_holds(play, fragment):
+    page = play(fragment)
+    assert page.evaluate("encode(decode(encode(S))) === encode(S)")
+    assert len(set(labels(page))) == page.evaluate("shown.k")
+    assert page.problems == []
+
+
+def test_nothing_sticks_out_on_a_320_pixel_screen(play):
+    page = play(viewport={"width": 320, "height": 640}, is_mobile=True, has_touch=True)
+    assert page.evaluate("document.getElementById('theme').getBoundingClientRect().right") <= 320
+    assert page.evaluate("document.documentElement.scrollWidth") <= 320
+
+
+def test_the_county_part_of_the_score_is_not_stuck_at_zero(play):
+    page = play()
+    page.click("#how summary")
+    part = page.inner_text("#howBody li >> nth=0")
+    assert part.startswith("Counties kept whole: ")
+    assert int(part.split(": ")[1].split()[0]) > 0

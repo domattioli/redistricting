@@ -12,8 +12,9 @@
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.4; }
-header { display:flex; justify-content:space-between; gap:4px 12px; align-items:center; padding:2px 12px; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; align-items:center; padding:2px 12px; }
 #theme, header .site-back { flex:none; }
+#theme { margin-left:auto; }
 header h1 { flex:1 0 auto; white-space:nowrap; margin:0; font-size:clamp(19px,2.6vw,28px); }
 button, select, input[type="search"] { font:inherit; color:var(--ink); background:var(--panel-2); border:1px solid var(--rule); border-radius:8px; padding:4px 12px; min-height:44px; min-width:44px; }
 button { cursor:pointer; }
@@ -109,7 +110,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     <span id="keys" hidden>Arrow keys move, plus and minus zoom, N and P step through the pieces, Escape lets go.</span>
     <div class="acts">
       <button class="main" id="go" type="button" disabled>Try another map</button>
-      <button id="hold" type="button" disabled aria-pressed="false" title="Press and hold">Show today</button>
+      <button id="hold" type="button" disabled aria-pressed="false" title="Press and hold">Hold for today</button>
       <button id="undo" type="button" disabled>Undo</button>
     </div>
     <div class="card" id="notesCard" hidden><h2>What the solver says</h2><ul id="notes"></ul></div>
@@ -233,7 +234,8 @@ function daily(date) {
 const challenge = s => s.ch === 'daily' ? daily(s.date) : CHALLENGES[s.ch];
 const clamp = v => Math.max(0, Math.min(100, v));
 function partScore(part, st, k, big) {
-  const cut = (split, forced) => clamp(100 * (1 - Math.max(0, split - forced) / (3 * k)));
+  // With few pieces most maps cut more than three per piece, so the zero point never drops under 300.
+  const cut = (split, forced) => clamp(100 * (1 - Math.max(0, split - forced) / Math.max(3 * k, 300)));
   if (part === 'county') return cut(st.counties_split, big.county);
   if (part === 'city') return cut(st.cities_split, big.city);
   if (part === 'equal') return clamp(100 * (1 - Math.max(0, st.max_dev - .021) / .5));
@@ -265,7 +267,7 @@ function decode(text) {
   }
   s.size = Math.max(0, Math.min(1, +q.get('s') || 0));
   if (ALGOS.some(a => a[0] === q.get('a'))) s.algo = q.get('a');
-  s.seed = Math.max(0, parseInt(q.get('n'), 10) || 0);
+  s.seed = Math.max(0, Math.min(1e9, parseInt(q.get('n'), 10) || 0));
   if (/^[A-Z]{2}$/.test(q.get('in') || '')) s.area = q.get('in');
   return s;
 }
@@ -276,6 +278,8 @@ let US = null, SH = null, G = null, worker = null, workerReady = false;
 let shown = null;              // {labels, k, stats, done, stopped}
 let todayLabels = null, todayStats = null, holding = false;
 let jobId = 0, running = false, selected = -1, pin = null;
+let pinned = null, follow = false; // the town looked up, and whether the piece facts follow it
+let acted = false;                 // a map opened by a link or on arrival is not "your best"
 const cache = new Map();
 let U = null;                  // per unit drawing data
 async function getJson(name) {
@@ -338,7 +342,7 @@ function frame() {
   }
   return U.frames[i];
 }
-const under = () => W < 600 ? 46 : 0; // room for the zoom buttons below the map on a narrow screen
+const under = () => 46; // room for the zoom buttons below the map
 function scale() { const f = frame(); return Math.min((W - 8) / (f[2] - f[0]), (H - 8 - under()) / (f[3] - f[1])) * view.z; }
 function home() { if (!U) return; const f = frame(); view.z = 1; view.cx = (f[0] + f[2]) / 2; view.cy = (f[1] + f[3]) / 2 + under() / 2 / scale(); canvas.classList.remove('zoomed'); draw(); }
 const toScreen = (x, y) => { const s = scale(); return [W / 2 + (x - view.cx) * s, H / 2 + (y - view.cy) * s]; };
@@ -474,6 +478,7 @@ function show(result) {
   shown = result;
   if (result.done) busy(1);
   if (selected >= result.k) selected = -1;
+  if (result.done) tellPin();
   draw();
   if (result.done) { report(); facts(); votes(); versus(); }
 }
@@ -492,7 +497,7 @@ function onWorker(ev) {
     const res = { labels: m.labels, k: piecesNow(), stats: m.stats, stopped: m.stopped };
     if (!m.stopped) cache.set(mapKey(), res);
     show(Object.assign({ done: true }, res));
-  } else { running = false; busy(0); $('mapSay').textContent = m.message; $('goalSub').textContent = m.message; }
+  } else { running = false; busy(0); $('score').textContent = '–'; $('mapSay').textContent = m.message; $('goalSub').textContent = m.message; }
 }
 
 // ---------------------------------------------------------------- score
@@ -533,7 +538,7 @@ function report() {
   const c = challenge(S), sc = scoreOf(st, shown.k), off = offGoal(), before = readBest();
   $('score').textContent = off ? '–' : sc.total;
   let best = before;
-  if (!off && !shown.stopped && (before === null || sc.total > before)) {
+  if (acted && !off && !shown.stopped && (before === null || sc.total > before)) {
     best = sc.total;
     try { localStorage.setItem(bestKey(), best); } catch (e) { /* private window */ }
     if (before !== null) reward();
@@ -554,10 +559,11 @@ function report() {
   how(sc);
 }
 function how(sc) {
+  const k = shown.k;
   const ul = document.createElement('ul');
   ul.append(...sc.parts.map(([p, v]) => el('li', PARTS[p] + ': ' + Math.round(v) + ' of 100')));
   const rule = {
-    county: 'Counties: 100 when only the counties too big for one piece are cut (' + sc.big.county + ' here). 0 at three extra cut counties per piece.',
+    county: 'Counties: 100 when only the counties too big for one piece are cut (' + sc.big.county + ' here). 0 at ' + Math.max(3 * k, 300) + ' extra cut counties.',
     city: 'Cities: the same rule as counties, with cities and towns (' + sc.big.city + ' are too big here).',
     equal: 'Equal: 100 when every piece is within 2% of an equal share. 0 when the worst piece is 52% off.',
     round: 'Round: compares each piece with a circle. 40% roundness scores 0 and 85% scores 100.',
@@ -651,17 +657,23 @@ function suggest() {
   if (q.length < 2) return;
   $('names').replaceChildren(...names().filter(n => n.low.startsWith(q)).slice(0, 20).map(n => { const o = document.createElement('option'); o.value = n.label; return o; }));
 }
+/* Piece numbers change with every map, so the sentence about the town is written again for each one. */
+function tellPin() {
+  if (!pinned || !shown) return;
+  const l = shown.labels[pinned.unit];
+  if (follow) selected = l;
+  $('findOut').textContent = pinned.label + (l >= 0 ? ' is in piece ' + (l + 1) + '.' : ' is outside the area being drawn.');
+}
 function findTown() {
   const q = $('find').value.trim().toLowerCase();
   if (q === found) return;
   found = q;
-  if (!q) { pin = null; $('findOut').textContent = ''; draw(); return; }
+  if (!q) { pin = null; pinned = null; $('findOut').textContent = ''; draw(); return; }
   const hit = names().find(n => n.low === q) || names().find(n => n.low.startsWith(q));
   if (!hit) { $('findOut').textContent = 'Not found. ZIP codes do not work, and some New England towns are only listed by county.'; return; }
   pin = [hit.x, hit.y];
-  const l = shown ? shown.labels[hit.unit] : -1;
-  selected = l;
-  $('findOut').textContent = hit.label + (l >= 0 ? ' is in piece ' + (l + 1) + '.' : ' is outside the area being drawn.');
+  pinned = hit; follow = true;
+  tellPin();
   view.z = Math.max(view.z, 4); view.cx = hit.x; view.cy = hit.y; canvas.classList.add('zoomed');
   draw(); facts(); showMap();
 }
@@ -686,6 +698,7 @@ function controls() {
   const said = on.map(r => r[1]).concat(S.w.compact ? ['round shapes'] : [], S.w.today ? ['close to today'] : []);
   $('onLine').textContent = 'On: ' + (said.join(', ') || 'nothing but equal size and pieces in one part');
   $('noStrength').hidden = on.length > 0;
+  const focused = document.activeElement && document.activeElement.id;
   $('strength').replaceChildren(...on.map(([key, label]) => {
     const row = el('div', '', 'slide'), input = document.createElement('input'), out = el('output', Math.round(S.w[key] * 100) + '%'), lab = el('label', label);
     input.type = 'range'; input.min = 5; input.max = 100; input.step = 5; input.value = Math.round(S.w[key] * 100); input.id = 'w-' + key;
@@ -694,6 +707,7 @@ function controls() {
     lab.htmlFor = input.id;
     row.append(lab, input, out); return row;
   }));
+  if (focused && focused.startsWith('w-') && $(focused)) $(focused).focus({ preventScroll: true });
   $('goal').textContent = challenge(S).goal;
   $('undo').disabled = !(history.state && history.state.i > 0);
 }
@@ -701,8 +715,9 @@ function apply(next) {
   const area = S.area;
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, next);
-  if (!US) return;
-  if (area !== S.area) { selected = -1; pin = null; paint = null; todayView(); home(); }
+  if (!US) { controls(); return; }
+  if (S.area && stateIndex() < 0) S.area = '';
+  if (area !== S.area) { selected = -1; pin = null; pinned = null; found = ''; $('find').value = ''; $('findOut').textContent = ''; paint = null; todayView(); home(); }
   controls();
   solve();
   showMap();
@@ -718,6 +733,7 @@ function change(edit) {
   edit();
   const after = encode(S);
   if (after === before) return;
+  acted = true;
   history.pushState({ i: (history.state && history.state.i || 0) + 1 }, '', '#' + after);
   const next = Object.assign({}, S, { w: Object.assign({}, S.w) });
   S.area = area;
@@ -745,8 +761,8 @@ function hold(on) {
   $('hold').setAttribute('aria-pressed', on);
   if (on) {
     const k = seatsHere();
-    if (!todayStats) todayStats = PlayEngine.stats(graph(), todayLabels, k, { size: S.size });
-    const t = todayStats;
+    if (!todayStats || todayStats.size !== S.size) todayStats = { size: S.size, stats: PlayEngine.stats(graph(), todayLabels, k, { size: S.size }) };
+    const t = todayStats.stats;
     $('mapSay').textContent = 'Today (rebuilt, not exact): ' + k + ' districts · ' + t.counties_split + ' counties cut · worst ' + pct(t.max_dev) + ' off';
   } else $('mapSay').textContent = running ? 'Drawing…' : '';
   draw();
@@ -760,7 +776,7 @@ function unitAt(sx, sy) {
   }
   return -1;
 }
-function select(piece) { selected = piece; facts(); draw(); }
+function select(piece) { follow = false; selected = piece; facts(); draw(); }
 
 function gestures() {
   const down = new Map();
@@ -812,11 +828,13 @@ function gestures() {
 async function share() {
   const url = location.href.split('#')[0] + '#' + encode(S);
   history.replaceState(history.state, '', '#' + encode(S));
+  const stopped = shown && shown.stopped ? ' It opens the finished map, not this stopped one.' : '';
+  $('shareOut').textContent = stopped.trim();
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'My map of the US', url }); return; }
     await navigator.clipboard.writeText(url);
-    $('shareOut').textContent = 'Link copied. It opens this exact mix.';
-  } catch (e) { $('shareOut').textContent = 'Copy this address: ' + url; }
+    $('shareOut').textContent = 'Link copied. It opens this exact mix.' + stopped;
+  } catch (e) { $('shareOut').textContent = 'Copy this address: ' + url + stopped; }
 }
 function savePicture() {
   render();
@@ -865,7 +883,7 @@ function wire() {
     else change(() => S.seed++);
   };
   $('undo').onclick = () => history.back();
-  $('reset').onclick = () => { pin = null; selected = -1; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
+  $('reset').onclick = () => { pin = null; pinned = null; selected = -1; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
   $('share').onclick = share;
   $('save').onclick = savePicture;
   $('zin').onclick = () => zoomAt(1.5);
@@ -910,7 +928,7 @@ async function start() {
     SH = shapes;
     prepareShapes();
     resize(); home();
-    const stored = pre && pre.n === U.n && pre.maps[mapKey()];
+    const storedKey = mapKey(), stored = pre && pre.n === U.n && pre.maps[storedKey];
     if (stored) {
       shown = { labels: unpack(stored.labels, U.n), k: stored.k, stats: stored.stats, done: true };
       $('mapSay').textContent = '';
@@ -925,8 +943,11 @@ async function start() {
     if (stateIndex() < 0) S.area = '';
     chips(); controls(); todayView(); home();
     for (const id of ['find', 'area', 'share', 'save', 'reset']) $(id).disabled = false;
-    if (stored && pre.m === US.m) { cache.set(mapKey(), { labels: shown.labels, k: shown.k, stats: shown.stats }); show(shown); }
-    else { shown = null; running = true; busy(0); jobId++; }
+    // The visitor may have changed a setting while the data came: the stored map answers only its own settings.
+    if (stored && pre.m === US.m) cache.set(storedKey, { labels: shown.labels, k: shown.k, stats: shown.stats });
+    else shown = null;
+    if (shown && mapKey() === storedKey) show(shown);
+    else { running = true; busy(0); jobId++; }
     worker = new Worker('worker.js');
     worker.onmessage = onWorker;
     worker.onerror = e => { running = false; busy(0); $('mapSay').textContent = 'The solver did not start: ' + (e.message || 'worker error'); };
