@@ -10,7 +10,7 @@
       "../data/"
     ],
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
-    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 61.8 MB (59.0 MiB); the toys only fetch what the visitor opens."
+    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 61.0 MB (58.2 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
     {
@@ -23,9 +23,9 @@
     }
   ],
   "totals": {
-    "site_mb": 66.7,
-    "site_data_mb": 63.4,
-    "site_without_data_mb": 3.3
+    "site_mb": 63.5,
+    "site_data_mb": 61.0,
+    "site_without_data_mb": 2.5
   },
   "toys": [
     {
@@ -62,7 +62,7 @@
           },
           {
             "path": "site/data/national.json",
-            "mb": 9.3,
+            "mb": 9.29,
             "required": "national view only",
             "note": "fetched when the Borderless US view is opened"
           },
@@ -80,7 +80,7 @@
           },
           {
             "path": "site/data/us_sizefn.json",
-            "mb": 0.6,
+            "mb": 0.61,
             "required": "national mesh-size overlay only"
           }
         ],
@@ -99,9 +99,9 @@
       },
       "needs_web_worker": true,
       "csp": "Uses one Web Worker built from a Blob (national solve): script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), worker-src blob:, img-src data: (size-function PNG is a data URI), connect-src 'self' plus the CDN origin if used.",
-      "screenshot": "site/img/fair-lines-state.png",
+      "screenshot": "docs/img/fair-lines-state.png",
       "screenshots_extra": [
-        "site/img/fair-lines-borderless.png"
+        "docs/img/fair-lines-borderless.png"
       ],
       "link_url_forms": [
         "site/fair-lines/#PA (open a state; any of the 50 postal codes)"
@@ -110,6 +110,129 @@
         "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
+    },
+    {
+      "id": "state",
+      "title": "One state, many maps",
+      "description": "The official map and five computed ones for the 44 states with two or more districts; run an algorithm live, compare the maps, and combine them with STAPLE.",
+      "entry": "site/state/index.html",
+      "data": {
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/us.json",
+            "required": true,
+            "note": "state names; fetched at load",
+            "mb": 0.09
+          },
+          {
+            "path": "site/data/maps/numbers.json",
+            "required": true,
+            "note": "three numbers for the maps of every state",
+            "mb": 0.01
+          },
+          {
+            "path": "site/data/<ST>.json",
+            "required": "per state opened",
+            "note": "same 50 files as fair-lines",
+            "mb": 21.0
+          },
+          {
+            "path": "site/data/maps/<ST>.json",
+            "required": "per state opened",
+            "note": "44 files, the stored maps of a state",
+            "mb": 2.2
+          },
+          {
+            "path": "site/data/mesh/<ST>.json",
+            "required": "when a visitor watches the mesh map being made",
+            "note": "44 files, the blocks and the map from a mesh",
+            "mb": 0.98
+          },
+          {
+            "path": "site/data/graphs/<ST>.json",
+            "required": "when a visitor runs something",
+            "note": "50 files, real borders between block groups with their length, and water links",
+            "mb": 10.25
+          }
+        ],
+        "total_mb": 34.54,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,maps/numbers,maps/<ST>,mesh/<ST>,graphs/<ST>}.json"
+      },
+      "iframe": {
+        "width": "100%",
+        "aspect_ratio": "4 / 3",
+        "min_height_px": 640,
+        "sandbox": "allow-scripts allow-same-origin",
+        "referrerpolicy": "no-referrer",
+        "allow": "(no permissions-policy features needed)",
+        "loading": "lazy"
+      },
+      "needs_web_worker": true,
+      "csp": "Web Workers built from a Blob: script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), worker-src blob:, connect-src 'self' plus the CDN origin if used.",
+      "screenshot": "site/img/state.png",
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      },
+      "link_url_forms": [
+        "site/state/ (Pennsylvania, all maps)",
+        "site/state/#OH&map=county",
+        "site/state/#OH&map=mix&mix=solver.county&view=agree"
+      ],
+      "needs_page": "site/fair-lines/index.html (the solver is read from it when a visitor runs something)"
+    },
+    {
+      "id": "regions",
+      "title": "The whole US",
+      "description": "Four ways to divide the country: today's states and districts, new districts inside today's states, new states with whole districts inside, or 435 districts without states.",
+      "entry": "site/regions/index.html",
+      "data": {
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/borderless.json",
+            "mb": 0.31,
+            "required": true,
+            "note": "the 435 borderless districts with borders, counties and cities; fetched at load"
+          },
+          {
+            "path": "site/data/us_districts.json",
+            "required": true,
+            "note": "district lines inside today's states, and the numbers of the four maps; fetched at load",
+            "mb": 0.08
+          },
+          {
+            "path": "site/data/borderless_votes.json",
+            "mb": 0.02,
+            "required": "only when a visitor opens the votes"
+          }
+        ],
+        "total_mb": 0.41,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{borderless,us_districts,borderless_votes}.json"
+      },
+      "iframe": {
+        "width": "100%",
+        "aspect_ratio": "4 / 3",
+        "min_height_px": 640,
+        "sandbox": "allow-scripts allow-same-origin allow-downloads",
+        "referrerpolicy": "no-referrer",
+        "allow": "clipboard-write (for the Copy link button)",
+        "loading": "lazy"
+      },
+      "needs_web_worker": false,
+      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
+      "screenshot": "site/img/regions.png",
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      },
+      "link_url_forms": [
+        "site/regions/ (today's states)",
+        "site/regions/#states=9&map=1",
+        "site/regions/#view=solver",
+        "site/regions/#view=none"
+      ]
     },
     {
       "id": "draw",
@@ -121,7 +244,7 @@
         "files": [
           {
             "path": "(embedded in the page)",
-            "mb": 1.26,
+            "mb": 1.27,
             "required": true,
             "note": "Pennsylvania ships inside index.html, so the default view needs no data fetch"
           },
@@ -145,7 +268,7 @@
           },
           {
             "path": "site/data/layers/<ST>.json",
-            "mb": 0.5,
+            "mb": 0.51,
             "required": "optional with ?state=<ST>",
             "note": "50 files, constraint layers; absence only logs a note"
           },
@@ -188,158 +311,6 @@
         "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
-    },
-    {
-      "id": "regions",
-      "title": "Re-draw the states",
-      "description": "Press once and get 50 new states with nearly equal people, each in one piece over land or listed water links; or choose 2 to 60 states, add land, and compare with the Census regions.",
-      "entry": "site/regions/index.html",
-      "data": {
-        "base_relative_to_entry": "../data/",
-        "files": [
-          {
-            "path": "site/data/borderless.json",
-            "mb": 0.31,
-            "required": true,
-            "note": "the 435 borderless districts with borders, counties and cities; fetched at load"
-          },
-          {
-            "path": "site/data/borderless_votes.json",
-            "mb": 0.02,
-            "required": "only when a visitor opens the votes"
-          }
-        ],
-        "total_mb": 0.33,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{borderless,borderless_votes}.json"
-      },
-      "iframe": {
-        "width": "100%",
-        "aspect_ratio": "4 / 3",
-        "min_height_px": 640,
-        "sandbox": "allow-scripts allow-same-origin allow-downloads",
-        "referrerpolicy": "no-referrer",
-        "allow": "clipboard-write (for the Copy link button)",
-        "loading": "lazy"
-      },
-      "needs_web_worker": false,
-      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
-      "screenshot": "site/img/regions.png",
-      "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
-        "default": "../data/ (relative to the toy page, i.e. site/data/)"
-      },
-      "link_url_forms": [
-        "site/regions/ (today's states, one press draws 50 new ones)",
-        "site/regions/#states=9&map=1"
-      ]
-    },
-    {
-      "id": "mesh",
-      "title": "Mesh to map",
-      "description": "Blocks with equal people turn into districts in three steps, for the 44 states with two or more districts.",
-      "entry": "site/mesh/index.html",
-      "data": {
-        "base_relative_to_entry": "../data/",
-        "files": [
-          {
-            "path": "site/data/us.json",
-            "mb": 0.09,
-            "required": true,
-            "note": "state names; fetched at load"
-          },
-          {
-            "path": "site/data/<ST>.json",
-            "mb": 21.0,
-            "required": "per state opened",
-            "note": "same 50 files as fair-lines"
-          },
-          {
-            "path": "site/data/mesh/<ST>.json",
-            "mb": 4.07,
-            "required": "per state opened",
-            "note": "44 files, four meshes per state with their first and finished map"
-          }
-        ],
-        "total_mb": 25.16,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,mesh/<ST>}.json"
-      },
-      "iframe": {
-        "width": "100%",
-        "aspect_ratio": "4 / 3",
-        "min_height_px": 640,
-        "sandbox": "allow-scripts allow-same-origin",
-        "referrerpolicy": "no-referrer",
-        "allow": "(no permissions-policy features needed)",
-        "loading": "lazy"
-      },
-      "needs_web_worker": false,
-      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
-      "screenshot": "site/img/mesh.png",
-      "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
-        "default": "../data/ (relative to the toy page, i.e. site/data/)"
-      },
-      "link_url_forms": [
-        "site/mesh/ (Pennsylvania)",
-        "site/mesh/#OH&step=3&blocks=100&cross=1"
-      ]
-    },
-    {
-      "id": "compare",
-      "title": "Compare the maps",
-      "description": "The official map and four computed ones for the 44 states with two or more districts, measured the same way.",
-      "entry": "site/compare/index.html",
-      "data": {
-        "base_relative_to_entry": "../data/",
-        "files": [
-          {
-            "path": "site/data/us.json",
-            "mb": 0.09,
-            "required": true,
-            "note": "state names; fetched at load"
-          },
-          {
-            "path": "site/data/<ST>.json",
-            "mb": 21.0,
-            "required": "per state opened",
-            "note": "same 50 files as fair-lines"
-          },
-          {
-            "path": "site/data/compare/numbers.json",
-            "mb": 0.01,
-            "required": true,
-            "note": "four numbers for five maps of every state"
-          },
-          {
-            "path": "site/data/compare/<ST>.json",
-            "mb": 1.58,
-            "required": "per state opened",
-            "note": "44 files, five maps per state"
-          }
-        ],
-        "total_mb": 22.68,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,compare/numbers,compare/<ST>}.json"
-      },
-      "iframe": {
-        "width": "100%",
-        "aspect_ratio": "4 / 3",
-        "min_height_px": 640,
-        "sandbox": "allow-scripts allow-same-origin",
-        "referrerpolicy": "no-referrer",
-        "allow": "(no permissions-policy features needed)",
-        "loading": "lazy"
-      },
-      "needs_web_worker": false,
-      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
-      "screenshot": "site/img/compare.png",
-      "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
-        "default": "../data/ (relative to the toy page, i.e. site/data/)"
-      },
-      "link_url_forms": [
-        "site/compare/ (all 44 states)",
-        "site/compare/#OH&map=county"
-      ]
     }
   ],
   "landing": {

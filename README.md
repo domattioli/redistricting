@@ -20,21 +20,17 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 ## Embed in your site (see embed/README.md)
 
-`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `fair-lines/`, `draw/`, `regions/`, `mesh/` and `compare/`; or skip the 63 MB of data and point the toys at jsDelivr with `window.REDISTRICTING_DATA_BASE`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
+`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `state/`, `regions/`, `draw/` and `fair-lines/`; or skip the 61 MB of data and point the toys at jsDelivr with `window.REDISTRICTING_DATA_BASE`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
 
 ## Toys
 
-**1. State solver** ([`site/fair-lines/index.html`](site/fair-lines/index.html)). Pick any state and get equal-population, contiguous, compact districts from Census block groups, computed with a balanced centroidal power diagram. A slider morphs the solver map toward the official map and shows how many people change district on the way.
+**1. One state, many maps** ([`site/state/index.html`](site/state/index.html)). The official map and five computed ones for each of the 44 states with two or more districts: State solver, Short borders, Counties first, Straight cuts and From a mesh. Run an algorithm live, compare the maps, and combine the ones you tick with STAPLE ([docs/STAPLE.md](docs/STAPLE.md)). Data: `scripts/build_state_maps.py`. The study behind the mesh map ([docs/mesh-size/result.md](docs/mesh-size/result.md)) found that a mesh as the start gives no better maps on average.
 
-**2. Borderless US** ([`site/fair-lines/index.html`](site/fair-lines/index.html), national view). The same solver run across the whole country: 435 equal-population districts that ignore state lines.
+**2. The whole US** ([`site/regions/index.html`](site/regions/index.html)). Four ways to divide the country: today's states and districts, today's states with new districts, 2 to 60 new states with whole districts inside, and 435 districts without states. Data: `scripts/build_us_districts.py`.
 
 **3. Draw your own** ([`site/draw/index.html`](site/draw/index.html)). Segment-Anything-style drawing: click a block group and a district grows from it. Then hand off with Finish my map, Improve my map or Solve from my seeds, and compare your plan to the official map on a scorecard.
 
-**4. Re-draw the states** ([`site/regions/index.html`](site/regions/index.html)). Press once and get 50 new states with nearly equal people, each in one piece over land or listed water links. Choose 2 to 60 states, add land, compare with the Census regions.
-
-**5. Mesh to map** ([`site/mesh/index.html`](site/mesh/index.html)). Three steps for 44 states: blocks with equal people, blocks joined to districts, borders improved by a search. The study behind it ([docs/mesh-size/result.md](docs/mesh-size/result.md)) found that a mesh as the start gives no better maps on average.
-
-**6. Compare the maps** ([`site/compare/index.html`](site/compare/index.html)). The official map and four computed ones, for one state or all 44: length of the borders, counties split, people who change district, and how far people live from the middle of their district. The numbers come from `scripts/build_compare_data.py`.
+The full **State solver** ([`site/fair-lines/index.html`](site/fair-lines/index.html)) has more settings for one state, a slider toward the official map, and a live solve of 435 districts without state lines. Its solver is also the engine of "One state, many maps", so keep the folder.
 
 ## How it works
 
@@ -50,7 +46,7 @@ Equal population, contiguous, compact and county-respecting. Contiguous means in
 
 ## Site layout
 
-`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/fair-lines/`, `site/draw/`, `site/regions/`, `site/mesh/`, `site/compare/` (one `index.html` each), `site/data/` (all shared JSON, about 63 MB: the 50 state files, `graphs/` with the real borders between block groups, `shapes/`, `national.json` at 9.3 MB, `national_borders.json`, `national_counties.json`, `borderless*.json`, `cities.json`, `us.json`, `us_sizefn.json`, `layers/`, `regions/`, `mesh/`, `compare/`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `../data/`; a link cannot change the address. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
+`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/state/`, `site/regions/`, `site/draw/`, `site/fair-lines/` (one `index.html` each), `site/data/` (all shared JSON, about 61 MB: the 50 state files, `graphs/` with the real borders between block groups, `shapes/`, `national.json` at 9.3 MB, `national_borders.json`, `national_counties.json`, `borderless*.json`, `cities.json`, `us.json`, `us_sizefn.json`, `layers/`, `regions/`, `mesh/`, `maps/`, `us_districts.json`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `../data/`; a link cannot change the address. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
 
 This repository is the source of the pages, the data and the solver package: edit them here. They were first copied from the SegmentAnyMesh research repo, and `site/SYNC.json` records the commit of the last copy. The scripts in `scripts/` build the borders, shapes, cities, stored plans and borderless districts; those for the older data files are still in SegmentAnyMesh.
 

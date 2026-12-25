@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Re-draw the states</title>
+<title>The whole US</title>
 <meta name="description" content="Draw the United States again: 2 to 60 new states with nearly equal people, each in one piece.">
 <style>
 /* Same visual language as ../draw/. Dark slate by default, light by system setting or toggle. The colours of the chrome come from ../skin.css. */
@@ -48,7 +48,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 #l-dist { stroke: var(--ink); stroke-width: .5; opacity: .45; } #l-dist.take { stroke: var(--accent); stroke-width: 1.6; opacity: 1; } #l-coast { stroke: var(--line-new); stroke-width: .6; opacity: .55; }
 #l-new { stroke: var(--line-new); stroke-width: 1.7; } #l-old { stroke: var(--line-old); stroke-width: 1.5; stroke-dasharray: 5 3; } #l-cmp { stroke: var(--line-cmp); stroke-width: 3.5; }
-#l-sea { stroke: var(--line-new); stroke-width: 2.2; stroke-dasharray: 0 4.5; } #l-far { stroke: var(--line-new); stroke-width: 1.2; stroke-dasharray: 1 6; opacity: .75; } #l-sel { stroke: var(--accent); stroke-width: 4; } #l-cur { stroke: var(--accent); stroke-width: 3; }
+#l-house { stroke: var(--line-new); stroke-width: .7; opacity: .6; } #l-sea { stroke: var(--line-new); stroke-width: 2.2; stroke-dasharray: 0 4.5; } #l-far { stroke: var(--line-new); stroke-width: 1.2; stroke-dasharray: 1 6; opacity: .75; } #l-sel { stroke: var(--accent); stroke-width: 4; } #l-cur { stroke: var(--accent); stroke-width: 3; }
 #labels { pointer-events: none; font-family: var(--font-body); font-weight: 700; fill: var(--ink); stroke: var(--map-bg); paint-order: stroke; stroke-linejoin: round; text-anchor: middle; }
 .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
 .zoom button { width: 40px; min-height: 40px; padding: 0; font-size: 19px; line-height: 1; }
@@ -70,15 +70,17 @@ th:nth-child(2), td:nth-child(2) { text-align: right; font-variant-numeric: tabu
 table button { background: none; border: 0; padding: 3px 4px; min-height: 30px; text-align: left; } tbody button { text-decoration: underline; text-underline-offset: 3px; } tr.hi td { background: var(--panel-2); }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); } label { cursor: pointer; }
 ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
+#ways th, #ways td { text-align: right; white-space: nowrap; } #ways th { white-space: normal; font-weight: 400; font-size: 13px; color: var(--ink-2); position: static; padding: 3px 6px; } #ways th:first-child { text-align: left; padding-left: 0; } #ways tbody th { white-space: nowrap; } #ways tr.hi { font-weight: 700; } #ways tbody th { color: inherit; font-size: 14px; font-weight: inherit; }
+@media (max-width: 600px) { .tabs { display: flex; flex: 1 1 100%; } .tabs button { flex: 1; padding: 4px; } #ways th, #ways td { padding: 4px 3px; font-size: 12.5px; } #ways tbody th { white-space: normal; } }
 @media (max-width: 1000px) { .wrap { grid-template-columns: minmax(0, 1fr); } .scroll { max-height: 340px; } }
 @media (max-width: 600px) {
   .stage { aspect-ratio: 1 / .78; min-height: 0; } header, .bar { padding-left: 10px; padding-right: 10px; } .wrap { padding: 4px 10px 16px; }
-  .bar { gap: 8px 10px; } button.main { flex: 1 1 100%; } #count { flex: 1; width: 60px; min-width: 0; } .field.wide { flex: 1 1 100%; }
+  .bar { gap: 8px 10px; padding-top: 3px; padding-bottom: 3px; } button.main { flex: 1 1 100%; } #count { flex: 1; width: 60px; min-width: 0; } .field.wide { flex: 1 1 100%; }
   #say { font-size: 16.5px; min-height: 46px; } .zoom { position: static; justify-content: flex-end; margin-top: 6px; }
   .tiles { gap: 6px; } .tile { padding: 6px 7px; } .tile b { font-size: 19px; } .tile span, .tile small { font-size: 12.5px; }
 }
 @media (pointer: coarse) { button, select, input[type="text"], #count { min-height: 44px; } #less, #more, .zoom button { width: 44px; min-height: 44px; } table button { min-height: 44px; } .check { min-height: 44px; } summary { min-height: 44px; padding-top: 10px; } }
-@media (max-width: 330px) { .tiles { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 330px) { .tiles { grid-template-columns: 1fr 1fr; } .tabs button { font-size: 13px; line-height: 1.15; padding: 2px; } #say { font-size: 14px; line-height: 1.25; } }
 </style>
 <link rel="stylesheet" href="../skin.css">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -86,11 +88,12 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
 <body>
 <header>
   <a class="site-back" href="../">&larr; Redistricting</a><script>(function(a){if(location.pathname.indexOf("/projects/redistricting/")===0)a.href="/projects/redistricting/"})(document.currentScript.previousElementSibling)</script>
-  <h1>Re-draw the states</h1>
+  <h1>The whole US</h1>
   <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
 </header>
 <main>
-<div class="bar" role="group" aria-label="Draw">
+<div class="bar"><span class="seg tabs" role="group" aria-label="Lines"><button id="showToday" type="button" aria-pressed="true" disabled>Today</button><button id="showSolver" type="button" aria-pressed="false" disabled>New districts</button><button id="showNew" type="button" aria-pressed="false" disabled>New states</button><button id="showNone" type="button" aria-pressed="false" disabled>No states</button></span></div>
+<div class="bar" role="group" aria-label="Draw" id="drawBar">
   <button class="main" id="draw" type="button" disabled>Draw 50 states</button>
   <span class="field wide"><label for="count">States</label><button id="less" type="button" aria-label="One state fewer" disabled>&minus;</button><input id="count" type="range" min="2" max="60" value="50" disabled><button id="more" type="button" aria-label="One state more" disabled>+</button><output id="countOut" for="count">50</output></span>
 </div>
@@ -109,10 +112,10 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
     <span id="keys" hidden>Arrow keys move, Enter picks a state, plus and minus zoom, Escape lets go.</span>
     <p id="note" class="soft"></p>
     <div id="pickHere"></div>
-    <div class="bar" id="after" style="padding:0" hidden>
-      <span class="seg" role="group" aria-label="Map shown"><button id="showToday" type="button" aria-pressed="true" disabled>Today</button><button id="showNew" type="button" aria-pressed="false" disabled>New</button></span>
-      <span class="field"><button id="undo" type="button" disabled>Undo</button><button id="redo" type="button" disabled>Redo</button></span>
-      <label class="field check"><input type="checkbox" id="oldLines"> Today&rsquo;s lines</label>
+    <div class="bar" id="after" style="padding:0">
+      <label class="field check" id="houseBox"><input type="checkbox" id="house" checked> Districts</label>
+      <label class="field check" id="oldBox"><input type="checkbox" id="oldLines"> Today&rsquo;s state lines</label>
+      <span class="field" id="history"><button id="undo" type="button" disabled>Undo</button><button id="redo" type="button" disabled>Redo</button></span>
       <span class="field"><button id="link" type="button" disabled>Copy link</button><button id="save" type="button" disabled>Save picture</button></span>
     </div>
   </section>
@@ -126,6 +129,7 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
       <div class="row"><h2 id="pName" style="flex:1;margin:0"></h2><button id="take" type="button" aria-pressed="false" hidden>Add land</button><button id="pClose" type="button" aria-label="Let go of this state">&times;</button></div>
       <p id="pPeople"></p><div class="mix" id="pMix" aria-hidden="true"></div><p class="soft" id="pFrom"></p><p class="soft" id="pCity"></p><p class="soft" id="pSea" hidden>Alaska and Hawaii have no neighbors. On every map of equal states, a listed sea link joins them to the northwest of Washington.</p>
     </div></div>
+    <div class="card"><h2>Four ways to divide the country</h2><div style="overflow-x:auto"><table id="ways"><caption hidden>Four maps of 435 House districts</caption><thead><tr><th scope="col">Map</th><th scope="col">Biggest &divide; smallest state</th><th scope="col">Biggest &divide; smallest district</th><th scope="col">District borders</th><th scope="col">Counties split</th></tr></thead><tbody id="wayRows"></tbody></table></div><p class="soft" id="wayNote"></p></div>
     <div class="card"><label for="county"><b>What happened to my place?</b></label> <input type="text" id="county" list="counties" placeholder="Texas, Chicago or Cook, IL" autocomplete="off" disabled style="width:100%;margin-top:4px"><datalist id="counties"></datalist><p id="cOut" class="soft" role="status"></p></div>
     <details class="card" id="official"><summary>Compare with the Census regions</summary><label class="field">Show <select id="compare"><option value="">Nothing</option><option value="4">Census regions (4)</option><option value="5">Census divisions (9)</option></select></label>
       <div class="row" id="cmpCard" hidden><p id="cmpText"></p><button id="cmpDraw" type="button"></button></div></details>
@@ -331,7 +335,7 @@ const COLORS = ['#9cc58b', '#e3b26b', '#7aa6c2', '#d98c8c', '#b39ddb', '#7fc4b4'
 const CENSUS = { 4: 'Census regions', 5: 'Census divisions' };           // key = column of data.states
 const DEFAULT = { n: 50, keep: false, seed: 1, stop: 0, moves: [] };
 const S = { plan: null, map: null, view: 'today', sel: -1, take: false, cur: -1, run: 0, back: [], ahead: [], sort: ['pop', -1], tint: [], today: null, seed: 0, now: 0, cut: null, place: null };   // tint = colour of each block, cut = the country in fewer pieces while a map is being drawn, place = what the visitor looked for
-let D, near, tool, ROADS, MOST = 1, G = null;                                    // data, neighbours, engine tools, drawn lines, groups of the map in view
+let HOUSE, D, near, tool, ROADS, MOST = 1, G = null;                                    // data, neighbours, engine tools, drawn lines, groups of the map in view
 const num = v => v.toLocaleString('en-US'), sum = a => a.reduce((x, y) => x + y, 0);
 const big = v => v >= 1e7 ? (v / 1e6).toFixed(1) + ' M' : v >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : num(Math.round(v / 1000)) + ' k';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -346,10 +350,10 @@ async function fetchJson(name) {
 }
 async function load() {
   $('loading').hidden = false; $('again').hidden = true; $('loadText').textContent = 'Loading the map…';
-  try { D = await fetchJson('borderless.json'); if (D.pop.length !== D.k) throw new Error('incomplete'); prepare(); }
+  try { [D, HOUSE] = await Promise.all([fetchJson('borderless.json'), fetchJson('us_districts.json')]); if (D.pop.length !== D.k) throw new Error('incomplete'); prepare(); }
   catch (e) { $('loadText').textContent = 'The map did not load.'; $('again').hidden = false; return; }
   S.first = snap(); await fromHash();
-  for (const e of document.querySelectorAll('button[disabled], input[disabled]')) if (!['undo', 'redo', 'showNew', 'link'].includes(e.id) && !e.closest('thead')) e.disabled = false;
+  for (const e of document.querySelectorAll('button[disabled], input[disabled]')) if (!['undo', 'redo', 'link'].includes(e.id) && !e.closest('thead')) e.disabled = false;
   buttons(); window.__ready = true;
 }
 function unpackLines(pack) {
@@ -371,7 +375,7 @@ function prepare() {
   const land = node('g', { id: 'land', transform: scaled }, m), today = node('g', { id: 'todayLand' }, land), made = node('g', { id: 'newLand', display: 'none' }, land);
   ROADS.today = D.state_lines.rings.map((r, s) => node('path', { d: ringPath(r, old), 'data-s': s }, today));
   ROADS.land = D.rings.map((r, d) => node('path', { d: ringPath(r, lines), 'data-d': d }, made));
-  for (const id of ['l-dist', 'l-coast', 'l-old', 'l-new', 'l-sea', 'l-far', 'l-cmp', 'l-sel', 'l-cur']) node('path', { id, class: 'ln', transform: scaled }, m);
+  for (const id of ['l-house', 'l-dist', 'l-coast', 'l-old', 'l-new', 'l-sea', 'l-far', 'l-cmp', 'l-sel', 'l-cur']) node('path', { id, class: 'ln', transform: scaled }, m);
   node('g', { id: 'labels' }, m);
   $('l-dist').setAttribute('d', ROADS.lines.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-dist').style.display = 'none';
   $('l-coast').setAttribute('d', ROADS.old.filter(l => l[2] < 0).map(l => l[0]).join(''));
@@ -380,20 +384,23 @@ function prepare() {
   S.today = { names: D.states.map(s => s[1]), pop: D.states.map(s => s[3]), colors: paint(next), size: D.states.map(s => s[2]), spots: D.state_lines.spot, wide: D.state_lines.spot.map(p => 2 * p[2]) };
   S.tint = D.from.map(f => S.today.colors[f[0]]); MOST = sum(D.from.map(f => Math.max(...f.filter((_, i) => i % 2)))) / sum(D.pop);
   ROADS.shape = D.state_lines.rings.map(r => new Path2D(ringPath(r, old)));
+  for (const set of ['official', 'solver']) ROADS[set] = unpackLines(HOUSE.lines[set]).map(linePath).join('');
   const list = $('method'); list.textContent = '';
   const lower = D.pop.filter((_, d) => !isOwn(d)), share = sum(lower) / lower.length, own = a => D.pop.filter((_, d) => home(d) === a && isOwn(d)).map(num);
   for (const t of [
-    `Building blocks: 435 districts drawn without state lines. ${lower.length} in the lower 48 states, each within ${(100 * Math.max(...lower.map(p => Math.abs(p / share - 1)))).toFixed(2)}% of ${num(Math.round(share))} people.`,
+    'Today: the House districts of the 120th Congress, as of 2026. New districts: one map per state, made by the State solver with today’s state lines.',
+    `New states and No states use the same 435 districts, drawn without state lines. ${lower.length} in the lower 48 states, each within ${(100 * Math.max(...lower.map(p => Math.abs(p / share - 1)))).toFixed(2)}% of ${num(Math.round(share))} people.`,
     `Alaska is one district (${own('AK')} people), Hawaii two (${own('HI').join(' and ')}).`,
-    'Draw: every new state gets the same number of whole districts, or one more. With more states, one district more or less counts for more.',
+    'New states: the districts come first, and every new state gets the same number of whole districts, or one more. So no district crosses a new state line. With more states, one district more or less counts for more.',
     `Today’s House seats: every state keeps its number of seats (2020), and as many of its own people as the search can find. ${D.from.filter(f => f.length > 2).length} of the 435 districts cross a state line of today, so at most ${Math.floor(100 * MOST)}% can keep their state. Land with less than a quarter of a state’s people does not get its name.`,
     'The search: two neighbouring states are put together and cut again, again and again, to shorten the line between them (and, with today’s House seats, to keep people in their state).',
     `One piece: over land or listed water links. ${D.links.n} links join shores and islands inside ${D.links.districts} of the ${D.k} districts: half are under ${Math.ceil(D.links.median_km)} km, the longest is ${num(Math.round(D.links.longest_km))} km (Hawaii). Two join districts: ` + D.water.map(([a, b, km]) => `${stateName(a)}–${stateName(b)} ${num(Math.round(km))} km`).join(', ') + '. Dots show the ones you can see.',
     'The drawing knows people and places only. No votes, parties or race.',
     `${num(sum(D.pop))} people are on the map. The District of Columbia (no voting seat) is left out.`,
     'Names: the old name if most of that state is here, and most people and much of the land here come from it. Else a landscape of about this size, most of which lies here, or the old state with a direction. Else the largest city, borough or county.',
-    'The page “State solver” solves its own country map live, so its 435 districts differ from these.',
-    'Data: U.S. Census Bureau. 2020 Census block groups and their boundaries, 2020 region and division codes, 2020 place files. Votes: precinct and county returns, see the repository (CC BY-SA 4.0).']) list.append(text('li', t));
+    'Border lengths include the state lines that districts end at. The map without state lines was not told to keep counties whole.',
+    'More settings: <a href="../fair-lines/">the full State solver</a> draws its own country map live, so its 435 districts differ from these.',
+    'Data: U.S. Census Bureau. 2020 Census block groups and their boundaries, 2020 region and division codes, 2020 place files. Votes: precinct and county returns, see the repository (CC BY-SA 4.0).']) { const li = text('li', t); if (t.includes('<a ')) li.innerHTML = t; list.append(li); }
 }
 const home = d => D.states[D.from[d][0]][0], stateName = d => D.states[D.from[d][0]][1], isOwn = d => ['AK', 'HI'].includes(home(d));
 
@@ -460,25 +467,50 @@ const pct = v => v >= 99.5 && v < 100 ? '>99%' : v > 0 && v < 0.5 ? '<1%' : Math
 const mixText = (m, pop, most) => { const all = mixOf(m), cut = all.slice(0, most); return cut.map(([s, p]) => `${D.states[s][most > 3 ? 1 : 0]} ${pct(100 * p / pop)}`).join(', ') + (all.length > most ? `, +${all.length - most}\u00a0more` : ''); };
 
 // ---------------------------------------------------------------- showing
+// The new state of every district. Without states every district stands alone.
+const ALONE = new Int16Array(435).map((_, d) => d), onMap = () => S.view === 'none' ? ALONE : S.map;
+let alone = null;
+function noStates() {                                                   // the 435 districts as groups, named after their largest city or county
+  if (alone) return alone; const n = D.k, seen = new Map(), best = new Array(n).fill(null);
+  for (const c of D.cities) if (!best[c[3]]) best[c[3]] = cityName(c); const big = best.map(() => 0);
+  for (const c of D.counties) for (let i = 0; i < c[2].length; i += 2) { const d = c[2][i], v = c[2][i + 1]; if (v > big[d]) { big[d] = v; if (!D.cities.some(x => x[3] === d)) best[d] = `${c[1]}, ${D.states[c[0]][0]}`; } }
+  const names = best.map(b => { const t = (seen.get(b) || 0) + 1; seen.set(b, t); return t > 1 ? `${b} ${t}` : b; });
+  alone = describe(ALONE, { n, keep: false, names }, ALONE.map(d => d % COLORS.length)); alone.none = true; return alone;
+}
 function show(quick) {
-  const fresh = S.view === 'new' && S.map; $('loading').hidden = true; paintedAt = performance.now(); $('todayLand').setAttribute('display', fresh ? 'none' : 'inline'); $('newLand').setAttribute('display', fresh ? 'inline' : 'none');
+  const none = S.view === 'none', fresh = none || S.view === 'new' && S.map; $('loading').hidden = true; paintedAt = performance.now(); $('todayLand').setAttribute('display', fresh ? 'none' : 'inline'); $('newLand').setAttribute('display', fresh ? 'inline' : 'none');
   if (fresh) {
-    G = describe(S.map, S.cut || S.plan, S.tint); S.tint = Array.from(S.map, s => G.colors[s]);
-    ROADS.land.forEach((p, d) => { const c = COLORS[G.colors[S.map[d]]]; if (p.__c !== c) { p.__c = c; p.setAttribute('fill', c); p.setAttribute('stroke', c); } });
-    let line = ''; for (const [d, a, b] of ROADS.lines) if (b >= 0 && S.map[a] !== S.map[b]) line += d; $('l-new').setAttribute('d', line);
+    if (none) G = noStates(); else { G = describe(S.map, S.cut || S.plan, S.tint); S.tint = Array.from(S.map, s => G.colors[s]); }
+    const at = onMap();
+    ROADS.land.forEach((p, d) => { const c = COLORS[G.colors[at[d]]]; if (p.__c !== c) { p.__c = c; p.setAttribute('fill', c); p.setAttribute('stroke', c); } });
+    let line = ''; for (const [d, a, b] of ROADS.lines) if (b >= 0 && at[a] !== at[b]) line += d; $('l-new').setAttribute('d', none ? '' : line); $('l-house').setAttribute('d', quick || !$('house').checked && !none ? '' : ROADS.lines.filter(l => l[2] >= 0).map(l => l[0]).join(''));
     $('l-sea').setAttribute('d', dots(D.links.lines.map(l => l.slice(1))));
   } else {
     G = { n: 50, today: true, ...S.today }; ROADS.today.forEach((p, s) => { const c = COLORS[G.colors[s]]; p.setAttribute('fill', c); p.setAttribute('stroke', c); });
-    $('l-new').setAttribute('d', ROADS.old.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-sea').setAttribute('d', '');
+    $('l-new').setAttribute('d', ROADS.old.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-sea').setAttribute('d', ''); $('l-house').setAttribute('d', $('house').checked ? ROADS[S.view === 'solver' ? 'solver' : 'official'] : '');
   }
   if (S.sel >= G.n) S.sel = -1;
   const mine = S.place && S.place.state >= 0 && !S.run ? S.place.state : -1;
   $('l-old').setAttribute('d', fresh ? ROADS.old.filter(([, a, b]) => $('oldLines').checked && b >= 0 || mine >= 0 && (a === mine || b === mine)).map(l => l[0]).join('') : '');
   tiles(); if (quick) { labels(); return; }
-  buttons(); labels(); outline(); picked(); rows(); compare(); vote(); whereIs();
-  $('map').setAttribute('aria-label', G.today ? 'Map of today’s 50 states' : `Map of ${G.n} new states`);
+  buttons(); labels(); outline(); picked(); rows(); ways(); compare(); vote(); whereIs();
+  $('map').setAttribute('aria-label', G.today ? `Map of today’s 50 states${S.view === 'solver' ? ' with new districts' : ''}` : none ? 'Map of 435 districts without states' : `Map of ${G.n} new states`);
+}
+// The four maps side by side. The two maps without today's state lines share their districts.
+function ways() {
+  const N = HOUSE.numbers, made = S.map && S.plan && !S.run ? ratio(describe(S.map, S.plan, S.tint).pop).toFixed(2) + '×' : '–', now = ratio(S.today.pop).toFixed(1) + '×';
+  $('wayRows').textContent = ''; for (const [view, name, states, set] of [['today', 'Today', now, 'official'], ['solver', 'New districts', now, 'solver'], ['new', 'New states', made, 'borderless'], ['none', 'No states', '–', 'borderless']]) {
+    const n = N[set], tr = document.createElement('tr'), th = text('th', name); th.scope = 'row'; if (S.view === view) tr.className = 'hi'; tr.append(th, ...[states, (n.most_people / n.least_people).toFixed(2) + '×', num(n.border_km) + ' km', num(n.counties_split)].map(v => text('td', v))); $('wayRows').append(tr); }
+  $('wayNote').textContent = 'Today’s states differ in size, so their districts do too. The map without state lines has nearly equal districts. It was not told to keep counties whole.';
 }
 function tiles() {
+  if (G.none || S.view === 'solver') {
+    const n = HOUSE.numbers[G.none ? 'borderless' : 'solver'], o = HOUSE.numbers.official, set = (a, x, y, z) => { $(a + 'Name').textContent = x; $(a).textContent = y; $(a + 'Sub').textContent = z; };
+    set('tRatio', 'Biggest ÷ smallest district', (n.most_people / n.least_people).toFixed(2) + '×', `today ${(o.most_people / o.least_people).toFixed(2)}×`);
+    if (G.none) set('tPiece', 'Districts over a state line', num(n.over_state_lines), `of ${n.districts}`); else set('tPiece', 'District borders', num(n.border_km) + ' km', `today ${num(o.border_km)} km`);
+    set('tCut', 'Counties split', num(n.counties_split), `today ${num(o.counties_split)}`); return;
+  }
+  $('tRatioName').textContent = 'Biggest ÷ smallest';
   const r = ratio(G.pop), now = ratio(S.today.pop);
   $('tRatio').textContent = r.toFixed(r < 10 ? 2 : 1) + '×'; $('tRatioSub').textContent = `today ${now.toFixed(1)}×`;
 $('tPieceName').textContent = G.today ? 'Biggest' : 'Most mixed';
@@ -516,18 +548,18 @@ function extent(s) {                                                   // how wi
   return G.wide[s];
 }
 function outline() {
-  let d = ''; if (S.sel >= 0) for (const [line, a, b] of G.today ? ROADS.old : ROADS.lines) { const x = G.today ? a : S.map[a], y = b < 0 ? -1 : G.today ? b : S.map[b]; if (x !== y && (x === S.sel || y === S.sel)) d += line; }
+  let d = ''; if (S.sel >= 0) for (const [line, a, b] of G.today ? ROADS.old : ROADS.lines) { const at = onMap(), x = G.today ? a : at[a], y = b < 0 ? -1 : G.today ? b : at[b]; if (x !== y && (x === S.sel || y === S.sel)) d += line; }
   $('l-sel').setAttribute('d', d); 
   const edge = S.take ? new Set(G.members[S.sel].flatMap(d => near[d].filter((b, i) => i % 2 === 0 && S.map[b] !== S.sel))) : null;       // the pieces that touch the state
   $('l-dist').setAttribute('d', ROADS.lines.filter(([, a, b]) => edge ? edge.has(a) || edge.has(b) : b >= 0).map(l => l[0]).join('')); $('l-dist').classList.toggle('take', S.take);
-  $('l-far').setAttribute('d', !G.today && S.sel >= 0 ? dots(D.water.filter(([a, b]) => S.map[a] === S.sel && S.map[b] === S.sel).map(([a, b]) => [D.spot[a][0], D.spot[a][1], D.spot[b][0], D.spot[b][1]])) : '');
+  $('l-far').setAttribute('d', !G.today && S.sel >= 0 ? dots(D.water.filter(([a, b]) => onMap()[a] === S.sel && onMap()[b] === S.sel).map(([a, b]) => [D.spot[a][0], D.spot[a][1], D.spot[b][0], D.spot[b][1]])) : '');
   $('l-dist').style.display = !G.today && (S.take || S.cur >= 0 && document.activeElement === $('map')) ? '' : 'none';
   let c = ''; if (S.cur >= 0 && document.activeElement === $('map') && S.keys) for (const [line, a, b] of G.today ? ROADS.old : ROADS.lines) if ((a === S.cur) !== (b === S.cur)) c += line; $('l-cur').setAttribute('d', c);
 }
 function picked() {
   const s = S.sel; $('pick').hidden = s < 0; if (s < 0) S.take = false;
-  $('take').hidden = s < 0 || !!G.today || !!S.run; $('take').setAttribute('aria-pressed', S.take); $('take').textContent = S.take ? 'Done' : 'Add land'; if (s < 0) return;
-  $('pName').textContent = G.names[s]; $('pPeople').textContent = `${num(G.pop[s])} people, ` + (G.today ? `${G.size[s]} House ${G.size[s] === 1 ? 'seat' : 'seats'}` : `${G.size[s]} ${G.size[s] === 1 ? 'block' : 'blocks'} of land`);
+  $('take').hidden = s < 0 || !!G.today || !!G.none || !!S.run; $('take').setAttribute('aria-pressed', S.take); $('take').textContent = S.take ? 'Done' : 'Add land'; if (s < 0) return;
+  $('pName').textContent = G.names[s]; $('pPeople').textContent = `${num(G.pop[s])} people, ` + (G.today ? `${G.size[s]} House ${G.size[s] === 1 ? 'seat' : 'seats'}` : G.none ? '1 district' : `${G.size[s]} ${G.size[s] === 1 ? 'district' : 'districts'}`);
   $('pMix').textContent = ''; $('pMix').hidden = !!G.today; $('pSea').hidden = !!G.today || !(G.members[s].some(isOwn) && !G.members[s].every(isOwn));
   if (G.today) { $('pFrom').textContent = ''; $('pCity').textContent = ''; return; }
   mixOf(G.from[s]).forEach(([t, p]) => { const e = text('i', ''); e.style.width = 100 * p / G.pop[s] + '%'; e.style.background = COLORS[S.today.colors[t]]; $('pMix').append(e); });
@@ -542,19 +574,21 @@ function rows() {
 }
 function buttons() {
   const n = +$('count').value; $('countOut').textContent = n; $('draw').textContent = S.run ? 'Stop' : S.plan && S.plan.n === n && !S.plan.keep && S.view === 'new' ? `Draw ${n} again` : `Draw ${n} states`;
-  $('after').hidden = !S.plan && !S.back.length && !S.ahead.length; $('save').disabled = !S.plan || !!S.run; note();
-  $('undo').disabled = !S.back.length && !S.run; $('redo').disabled = !S.ahead.length || !!S.run; $('link').disabled = !S.plan || !!S.run; $('showNew').disabled = !S.map;
+  $('history').hidden = !S.plan && !S.back.length && !S.ahead.length; $('drawBar').hidden = ['solver', 'none'].includes(S.view); $('houseBox').hidden = S.view === 'none'; $('oldBox').hidden = !G || !!G.today; $('save').disabled = !!S.run; $('house').disabled = !!S.run; note();
+  $('undo').disabled = !S.back.length && !S.run; $('redo').disabled = !S.ahead.length || !!S.run; $('link').disabled = !!S.run;
   $('less').disabled = !D || n <= 2; $('more').disabled = !D || n >= MAX;
-  $('showToday').setAttribute('aria-pressed', S.view === 'today'); $('showNew').setAttribute('aria-pressed', S.view === 'new');
+  for (const [id, v] of [['showToday', 'today'], ['showSolver', 'solver'], ['showNew', 'new'], ['showNone', 'none']]) $(id).setAttribute('aria-pressed', S.view === v);
   $('stage').setAttribute('aria-busy', !!S.run);
   for (const id of ['scroll', 'cOut', 'vOut', 'tileMix', 'tileCut']) $(id).classList.toggle('stale', !!S.run);                  // these wait for the finished map
 }
 
 function note() {                                                       // one line under the map: why the numbers are what they are
-  let t = ''; if (G && !G.today && !S.run) {
+  let t = ''; if (G && G.today) t = S.view === 'solver' ? 'Thin lines: 435 new districts. Each lies inside one state of today.' : 'Thin lines: the 435 House districts of today.';
+  else if (G && G.none) t = 'Colours only tell the districts apart. Pick one to see which states it takes people from.';
+  else if (G && !S.run) {
     if (S.plan.moves.length) t = 'You moved land, so this is no longer the drawn map.';
     else if (S.plan.keep) t = 'Every state has as many House seats as before, so their numbers of people still differ.';
-    else { const low = Math.min(...G.size), more = G.size.filter(v => v > low).length; t = `Built from ${D.k} blocks of about 760,000 people: ` + (more ? `${more} ${more === 1 ? 'state gets' : 'states get'} ${low + 1}, ${G.n - more} ${G.n - more === 1 ? 'gets' : 'get'} ${low}.` : `every state gets ${low}.`); }
+    else { const low = Math.min(...G.size), more = G.size.filter(v => v > low).length; t = `Built from ${D.k} whole districts of about 760,000 people: ` + (more ? `${more} ${more === 1 ? 'state gets' : 'states get'} ${low + 1}, ${G.n - more} ${G.n - more === 1 ? 'gets' : 'get'} ${low}.` : `every state gets ${low}.`); }
     if (S.plan.n < 4 && !S.plan.moves.length) t += ' With so few states, nearly every draw ends on the same map.';
     t += ' Pick a state to see what it is made of.';
   }
@@ -582,7 +616,7 @@ async function vote() {
   if (!ballots) { $('vOut').textContent = 'Loading…'; try { ballots = await fetchJson('borderless_votes.json'); } catch (e) { ballots = null; $('vOut').textContent = 'The votes did not load. Close and open this box to try again.'; return; } }
   const y = $('year').value, won = (d, r) => { let a = 0, b = 0, t = 0; d.forEach((v, i) => { if (v > r[i]) a++; else if (v < r[i]) b++; else t++; }); return `Democratic ${a}, Republican ${b}` + (t ? `, tied ${t}` : ''); }, close = (d, r) => d.filter((v, i) => Math.abs(v - r[i]) < (v + r[i]) / 100).length;
   const now = 'Today: ' + won(ballots.today[y].d, ballots.today[y].r) + ' states.'; if (!G || G.today) { $('vOut').textContent = now; return; }
-  const add = side => G.members.map(m => sum(m.map(d => ballots.districts[y][side][d]))); const d = add('d'), rep = add('r'); $('vOut').textContent = 'This map: ' + won(d, rep) + ` states. ${close(d, rep)} of them within one point. ` + now;
+  const add = side => G.members.map(m => sum(m.map(d => ballots.districts[y][side][d]))); const d = add('d'), rep = add('r'); $('vOut').textContent = 'This map: ' + won(d, rep) + ` ${G.none ? 'districts' : 'states'}. ${close(d, rep)} of them within one point. ` + now;
 }
 
 // ---------------------------------------------------------------- find a place: a state, one of the larger cities, or a county
@@ -597,8 +631,8 @@ function placeOf(typed) {
 function placeIn(p) {
   const here = new Map(), put = (s, v) => here.set(s, (here.get(s) || 0) + v);
   if (p.state >= 0) { if (G.today) put(p.state, 1); else G.from.forEach((m, s) => { if (m.get(p.state)) put(s, m.get(p.state)); }); }
-  else if (p.city) put(G.today ? D.states.findIndex(s => s[0] === p.city[1]) : S.map[p.city[3]], 1);
-  else if (G.today) put(p.county[0], 1); else for (let i = 0; i < p.county[2].length; i += 2) put(S.map[p.county[2][i]], p.county[2][i + 1]);
+  else if (p.city) put(G.today ? D.states.findIndex(s => s[0] === p.city[1]) : onMap()[p.city[3]], 1);
+  else if (G.today) put(p.county[0], 1); else for (let i = 0; i < p.county[2].length; i += 2) put(onMap()[p.county[2][i]], p.county[2][i + 1]);
   return mixOf(here);
 }
 function whereIs(move) {
@@ -660,6 +694,8 @@ function begin(plan, quiet) {                                            // quie
 const times = pop => { const r = ratio(pop); return r.toFixed(r < 10 ? 2 : 1); };
 const todayLine = () => `California has ${times(S.today.pop)} times the people of Wyoming. What if all states were about equal?`;
 function headline() {
+  if (S.view === 'solver') return 'Same 50 states, new districts. Every state gets its own map of short borders and few split counties.';
+  if (G.none) return `No states, only ${HOUSE.numbers.borderless.districts} districts. ${HOUSE.numbers.borderless.over_state_lines} of them cross a state line of today.`;
   if (G.keep && !S.plan.moves.length) return `${G.n} states with today’s House seats. ${$('tCut').textContent} of people keep their state.`;
   return `${G.n} states. The biggest has ${times(G.pop)} times the people of the smallest. Today: ${times(S.today.pop)} times.`;
 }
@@ -687,12 +723,13 @@ function add(d) {
 
 // ---------------------------------------------------------------- address of the map: reload and links bring it back
 function toHash() {
-  const p = S.plan; let h = ''; if (p && S.map) h = `#states=${p.n}&size=${p.keep ? 'today' : 'equal'}&map=${p.seed}` + (p.stop ? `&stop=${p.stop}` : '') + (p.moves.length ? '&moves=' + p.moves.map(m => m.join('.')).join('_') : '') + `&data=${D.build}`;
+  const p = S.plan; let h = ''; if (S.view === 'solver' || S.view === 'none') h = '#view=' + S.view; else if (p && S.map) h = `#states=${p.n}&size=${p.keep ? 'today' : 'equal'}&map=${p.seed}` + (p.stop ? `&stop=${p.stop}` : '') + (p.moves.length ? '&moves=' + p.moves.map(m => m.join('.')).join('_') : '') + `&data=${D.build}`;
   try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { /* a sandboxed frame may forbid it */ }
 }
 const TORN = 'Part of link not readable. ';
 async function fromHash() {
   let torn = false; const q = new URLSearchParams(location.hash.slice(1)), whole = (k, lo, hi, other) => { const v = Number(q.get(k)); if (!q.has(k)) return other; if (q.get(k) && Number.isInteger(v) && v >= lo && v <= hi) return v; torn = true; return other; };
+  if (['solver', 'none'].includes(q.get('view'))) { if (S.run) S.stopHere(); S.view = q.get('view'); S.sel = S.cur = -1; S.take = false; show(); say(headline()); return; }
   if (!q.has('states')) { S.view = 'today'; S.sel = S.cur = -1; S.take = false; show(); say(['size', 'map', 'stop', 'moves'].some(k => q.has(k)) ? TORN + todayLine() : todayLine()); return; }
   const keep = q.get('size') === 'today'; torn = q.has('size') && !['equal', 'today'].includes(q.get('size')) || keep && q.get('states') !== '50';
   const plan = { n: keep ? 50 : whole('states', 2, MAX, 50), keep, seed: whole('map', 1, 1e6, 1), stop: 0, moves: [] }, same = !q.has('data') || q.get('data') === D.build;
@@ -709,7 +746,7 @@ async function copyLink() {
 async function savePicture() {
   const map = $('map'); labels(V.w / 950); const twin = map.cloneNode(true), from = [...map.querySelectorAll('*')], wide = 1950, tall = 1220, strip = 110, c = document.createElement('canvas');
   [...twin.querySelectorAll('*')].forEach((e, i) => { const v = getComputedStyle(from[i]); for (const k of ['fill', 'stroke', 'opacity', 'display', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'paint-order', 'text-anchor', 'font-family', 'font-weight']) e.style.setProperty(k, v.getPropertyValue(k)); if (e.tagName === 'path') { e.style.setProperty('vector-effect', 'non-scaling-stroke'); e.style.strokeWidth = 2 * parseFloat(v.strokeWidth) + 'px'; } });
-  labels(); const line = G.today ? `Today: ${todayLine().split('.').slice(0, -1).join('.')}.` : headline(), name = G.today ? 'states-today.png' : `new-states-${S.plan.n}-map-${S.plan.seed}.png`;
+  labels(); const line = S.view === 'today' ? `Today: ${todayLine().split('.').slice(0, -1).join('.')}.` : headline(), name = S.view === 'solver' ? 'new-districts.png' : G.none ? 'no-states.png' : G.today ? 'states-today.png' : `new-states-${S.plan.n}-map-${S.plan.seed}.png`;
   twin.setAttribute('xmlns', SVG); twin.setAttribute('width', wide); twin.setAttribute('height', tall);
   try {
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(twin)); await img.decode();
@@ -727,7 +764,7 @@ function setView(x, y, w) {
 const zoom = (by, at) => { const c = at || [V.x + V.w / 2, V.y + V.w * H / W / 2], w = Math.max(24, Math.min(W, V.w / by)), k = w / V.w; setView(c[0] - (c[0] - V.x) * k, c[1] - (c[1] - V.y) * k, w); };
 const toMap = e => { const m = $('map').getScreenCTM(); return m ? [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d] : [0, 0]; };
 const under = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.dataset ? (G.today ? t.dataset.s && $('map').contains(t) ? +t.dataset.s : -1 : t.dataset.d ? +t.dataset.d : -1) : -1; };
-const groupOf = d => d < 0 ? -1 : G.today ? d : S.map[d];
+const groupOf = d => d < 0 ? -1 : G.today ? d : onMap()[d];
 function wirePointer() {
   const m = $('map'), down = new Map(); let start = null, moved = false, gap = 0;
   m.addEventListener('pointerdown', e => { S.keys = false; down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size === 1) { start = { x: e.clientX, y: e.clientY, vx: V.x, vy: V.y }; moved = false; } else { moved = true; const [a, b] = [...down.values()]; gap = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
@@ -770,10 +807,12 @@ function wire() {
   $('draw').onclick = () => draw(false); $('sizeToday').onclick = () => draw(true); $('save').onclick = savePicture; $('again').onclick = load; $('link').onclick = copyLink;
   $('count').oninput = () => { buttons(); };                             // the slider and its buttons only set the number; Draw draws
   $('less').onclick = () => setCount(+$('count').value - 1); $('more').onclick = () => setCount(+$('count').value + 1);
-  $('undo').onclick = () => { if (!S.back.length) return; const running = !!S.run, now = running ? null : snap(); if (now) S.ahead.push(now); restore(S.back.pop()); say(S.plan ? 'Undone. ' + (G.today ? '' : headline()) : 'Undone.'); };
+  $('undo').onclick = () => { if (!S.back.length) return; const running = !!S.run, now = running ? null : snap(); if (now) S.ahead.push(now); restore(S.back.pop()); say('Undone. ' + (S.view === 'today' ? '' : headline())); };
   $('redo').onclick = () => { if (!S.ahead.length || S.run) return; S.back.push(snap()); restore(S.ahead.pop()); say('Done again.'); };
-  const look = view => { S.view = view; S.sel = S.cur = -1; S.take = false; show(); if (S.place) { S.sel = placeIn(S.place)[0][0]; show(); } };
-  $('showToday').onclick = () => { if (S.run) S.stopHere(); look('today'); say(todayLine()); }; $('showNew').onclick = () => { if (!S.map) return; look('new'); say(headline()); };
+  const look = view => { if (S.run) S.stopHere(); S.view = view; S.sel = S.cur = -1; S.take = false; show(); toHash(); if (S.place) { S.sel = placeIn(S.place)[0][0]; show(); } };
+  $('showToday').onclick = () => { look('today'); say(todayLine()); }; $('showNew').onclick = () => { if (!S.map) return draw(false); look('new'); say(headline()); };
+  for (const [id, v] of [['showSolver', 'solver'], ['showNone', 'none']]) $(id).onclick = () => { look(v); say(headline()); };
+  $('house').onchange = () => { if (G && !S.run) show(); };
   $('oldLines').onchange = () => { if (G) show(); }; $('compare').onchange = () => { if (G) compare(); }; $('cmpDraw').onclick = () => setCount(+$('cmpDraw').dataset.n, true);
   $('take').onclick = () => { S.take = !S.take; picked(); outline(); say(S.take ? `Pick an outlined piece to add it to ${G.names[S.sel]}. Most hold about 760,000 people.` : headline()); }; $('pClose').onclick = () => { pick(-1); $('map').focus(); };
   $('rows').onclick = e => { const b = e.target.closest('button'); if (!b || S.run) return; const s = +b.dataset.s; S.take = false; pick(s === S.sel ? -1 : s); if (narrow.matches && S.sel >= 0) $('say').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); const again = $('rows').querySelector(`button[data-s="${s}"]`); if (again) again.focus({ preventScroll: true }); };

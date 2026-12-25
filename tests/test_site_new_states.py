@@ -1,4 +1,4 @@
-"""Browser checks of "Re-draw the states" (site/regions/).
+"""Browser checks of "The whole US" (site/regions/).
 
 Every map read from the page is counted again from the block groups with tests/recount.py, which shares no
 code with the page. The numbers a visitor sees must equal that count.
@@ -294,7 +294,7 @@ def test_old_numbers_are_not_shown_while_drawing(visit):  # noqa: F811
     seen = page.evaluate("[S.run !== 0, document.getElementById('rows').checkVisibility({ visibilityProperty: true })]")
     assert seen == [True, False]
     page.wait_for_function(IDLE, timeout=60_000)
-    assert page.is_visible("#rows") and page.inner_text("thead th:nth-child(3)") == "Made of"
+    assert page.is_visible("#rows") and page.inner_text("table:has(#rows) thead th:nth-child(3)") == "Made of"
 
 
 def test_a_link_is_drawn_in_short_slices(visit):  # noqa: F811
@@ -539,7 +539,7 @@ def test_a_visitor_adds_land_by_touch_without_leaving_the_map(visit):  # noqa: F
     page.touchscreen.tap(*page.evaluate(aim, "state")[:2])
     assert page.inner_text("#take") == "Add land"
     words = page.inner_text("#pPeople")
-    assert words.endswith(f", {(grouping(page) == page.evaluate('S.sel')).sum()} blocks of land") and "district" not in words
+    assert words.endswith(f", {(grouping(page) == page.evaluate('S.sel')).sum()} districts")
     for state in ("Add land", "Done"):
         stage, take = (page.locator(e).bounding_box() for e in ("#stage", "#take"))
         assert page.inner_text("#take") == state and stage["y"] >= 0
@@ -791,3 +791,77 @@ def test_the_page_says_what_the_numbers_rest_on(visit):  # noqa: F811
     assert "again and again" in text and "thousands of times" not in text, "two states take 240 steps, not thousands"
     shown = page.evaluate("document.querySelector('main').innerText")
     assert len(shown.split("Method and sources")[0].split()) < 330, "almost no prose outside the fold"
+
+
+# ---------------------------------------------------------------- four ways to divide the country
+
+
+def test_numbers_of_the_four_maps_are_true():
+    """Districts inside today's states are counted state by state; the lines between the states are the same on both maps."""
+    n = stored("us_districts.json")["numbers"]
+    seats = {a: s["seats"] for a, s in stored("us.json")["states"].items()}
+    km, inside = {}, {}
+    for name, field in (("official", "current"), ("solver", "plan")):
+        people, split, inside[name] = [], 0, 0.0
+        for state, k in seats.items():
+            base = stored(f"{state}.json")
+            r = recount(state, np.unique(base[field], return_inverse=True)[1] if k > 1 else np.zeros(base["n"], int))
+            assert len(r["people"]) == k
+            people += list(r["people"])
+            split += r["counties_split"]
+            inside[name] += r["border_cut_km"]
+        assert [n[name]["most_people"], n[name]["least_people"], n[name]["counties_split"]] == [max(people), min(people), split]
+        assert n[name]["districts"] == len(people) == 435 and n[name]["over_state_lines"] == 0
+        km[name] = n[name]["border_km"]
+    assert km["official"] - km["solver"] == pytest.approx(inside["official"] - inside["solver"], abs=2)
+    r = recount("US", plan(), k=435, country=country())
+    lived = country()["pop"] > 0
+    over = sum(len(np.unique(old_state_of_units()[lived & (plan() == d)])) > 1 for d in range(435))
+    b = n["borderless"]
+    assert [b["most_people"], b["least_people"], b["counties_split"], b["over_state_lines"]] == [max(r["people"]), min(r["people"]), r["counties_split"], over]
+    assert b["border_km"] == pytest.approx(r["border_cut_km"], abs=2)
+
+
+def test_the_four_buttons_show_four_maps(visit):  # noqa: F811
+    page = visit("regions/")
+    n = stored("us_districts.json")["numbers"]
+    assert page.locator("#wayRows tr.hi th").inner_text() == "Today" and page.is_hidden("#oldBox")
+    paths = {"today": page.get_attribute("#l-house", "d")}
+    for button, view, name in (("#showSolver", "solver", "New districts"), ("#showNone", "none", "No states")):
+        page.click(button)
+        assert page.url.endswith("#view=" + view) and page.get_attribute(button, "aria-pressed") == "true"
+        assert page.locator("#wayRows tr.hi th").inner_text() == name and page.is_hidden("#draw")
+        paths[view] = page.get_attribute("#l-house", "d")
+        numbers = n["borderless" if view == "none" else "solver"]
+        assert page.inner_text("#tCut") == f"{numbers['counties_split']:,}"
+    assert page.evaluate("[G.pieces, new Set(G.names).size]") == [435, 435]
+    page.click("#showNew")  # no map yet, so the button draws one
+    page.wait_for_function("S.map !== null && " + IDLE, timeout=60_000)
+    check_against_recount(page, 50)
+    assert "#states=50" in page.url and page.locator("#wayRows tr.hi td").first.inner_text() == page.inner_text("#tRatio")
+    assert len({*paths.values()}) == 3 and page.get_attribute("#l-house", "d") == paths["none"]
+    page.uncheck("#house")
+    assert page.get_attribute("#l-house", "d") == ""
+    page.click("#showNone")
+    assert page.get_attribute("#l-house", "d") == paths["none"], "without states the districts are the map"
+    assert page.problems == []
+
+
+def test_a_place_and_a_picked_district_without_states(visit):  # noqa: F811
+    page = visit("regions/#view=none")
+    page.fill("#county", "Chicago")
+    page.press("#county", "Enter")
+    home = next(c[3] for c in stored("borderless.json")["cities"] if c[0] == "Chicago")
+    assert page.evaluate("S.sel") == home and page.is_hidden("#take")
+    assert page.inner_text("#cOut") == f"The center of Chicago is in {page.evaluate('G.names')[home]}."
+    assert page.evaluate("Math.abs(G.pop[S.sel] - 760000) < 40000")
+    assert page.problems == []
+
+
+def test_a_view_link_during_a_run_ends_the_run(visit):  # noqa: F811
+    page = visit("regions/", **MOVING)
+    page.click("#draw")
+    page.evaluate("location.hash = 'view=solver'")
+    page.wait_for_function("S.view === 'solver' && " + IDLE)
+    page.wait_for_timeout(1500)
+    assert page.evaluate("S.view") == "solver" and page.problems == []

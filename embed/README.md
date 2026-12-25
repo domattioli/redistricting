@@ -5,17 +5,17 @@ The toys are static pages under `site/`. They need no build step, no server code
 ```
 site/
   index.html            optional landing page
-  fair-lines/index.html state solver + borderless US   (uses a Blob Web Worker)
-  draw/index.html       draw your own districts
-  regions/index.html    re-draw the states             (one data file, 0.3 MB; a second, 0.02 MB,
+  state/index.html      one state, many maps          (two files per state opened; one more, and a Blob Web Worker,
+                                                     when a visitor runs something. Needs fair-lines/ next to it)
+  regions/index.html    the whole US                  (two data files, 0.4 MB; a third, 0.02 MB,
                                                      when a visitor opens the votes)
-  mesh/index.html       mesh to map                   (one state file and one mesh file per state opened)
-  compare/index.html    compare the maps              (numbers of all states; two files per state opened)
+  draw/index.html       draw your own districts
+  fair-lines/index.html the full state solver         (uses a Blob Web Worker)
   skin.css, fonts/      shared colours and web fonts, loaded by the toys as ../skin.css
-  data/                 shared JSON, 63.4 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+  data/                 shared JSON, 61.0 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
                         national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
-                        borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw),
-                        mesh/<ST>.json x44 (mesh), compare/numbers.json and compare/<ST>.json x44 (compare).
+                        borderless.json, borderless_votes.json and us_districts.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw),
+                        maps/numbers.json, maps/<ST>.json x44 and mesh/<ST>.json x44 (state).
                         No page reads borderless_plan.json: it is there for recounts.
   img/                  screenshots
 ```
@@ -44,11 +44,10 @@ cp -r site  <your-site>/public/projects/redistricting      # Astro/Next public/,
 Then link or iframe each toy:
 
 ```html
-<a href="/projects/redistricting/fair-lines/">State solver</a>
+<a href="/projects/redistricting/state/">One state, many maps</a>
+<a href="/projects/redistricting/regions/">The whole US</a>
 <a href="/projects/redistricting/draw/">Draw your own</a>
-<a href="/projects/redistricting/regions/">Re-draw the states</a>
-<a href="/projects/redistricting/mesh/">Mesh to map</a>
-<a href="/projects/redistricting/compare/">Compare the maps</a>
+<a href="/projects/redistricting/fair-lines/">State solver</a>
 ```
 
 ```html
@@ -60,15 +59,11 @@ Then link or iframe each toy:
         width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/regions/" title="Re-draw the states"
+<iframe src="/projects/redistricting/regions/" title="The whole US"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/mesh/" title="Mesh to map"
-        width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
-
-<iframe src="/projects/redistricting/compare/" title="Compare the maps"
+<iframe src="/projects/redistricting/state/" title="One state, many maps"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
@@ -77,7 +72,7 @@ If your generator rewrites or hashes static files, exclude this folder from proc
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 63 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
+Host the pages yourself but leave out the 61 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `state/`, `regions/`, `draw/` and `fair-lines/`, right after `<meta charset="utf-8">`:
 
 ```html
 <script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
@@ -109,8 +104,8 @@ If you serve nothing, link to the repository and let visitors run it locally (`p
 
 ## Iframe attributes: why these
 
-- `sandbox="allow-scripts allow-same-origin"`: scripts are required; same-origin is required so the page can fetch its data from your origin and so the Blob Web Worker (national solve) starts. The state solver also offers its map as a picture to save, which needs `allow-downloads`. The toys open no popups, forms or top-level navigation, so none of those sandbox tokens are needed. In `localStorage` they keep the key `theme` (`light` or `dark`), so a site on the same origin can set the starting theme; the state solver also keeps the visitor's last maps and settings (keys that start with `fairlines.`). Nothing is sent anywhere. Note that scripts plus same-origin on a same-origin page lets the framed page remove its own sandbox, so the sandbox only protects when the toys are hosted on a different origin than your site (recipe b with the pages on a separate subdomain).
-- `allow="clipboard-write"`: the "Copy link" button of the state solver and of Re-draw the states needs it when the toy is on another origin. No other Permissions-Policy feature (camera, geolocation, fullscreen, ...) is used.
+- `sandbox="allow-scripts allow-same-origin"`: scripts are required; same-origin is required so the page can fetch its data from your origin and so the Blob Web Workers (state, fair-lines) start. The state solver and The whole US also offer their map as a picture to save, which needs `allow-downloads`. The toys open no popups, forms or top-level navigation, so none of those sandbox tokens are needed. In `localStorage` they keep the key `theme` (`light` or `dark`), so a site on the same origin can set the starting theme; the state solver also keeps the visitor's last maps and settings (keys that start with `fairlines.`). Nothing is sent anywhere. Note that scripts plus same-origin on a same-origin page lets the framed page remove its own sandbox, so the sandbox only protects when the toys are hosted on a different origin than your site (recipe b with the pages on a separate subdomain).
+- `allow="clipboard-write"`: the "Copy link" button of the state solver and of The whole US needs it when the toy is on another origin. No other Permissions-Policy feature (camera, geolocation, fullscreen, ...) is used.
 - `referrerpolicy="no-referrer"`: nothing needs the referrer.
 - Height: use `min-height` as above; the pages are fixed-layout dashboards, not auto-sizing, so there is no `postMessage` resize protocol.
 - Both recipes above are exercised by `scripts/verify_site.py` (same-origin host, and a cross-origin host with the data on another origin).
@@ -122,7 +117,7 @@ If your site sets a CSP, the framed pages need:
 - `script-src 'unsafe-inline'` (the pages carry their script inline)
 - `style-src 'self' 'unsafe-inline'` (`'self'` for `skin.css`, the rest is inline)
 - `font-src 'self'` (the web fonts in `fonts/`)
-- `worker-src blob:` (fair-lines only; the other toys use no workers)
+- `worker-src blob:` (state and fair-lines only; the other toys use no workers)
 - `img-src data:` (fair-lines national size overlay is a data URI)
 - `connect-src 'self'` plus `https://cdn.jsdelivr.net` if you use the CDN base
 - landing page (`site/index.html`) only: `img-src 'self'` for its pictures and, optional, `style-src https://fonts.googleapis.com` with `font-src https://fonts.gstatic.com` for its web fonts; without them it falls back to system fonts. The toys make no request to another host unless you point the data base at one. There is no analytics or tracking.
@@ -130,6 +125,6 @@ If your site sets a CSP, the framed pages need:
 
 ## Notes
 
-- Sizes: `site/` is 66.7 MB, of which `site/data/` is 63.4 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania), 0.1 MB (regions), 0.03 MB (mesh) and 0.02 MB (compare).
-- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. `mesh/#PA&step=3` opens the last step for a state with two or more districts; `&blocks=100` and `&cross=1` choose another mesh. `compare/#PA&map=county` opens one state and one kind of map. There is no file for the District of Columbia, which has no voting House seat.
+- Sizes: `site/` is 63.5 MB, of which `site/data/` is 61.0 MB. Toy pages are 0.05 MB (state), 0.1 MB (regions), 1.3 MB (draw, includes Pennsylvania) and 0.2 MB (fair-lines).
+- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. `regions/#view=solver` and `regions/#view=none` open the other two maps of the country. `state/#PA&map=county` opens one state and one kind of map; `&view=all` and `&view=agree` choose the view, and `&map=mix&mix=solver.county` combines two maps. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.
