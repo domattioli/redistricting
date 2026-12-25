@@ -1,0 +1,17 @@
+state,elements_per_district,size,not_crossed,price,price_per_district,no_cut_possible,largest_element,elements,price_strict,strict_share,commit,plan_sha
+AZ,30,people,-,1.109,1.135,0,0.1039,269,1.177,1,b6869bec5970,232ec6dd0cf2
+AZ,30,people,county,1.072,1.11,0,0.1166,270.3,1.163,1,b6869bec5970,232ec6dd0cf2
+AZ,30,even+cap,-,1.105,1.169,0,0.1469,270,1.26,1,b6869bec5970,232ec6dd0cf2
+AZ,30,even+cap,county,1.068,1.145,0,0.1569,270.7,1.227,1,b6869bec5970,232ec6dd0cf2
+AZ,30,even,-,1.081,1.115,0,1.044,269.3,1.366,1,b6869bec5970,232ec6dd0cf2
+AZ,30,even,county,1.063,1.093,0,1,271.3,1.356,1,b6869bec5970,232ec6dd0cf2
+AZ,30,"people, border lengths ignored",-,1.213,1.162,0,0.1155,270,1.229,1,b6869bec5970,232ec6dd0cf2
+AZ,30,"people, border lengths ignored",county,1.113,1.152,0,0.1256,271,1.213,1,b6869bec5970,232ec6dd0cf2
+AZ,100,people,-,1.092,1.095,0,0.03985,900,1.119,1,b6869bec5970,232ec6dd0cf2
+AZ,100,people,county,1.065,1.095,0,0.03527,895.7,1.119,1,b6869bec5970,232ec6dd0cf2
+AZ,100,even+cap,-,1.021,1.125,0,0.0911,907.3,1.138,1,b6869bec5970,232ec6dd0cf2
+AZ,100,even+cap,county,1.018,1.126,0,0.09707,907.7,1.139,1,b6869bec5970,232ec6dd0cf2
+AZ,100,even,-,1.02,1.121,0,0.09874,907.3,1.137,1,b6869bec5970,232ec6dd0cf2
+AZ,100,even,county,1.018,1.114,0,0.09663,908.3,1.13,1,b6869bec5970,232ec6dd0cf2
+AZ,100,"people, border lengths ignored",-,1.136,1.119,0,0.03492,902,1.138,1,b6869bec5970,232ec6dd0cf2
+AZ,100,"people, border lengths ignored",county,1.057,1.122,0,0.03645,894.7,1.148,1,b6869bec5970,232ec6dd0cf2

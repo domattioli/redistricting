@@ -1,0 +1,42 @@
+rough/none: DROPPED (broken maps: CA, NY)
+metis-county/none: NY left out (broken maps: NY)
+page/none: CA left out (broken maps: CA)
+elements-100/people+county: NY left out (broken maps: NY)
+
+pol cost against metis/none, best of 1
+      elements-30/people+county            metis/none                           pol    +0.037  median   -0.297  [-0.922, +0.972]  p 1.000  better in 17/32  too small to matter
+      cells/people                         metis/none                           pol    +0.505  median   +0.490  [-0.675, +1.574]  p 1.000  better in 15/32  too small to matter
+      page/none                            metis/none                           pol    +0.509  median   +0.665  [-0.818, +1.762]  p 1.000  better in 12/31  too small to matter
+
+pol pp_mean against metis/none, best of 1
+      elements-30/people+county            metis/none                           pol    +0.000  median   +0.000  [-0.005, +0.005]  p 1.000  better in 16/32  too small to matter
+      cells/people                         metis/none                           pol    +0.002  median   +0.001  [-0.003, +0.008]  p 1.000  better in 16/32  too small to matter
+      page/none                            metis/none                           pol    +0.002  median   +0.002  [-0.004, +0.008]  p 1.000  better in 18/31  too small to matter
+rough/none: DROPPED (broken maps: CA, NY)
+metis-county/none: NY left out (broken maps: NY)
+page/none: CA left out (broken maps: CA)
+elements-100/people+county: NY left out (broken maps: NY)
+
+pol cost against metis/none, best of 2
+      elements-30/people+county            metis/none                           pol    +0.124  median   -0.222  [-0.692, +0.962]  p 0.772  better in 17/32  too small to matter
+      cells/people                         metis/none                           pol    +0.969  median   +0.543  [+0.086, +1.909]  p 0.115  better in 14/32  too small to matter
+      page/none                            metis/none                           pol    +1.115  median   +0.806  [+0.155, +2.132]  p 0.115  better in 13/31  unclear
+
+pol pp_mean against metis/none, best of 2
+      elements-30/people+county            metis/none                           pol    -0.003  median   -0.002  [-0.009, +0.002]  p 0.805  better in 14/32  too small to matter
+      cells/people                         metis/none                           pol    -0.001  median   -0.001  [-0.006, +0.003]  p 1.000  better in 15/32  too small to matter
+      page/none                            metis/none                           pol    -0.001  median   +0.001  [-0.006, +0.003]  p 1.000  better in 16/31  too small to matter
+rough/none: DROPPED (broken maps: CA, NY)
+metis-county/none: NY left out (broken maps: NY)
+page/none: CA left out (broken maps: CA)
+elements-100/people+county: NY left out (broken maps: NY)
+
+pol cost against metis/none, best of 3
+      elements-30/people+county            metis/none                           pol    +0.388  median   -0.034  [-0.429, +1.251]  p 0.386  better in 16/32  too small to matter
+      cells/people                         metis/none                           pol    +1.188  median   +1.022  [+0.300, +2.154]  p 0.034  better in 13/32  unclear
+      page/none                            metis/none                           pol    +1.364  median   +0.805  [+0.472, +2.338]  p 0.019  better in 12/31  unclear
+
+pol pp_mean against metis/none, best of 3
+      elements-30/people+county            metis/none                           pol    -0.006  median   -0.005  [-0.013, +0.000]  p 0.263  better in 12/32  unclear
+      cells/people                         metis/none                           pol    -0.002  median   +0.001  [-0.007, +0.002]  p 0.496  better in 18/32  too small to matter
+      page/none                            metis/none                           pol    -0.003  median   +0.000  [-0.009, +0.002]  p 0.496  better in 15/31  too small to matter
