@@ -132,15 +132,17 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
       <div class="row">
         <button type="button" data-k="50">50 states</button><button type="button" data-k="435">435 districts</button>
       </div>
+      <p class="soft" id="kHint" hidden></p>
       <div class="slide"><label for="k">How many</label><input type="range" id="k" min="0" max="1000" step="1"><output id="kOut" for="k"></output></div>
       <div class="row"><span>Equal</span><span class="seg" role="group" aria-label="What is equal"><button type="button" data-size="0">People</button><button type="button" data-size="1">Land</button></span></div>
+      <p class="soft" id="sizeHint" hidden>Games score equal people only. Land gets a score in Free play.</p>
     </div>
     <fieldset class="card" id="algos"><legend><b>How the map is drawn</b></legend></fieldset>
     <div class="card">
       <div class="slide"><label for="compact">Round shapes</label><input type="range" id="compact" min="0" max="100" step="5"><output id="compactOut" for="compact"></output></div>
       <div class="slide"><label for="today">Close to today</label><input type="range" id="today" min="0" max="100" step="5"><output id="todayOut" for="today"></output></div>
       <p class="soft" id="todayHint" hidden></p>
-      <p class="soft" id="todayNote">“Today” here is rebuilt from small census areas. It is not the exact official map: district sizes can be off by about 3% and a district can show in separate parts.</p>
+      <p class="soft" id="todayNote">“Today” here is rebuilt from US Census Bureau TIGER 2026, 120th Congress districts, block groups by centre point. It is not the exact official map: district sizes can be a little off and a district can show in separate parts.</p>
     </div>
     <div class="card">
       <label for="find"><b>Find my town</b></label>
@@ -182,7 +184,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
         <li>Commuting ties: U.S. Census Bureau.</li>
         <li id="sciSource" hidden>Facebook friendships: Meta Social Connectedness Index (CC0).</li>
         <li>Presidential vote estimates: ALARM and DRA (CC BY-SA 4.0), VEST (CC BY 4.0).</li>
-        <li>Today&rsquo;s districts: rebuilt per block group from the state sources listed in the full table.</li>
+        <li>Today&rsquo;s districts: US Census Bureau TIGER 2026, 120th Congress districts, block groups by centre point.</li>
       </ul>
       <p><a id="sourcesLink">Full list of sources and licenses</a></p>
     </details>
@@ -215,12 +217,12 @@ const PARTS = {
   county: 'Counties kept whole', city: 'Cities kept whole', equal: 'Pieces equal', round: 'Round shapes', state: 'State lines kept', stay: 'People who stay in their district',
 };
 const CHALLENGES = {
-  county: { name: 'Whole counties', goal: 'Keep counties whole and pieces equal: how close?', k: 50, parts: ['county', 'equal'] },
-  round: { name: 'Round states', goal: 'Draw 50 round, equal states.', k: 50, parts: ['round', 'equal'] },
-  home: { name: 'Cities and state lines', goal: '435 districts: keep cities and state lines whole.', k: 435, parts: ['city', 'state'] },
-  stay: { name: 'Move few people', goal: '435 round districts that move as few people as you can.', k: 435, parts: ['stay', 'round'] },
+  county: { name: 'Whole counties', goal: '{k} pieces: keep counties whole and pieces equal: how close?', k: 50, parts: ['county', 'equal'] },
+  round: { name: 'Round shapes', goal: 'Draw {k} round, equal pieces.', k: 50, parts: ['round', 'equal'] },
+  home: { name: 'Cities and state lines', goal: '{k} pieces: keep cities and state lines whole.', k: 435, parts: ['city', 'state'] },
+  stay: { name: 'Move few people (435 only)', goal: '435 round districts that move as few people as you can.', k: 435, parts: ['stay', 'round'], only: 435 },
   daily: null,
-  free: { name: 'Free play', goal: 'Free play: counties whole, pieces equal and round.', k: 0, parts: ['county', 'equal', 'round'] },
+  free: { name: 'Free play', goal: 'Free play, {k} pieces: counties whole, equal and round.', k: 0, parts: ['county', 'equal', 'round'] },
 };
 function daily(date) {
   let h = 2166136261;
@@ -229,9 +231,13 @@ function daily(date) {
   let p = a[(h >>> 8) % a.length];
   if (p === 'state' && k < 50) p = 'county';
   const words = { county: 'counties whole', city: 'cities whole', round: 'round shapes', state: 'state lines' };
-  return { name: 'Daily puzzle', goal: 'Daily ' + date + ': ' + k + ' equal pieces, ' + words[p] + '.', k, parts: [p, 'equal'], date };
+  return { name: 'Daily puzzle', goal: 'Daily ' + date + ': {k} equal pieces, ' + words[p] + '.', k, parts: [p, 'equal'], date };
 }
 const challenge = s => s.ch === 'daily' ? daily(s.date) : CHALLENGES[s.ch];
+function goalText(s) {
+  const c = challenge(s);
+  return c.goal.replace('{k}', s.k) + (s.ch === 'daily' && s.k !== c.k ? ' Today’s puzzle is ' + c.k + ' pieces.' : '');
+}
 const clamp = v => Math.max(0, Math.min(100, v));
 function partScore(part, st, k, big) {
   // With few pieces most maps cut more than three per piece, so the zero point never drops under 300.
@@ -526,11 +532,11 @@ const offGoal = () => {
   const c = challenge(S);
   if (!c.k) return '';
   if (S.area) return 'This game is for the whole US.';
-  if (S.k !== c.k) return 'This game needs ' + c.k + ' pieces.';
+  if (c.only && S.k !== c.only) return 'This game needs ' + c.only + ' pieces: today has ' + c.only + ' districts to stay in.';
   if (S.size !== 0) return 'This game needs equal people.';
   return '';
 };
-const bestKey = () => 'play-best-' + S.ch + (S.ch === 'daily' ? '-' + S.date : '') + (S.ch === 'free' ? '-' + S.k + '-' + S.size + '-' + S.area : '');
+const bestKey = () => 'play-best-' + S.ch + (S.ch === 'daily' ? '-' + S.date : '') + (S.ch === 'free' ? '-' + S.k + '-' + S.size + '-' + S.area : S.k !== challenge(S).k ? '-' + S.k : '');
 const readBest = () => { try { const v = localStorage.getItem(bestKey()); return v === null ? null : +v; } catch (e) { return null; } };
 function report() {
   const st = shown && shown.stats;
@@ -544,6 +550,7 @@ function report() {
     if (before !== null) reward();
   }
   $('best').textContent = best === null ? 'score 0–100' : 'your best ' + best;
+  $('best').title = 'Kept apart for each number of pieces.';
   const bits = c.parts.map(p => ({
     county: () => st.counties_split + ' counties cut',
     city: () => st.cities_split + ' cities cut',
@@ -552,6 +559,7 @@ function report() {
     state: () => st.states_crossed + ' pieces cross a state line',
     stay: () => st.moved_share == null ? 'no comparison with today' : pct(st.moved_share) + ' of people moved',
   })[p]());
+  if (!c.parts.includes('equal') && st.max_dev > .05) bits.push('worst piece ' + pct(st.max_dev) + ' off (not scored)');
   $('goalSub').textContent = off || bits.join(' · ');
   const notes = st.notes || [];
   $('notesCard').hidden = !notes.length;
@@ -687,6 +695,15 @@ function controls() {
   $('k').value = kToSlider(S.k); $('k').setAttribute('aria-valuetext', S.k + ' pieces'); $('kOut').textContent = S.k;
   for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', +b.dataset.k === S.k);
   for (const b of document.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', +b.dataset.size === S.size);
+  const only = challenge(S).only;
+  $('kHint').hidden = !only;
+  $('kHint').textContent = only ? 'This game is scored with ' + only + ' pieces only: today has ' + only + ' districts to stay in.' : '';
+  for (const b of document.querySelectorAll('[data-k]')) {
+    const none = !!only && +b.dataset.k !== only;
+    b.textContent = b.dataset.k + (b.dataset.k === '50' ? ' states' : ' districts') + (none ? ' (no score)' : '');
+    if (none) b.setAttribute('aria-describedby', 'kHint'); else b.removeAttribute('aria-describedby');
+  }
+  $('sizeHint').hidden = S.ch === 'free';
   for (const n of ['compact', 'today']) { const v = Math.round((S.w[n] || 0) * 100); $(n).value = v; $(n + 'Out').textContent = v ? v + '%' : 'off'; }
   for (const i of $('algos').querySelectorAll('input')) i.checked = i.value === S.algo;
   $('ch').value = S.ch; $('area').value = S.area;
@@ -708,7 +725,7 @@ function controls() {
     row.append(lab, input, out); return row;
   }));
   if (focused && focused.startsWith('w-') && $(focused)) $(focused).focus({ preventScroll: true });
-  $('goal').textContent = challenge(S).goal;
+  $('goal').textContent = goalText(S);
   $('undo').disabled = !(history.state && history.state.i > 0);
 }
 function apply(next) {
@@ -922,7 +939,7 @@ async function start() {
   $('sourcesLink').href = BASE + 'SOURCES.md';
   Object.assign(S, decode(location.hash));
   if (!history.state) history.replaceState({ i: 0 }, '', location.hash || location.pathname + location.search);
-  $('goal').textContent = challenge(S).goal;
+  $('goal').textContent = goalText(S);
   try {
     const [shapes, pre] = await Promise.all([getJson('shapes.json'), getJson('presets.json').catch(() => null)]);
     SH = shapes;

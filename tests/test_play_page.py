@@ -341,3 +341,74 @@ def test_the_county_part_of_the_score_is_not_stuck_at_zero(play):
     part = page.inner_text("#howBody li >> nth=0")
     assert part.startswith("Counties kept whole: ")
     assert int(part.split(": ")[1].split()[0]) > 0
+
+
+def scored(page):
+    text = page.inner_text("#score")
+    assert text.isdigit(), (text, page.inner_text("#goalSub"))
+    return int(text)
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+@pytest.mark.parametrize("challenge, rule", [("county", "county"), ("round", None), ("home", "city"), ("daily", None), ("free", "county")])
+def test_every_game_is_scored_with_50_and_435_pieces(play, size, challenge, rule):
+    page = play(**size)
+    if challenge != "county":
+        page.select_option("#ch", challenge)
+        settle(page)
+    for k in (50, 435):
+        page.click(f'[data-k="{k}"]')
+        settle(page)
+        assert str(k) in page.inner_text("#goal")
+        before = scored(page)
+        assert 0 <= before <= 100
+        if rule:
+            page.click(f'#chips [data-rule="{rule}"]')
+            settle(page)
+            assert scored(page) > before
+            page.click(f'#chips [data-rule="{rule}"]')
+            settle(page)
+
+
+def test_the_best_score_is_kept_for_each_number_of_pieces(play):
+    page = play()
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    best50 = page.inner_text("#best")
+    page.click('[data-k="435"]')
+    settle(page)
+    assert page.inner_text("#best") == "your best " + page.inner_text("#score")
+    assert page.inner_text("#best") != best50
+    page.click('[data-k="50"]')
+    settle(page)
+    assert page.inner_text("#best") == best50
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_the_one_game_that_needs_435_says_so_before_the_click(play, size):
+    page = play(**size)
+    assert "(435 only)" in page.inner_text("#ch")
+    assert not page.is_visible("#kHint")
+    page.select_option("#ch", "stay")
+    settle(page)
+    scored(page)
+    assert "435 pieces only" in page.inner_text("#kHint")
+    assert page.inner_text('[data-k="50"]') == "50 states (no score)"
+    page.click('[data-k="50"]')
+    settle(page)
+    assert page.inner_text("#score") == "\u2013"
+    assert "needs 435" in page.inner_text("#goalSub")
+
+
+def test_land_is_said_to_have_no_score_in_a_game(play):
+    page = play()
+    assert "no score" not in page.inner_text('[data-k="435"]')
+    assert "Free play" in page.inner_text("#sizeHint")
+
+
+def test_todays_map_source_is_named(play):
+    page = play()
+    page.click("#sources summary")
+    words = "US Census Bureau TIGER 2026, 120th Congress districts, block groups by centre point"
+    assert words in page.inner_text("#sources")
+    assert words in page.inner_text("#todayNote")
