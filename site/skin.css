@@ -1,12 +1,13 @@
 /* Site skin for the redistricting toys: domattioli.com fonts, chrome colours and back link.
    Map and data colours stay with each toy. Selectors mirror the toys' own theme blocks so this file wins on load order. */
-@font-face{font-family:"Alegreya";src:url(fonts/alegreya-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"Alegreya Sans";src:url(fonts/alegreya-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Alegreya Sans";src:url(fonts/alegreya-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Latin Modern Roman";src:url(fonts/lmroman12-regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;size-adjust:107%;ascent-override:84%;descent-override:28%;line-gap-override:0%}
+@font-face{font-family:"Latin Modern Roman";src:url(fonts/lmroman12-bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;size-adjust:107%;ascent-override:84%;descent-override:28%;line-gap-override:0%}
+@font-face{font-family:"Latin Modern Roman";src:url(fonts/lmroman12-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap;size-adjust:107%;ascent-override:84%;descent-override:28%;line-gap-override:0%}
+@font-face{font-family:"Latin Modern Roman";src:url(fonts/lmroman10-bolditalic.woff2) format("woff2");font-weight:700;font-style:italic;font-display:swap;size-adjust:107%;ascent-override:84%;descent-override:28%;line-gap-override:0%}
 @font-face{font-family:"Latin Modern Mono";src:url(fonts/lmmono10-regular.woff2) format("woff2");font-weight:400;font-display:swap}
 :root{
-  --font-body:"Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:"Alegreya",Georgia,serif;
+  --font-body:"Latin Modern Roman","Latin Modern","CMU Serif",Georgia,serif;
+  --font-display:"Latin Modern Roman","Latin Modern","CMU Serif",Georgia,serif;
   --font-mono:"Latin Modern Mono","Courier New",monospace;
   --bg:#06222E;--panel:#0C3341;--panel-2:#123F4E;--map-bg:#041B25;
   --ink:#E6F5F2;--ink-2:#9CC4C1;--rule:#1B4A58;--accent:#FF7A63;--accent-ink:#06222E;
@@ -31,3 +32,6 @@ h1{font-size:clamp(22px,3vw,30px)}
 .site-back{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;margin-right:8px;
   color:var(--accent);font:700 15px/1 var(--font-body);text-decoration:none;flex-basis:100%}
 .site-back:hover{text-decoration:underline}
+/* Latin Modern is wider: give the whole-US table of four maps room for its last column. */
+table#ways th,table#ways td{padding-inline:3px}
+@media (min-width:1001px){body .wrap:has(#ways){grid-template-columns:minmax(0,1fr) 400px}}
