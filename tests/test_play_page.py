@@ -1,0 +1,208 @@
+"""Browser checks of the page site/play/ (the whole-US playground, docs/PLAYGROUND.md)."""
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from test_site_pages import DESKTOP, PHONE, ROOT, SITE, chromium, site_url, visit  # noqa: F401 (fixtures)
+
+READY = "window.__ready === true && window.shown !== undefined && !!shown && shown.done && !running"
+DONE = "!running && !!shown && shown.done"
+
+
+def settle(page):
+    page.wait_for_function(DONE, timeout=90_000)
+
+
+@pytest.fixture
+def play(visit):
+    def open_play(fragment="", **options):
+        # `shown` and `running` are top-level lets: visible to evaluate(), not as properties of window.
+        page = visit("play/" + fragment, ready="typeof shown !== 'undefined' && window.__ready === true && !!shown && shown.done && !running", **options)
+        return page
+
+    return open_play
+
+
+def labels(page):
+    return page.evaluate("Array.from(shown.labels)")
+
+
+def checked(page, k):
+    """The map on screen has exactly k non-empty, connected pieces (checked by the engine's own statistics)."""
+    stats = page.evaluate("PlayEngine.stats(graph(), shown.labels, shown.k)")
+    assert page.evaluate("shown.k") == k
+    assert len(set(labels(page)) - {-1}) == k
+    assert stats["pieces_ok"]
+    return stats
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_opens_with_a_map_the_goal_and_the_main_button_in_view(play, size):
+    page = play(**size)
+    checked(page, 50)
+    assert "how close?" in page.inner_text("#goal")
+    assert 0 <= int(page.inner_text("#score")) <= 100
+    assert page.locator("#go").bounding_box()["y"] + 44 <= page.viewport_size["height"]
+    assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
+    small = page.evaluate("""() => Array.from(document.querySelectorAll('button, select, input, summary'))
+        .filter(e => e.offsetParent && !e.disabled).map(e => [e.id || e.textContent, e.getBoundingClientRect().height])
+        .filter(p => p[1] < 43.5)""")
+    assert small == []
+    assert page.problems == []
+
+
+def test_only_rules_with_data_are_offered(play):
+    page = play()
+    fields = json.loads((SITE / "data" / "play" / "us.json").read_text())
+    need = {"state": "state", "county": "county", "city": "place", "water": "water", "ridge": "ridge",
+            "commute": "cz", "social": "flow"}
+    offered = page.eval_on_selector_all("#chips button", "all => all.map(b => b.dataset.rule)")
+    ties = page.evaluate("!!(graph().sci || graph().flow)")
+    assert offered == [rule for rule, field in need.items() if field in fields and (rule != "social" or ties)]
+
+
+def test_switching_a_rule_changes_the_map_and_undo_brings_it_back(play):
+    page = play()
+    before, first = labels(page), checked(page, 50)
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    assert checked(page, 50)["counties_split"] < first["counties_split"]
+    assert "county:100" in page.evaluate("location.hash")
+    page.click("#undo")
+    page.wait_for_function("!location.hash.includes('county:')")
+    settle(page)
+    assert labels(page) == before
+    page.go_forward()
+    page.wait_for_function("location.hash.includes('county:')")
+    assert page.get_attribute('#chips [data-rule="county"]', "aria-pressed") == "true"
+
+
+def test_a_shared_link_restores_the_same_map(play):
+    page = play()
+    page.click('#chips [data-rule="state"]')
+    settle(page)
+    page.locator("#k").focus()
+    page.keyboard.press("ArrowRight")
+    settle(page)
+    page.click("#go")  # another seed
+    settle(page)
+    fragment = page.evaluate("location.hash")
+    again = play(fragment)
+    assert again.evaluate("encode(S)") == fragment[1:]
+    assert labels(again) == labels(page)
+    checked(again, 51)
+
+
+def test_stop_keeps_a_map(play):
+    page = play()
+    page.evaluate("change(() => { S.k = 1000; S.ch = 'free'; })")
+    page.wait_for_function("running && !shown.done && shown.k === 1000", timeout=60_000)
+    page.click("#go")
+    settle(page)
+    checked(page, 1000)
+    assert "stopped" in page.inner_text("#notes")
+
+
+def test_today_is_shown_only_while_the_button_is_held(play):
+    page = play()
+    box = page.locator("#hold").bounding_box()
+    page.mouse.move(box["x"] + 10, box["y"] + 10)
+    page.mouse.down()
+    assert page.evaluate("holding")
+    assert "435 districts" in page.inner_text("#mapSay")
+    page.mouse.up()
+    assert not page.evaluate("holding")
+
+
+def test_find_a_town_then_draw_only_its_state(play):
+    page = play()
+    page.fill("#find", "Dayton, OH")
+    page.wait_for_function("!document.getElementById('pick').hidden")
+    assert "is in piece" in page.inner_text("#findOut")
+    assert "people" in page.inner_text("#pFacts")
+    page.select_option("#area", "OH")
+    settle(page)
+    stats = checked(page, 15)
+    assert stats["states_crossed"] == 0
+    assert "in=OH" in page.evaluate("location.hash")
+    page.click("#reset")
+    settle(page)
+    checked(page, 50)
+
+
+def test_a_tap_on_a_piece_gives_its_facts(play):
+    page = play(**PHONE)
+    at = page.evaluate("""() => { const u = US.places.indexOf('Wichita'), i = US.place.indexOf(u);
+        const b = U.box, p = toScreen((b[4*i] + b[4*i+2]) / 2, (b[4*i+1] + b[4*i+3]) / 2), r = canvas.getBoundingClientRect();
+        return [p[0] + r.left, p[1] + r.top]; }""")
+    page.touchscreen.tap(*at)
+    page.wait_for_function("!document.getElementById('pick').hidden")
+    assert page.inner_text("#pName").startswith("Piece ")
+    assert "Kansas" in page.inner_text("#pFacts")
+
+
+def test_votes_are_opt_in(play):
+    page = play()
+    assert not page.is_visible("#vOut")
+    page.click("#votes summary")
+    page.wait_for_function("document.querySelectorAll('#vTable tbody tr').length === 50")
+    assert "Democrat ahead in" in page.inner_text("#vOut")
+    assert "435 districts" in page.inner_text("#vToday")
+
+
+def test_daily_puzzle_and_best_score(play):
+    page = play()
+    page.select_option("#ch", "daily")
+    settle(page)
+    assert page.inner_text("#goal").startswith("Daily ")
+    best = page.inner_text("#best")
+    assert best.startswith("your best ")
+    again = play(page.evaluate("location.hash"))
+    assert again.inner_text("#score") == page.inner_text("#score")
+
+
+def test_today_is_called_a_rebuild_and_sources_are_linked(play):
+    page = play()
+    assert "not the exact official map" in page.inner_text("#todayNote")
+    page.click("#sources summary")
+    href = page.get_attribute("#sourcesLink", "href")
+    assert href.endswith("data/play/SOURCES.md")
+    assert page.request.get(page.url.split("play/")[0] + "data/play/SOURCES.md").ok
+
+
+def test_the_map_comes_back_into_view_after_a_change(play):
+    page = play(**PHONE)
+    page.locator("#reset").scroll_into_view_if_needed()
+    page.click('#chips [data-rule="county"]')
+    settle(page)
+    page.wait_for_function("document.getElementById('stage').getBoundingClientRect().top >= 0")
+
+
+def test_a_picture_can_be_saved(play):
+    page = play()
+    with page.expect_download() as got:
+        page.click("#save")
+    assert got.value.suggested_filename == "my-us-map.png"
+
+
+def test_the_page_passes_no_judgement(play):
+    page = play()
+    page.click("#how summary")
+    assert "A high score does not mean a good map" in page.inner_text("body")
+    text = (SITE / "play" / "index.html").read_text().lower()
+    assert "fair" not in text.replace("fair-lines", "")
+
+
+def test_the_stored_maps_match_the_solver():
+    """presets.json is what scripts/build_play_presets.js makes now."""
+    node = shutil.which("node")
+    assert node, "node is needed"
+    path = SITE / "data" / "play" / "presets.json"
+    before = path.read_bytes()
+    try:
+        subprocess.run([node, str(ROOT / "scripts" / "build_play_presets.js")], check=True, capture_output=True, timeout=600)
+        assert path.read_bytes() == before
+    finally:
+        path.write_bytes(before)
