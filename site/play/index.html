@@ -196,7 +196,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
 const $ = id => document.getElementById(id);
 const RULES = [ // key in opt.weights, label, field of us.json that must exist
   ['state', 'State lines', 'state'], ['county', 'Counties', 'county'], ['city', 'Cities', 'place'],
-  ['water', 'Rivers & lakes', 'water'], ['ridge', 'Ridges', 'ridge'], ['commute', 'Commuting areas', 'cz'],
+  ['water', 'Rivers & lakes', 'water'], ['ridge', 'Ridges', 'ridge'],
   ['social', 'Facebook friendships (not all social ties)', 'sci'], ['flow', 'Commuting ties (who works where)', 'flow']];
 const WKEYS = RULES.map(r => r[0]).concat(['compact', 'today']);
 const ALGOS = [

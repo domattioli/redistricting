@@ -42,6 +42,6 @@ was a handful of queries, so this does not prove that none exists.
 | Data | Where from |
 | --- | --- |
 | Block groups, people, borders, counties | 2020 Census, as built by this repository (public domain) |
-| Places, county subdivisions, roads, rivers, lakes, commuting zones | Built by `research/mesh_size/build_inputs.py`, which names vintage and licence of every file |
+| Places, county subdivisions, roads, rivers, lakes | Built by `research/mesh_size/build_inputs.py`, which names vintage and licence of every file |
 | Watersheds, school districts, ridges | Layers of pull request 3 of this repository (commit `bdd43e6`), read for the test and not copied |
 | ZIP areas | Results in `docs/ZIP_MAPS.md` of the same commit; no new computation |

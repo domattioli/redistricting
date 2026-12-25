@@ -1,7 +1,7 @@
 # What should set the mesh size when the task is to draw districts?
 
 Note (2026-12-25): the commuting-zone file behind the rows below is no longer kept here, because its source states no
-clear licence. The numbers are as measured before; `theory_checks.py` now skips that input.
+clear licence. The numbers are as measured before; the code no longer has that input.
 
 The size function `h` says how long the side of a mesh element should be at every place. This note asks which inputs
 should set it. It rests on short derivations, on papers ([sources.md](sources.md)) and on small checks in five tuning

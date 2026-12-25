@@ -9,19 +9,19 @@ const E = require('../site/play/engine.js');
 const R = path.join(__dirname, '..', 'site', 'data');
 function rng(s){let a=s>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t^=t+Math.imul(t^(t>>>7),61|t);return((t^(t>>>14))>>>0)/4294967296}}
 // grid of W x H units, clustered people, 50 states in a 10x5 layout
-const grid=(W,H,P=331e6)=>{const r=rng(5),n=W*H,d={n,states:[],x:[],y:[],pop:[],area:[],state:[],county:[],place:[],cz:[],today:[],votes_d:[],votes_r:[],a:[],b:[],km:[],water:[],ridge:[],sci:[],counties:[],places:[]};
+const grid=(W,H,P=331e6)=>{const r=rng(5),n=W*H,d={n,states:[],x:[],y:[],pop:[],area:[],state:[],county:[],place:[],today:[],votes_d:[],votes_r:[],a:[],b:[],km:[],water:[],ridge:[],sci:[],counties:[],places:[]};
  for(let s=0;s<50;s++)d.states.push(['S'+s,'State '+s,0]);
  const cit=[...Array(120)].map(()=>[r()*W,r()*H,1+r()*r()*14]);
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){let v=.3+r()*.7,pl=-1;cit.forEach((c,q)=>{const t=((i-c[0])**2+(j-c[1])**2)/(W/100*c[2]/3)**2;if(t<9)v+=c[2]*Math.exp(-t/2);if(t<1&&pl<0)pl=q});
   d.x.push((i+r()*.3)*4500/W);d.y.push((j+r()*.3)*2700/H);d.pop.push(v);d.area.push(4500*2700/n);d.place.push(pl);
   const s=Math.min(9,Math.floor((i+3*Math.sin(j/W*30))/W*10+0))|0;d.state.push(Math.max(0,s)+10*Math.floor(j/H*5));
-  d.county.push(Math.floor((i+2*Math.sin(j/5))/8+10)*1000+Math.floor((j+2*Math.sin(i/6))/8+10));d.cz.push(Math.floor((i+7)/19)*1000+Math.floor((j+3)/17));d.votes_d.push(r()*v);d.votes_r.push(r()*v)}
+  d.county.push(Math.floor((i+2*Math.sin(j/5))/8+10)*1000+Math.floor((j+2*Math.sin(i/6))/8+10));d.votes_d.push(r()*v);d.votes_r.push(r()*v)}
  const tot=d.pop.reduce((a,b)=>a+b);d.pop=d.pop.map(v=>Math.min(12000,Math.round(v*P/tot)));
  const cid=new Map();d.county=d.county.map(c=>{if(!cid.has(c))cid.set(c,cid.size);return cid.get(c)});d.counties=[...cid.keys()].map(c=>[String(c),'C'+c]);
  const E=(u,v)=>{d.a.push(u);d.b.push(v);d.km.push(1+r()*20);const iu=u%W,ju=u/W|0,iv=v%W,jv=v/W|0;const riv=(i,j)=>Math.floor((i+6*Math.sin(j/9))/23);d.water.push(riv(iu,ju)!==riv(iv,jv)?1:0);const rg=(i,j)=>Math.floor((j+5*Math.sin(i/11))/19);d.ridge.push(rg(iu,ju)!==rg(iv,jv)?1:0);d.sci.push(d.county[u]===d.county[v]?1:d.state[u]===d.state[v]?.5:.1)};
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const u=j*W+i;if(i+1<W)E(u,u+1);if(j+1<H)E(u,u+W);if(i+1<W&&j+1<H&&r()<.4)E(u,u+W+1)}
  d.m=d.a.length;return d};
-// Pennsylvania block groups; places, zones, ties and ridges are stand-ins made from what the files hold
+// Pennsylvania block groups; places, ties and ridges are stand-ins made from what the files hold
 const pa=()=>{const s=JSON.parse(fs.readFileSync(path.join(R,'PA.json'))),g=JSON.parse(fs.readFileSync(path.join(R,'graphs','PA.json'))),n=s.n,m=g.edges.length/2;
  const d={n,states:[['PA','Pennsylvania',17]],x:s.x,y:s.y,pop:s.pop,state:Array(n).fill(0),county:s.cty,counties:s.counties.map(c=>[c.fips,c.name]),today:s.current,a:[],b:[],km:g.border_km,water:Array(m).fill(0),m};
  for(let i=0;i<m;i++){d.a.push(g.edges[2*i]);d.b.push(g.edges[2*i+1])}
@@ -29,7 +29,7 @@ const el=s.elections.pres2024||s.elections.pres2020;d.votes_d=el.d;d.votes_r=el.
  const near=Array(n).fill(0),deg=Array(n).fill(0);for(let i=0;i<m;i++){const u=d.a[i],v=d.b[i],l=Math.hypot(s.x[u]-s.x[v],s.y[u]-s.y[v]);near[u]+=l;near[v]+=l;deg[u]++;deg[v]++}
  d.area=near.map((v,i)=>Math.max(.05,(v/(deg[i]||1))**2));
  d.place=d.area.map((a,i)=>a<1.5?Math.floor((s.x[i]+500)/12)*100+Math.floor((s.y[i]+500)/12):-1);
- d.cz=s.cty.map(c=>Math.floor(c/4));d.sci=d.a.map((u,i)=>s.cty[u]===s.cty[d.b[i]]?1:.3);
+ d.sci=d.a.map((u,i)=>s.cty[u]===s.cty[d.b[i]]?1:.3);
  d.ridge=d.a.map((u,i)=>Math.floor(s.y[u]/40)!==Math.floor(s.y[d.b[i]]/40)?1:0);
  // rivers stand-in: county lines that run north-south
  d.water=d.a.map((u,i)=>s.cty[u]!==s.cty[d.b[i]]&&Math.abs(s.x[u]-s.x[d.b[i]])>Math.abs(s.y[u]-s.y[d.b[i]])?1:0);
@@ -152,7 +152,6 @@ function cutShare(g, labels, f) {
 }
 
 test('each weight moves its own measure the right way', () => {
-  const same = (g, of) => i => of[g.a[i]] === of[g.b[i]];
   // [setting, graph, k, measure, +1 when more is better]
   const cases = [
     ['state', small, 60, (g, r) => r.stats.states_crossed, -1],
@@ -160,7 +159,6 @@ test('each weight moves its own measure the right way', () => {
     ['city', small, 60, (g, r) => r.stats.cities_split, -1],
     ['water', real, 17, (g, r) => cutShare(g, r.labels, i => g.water[i]), 1],
     ['ridge', real, 17, (g, r) => cutShare(g, r.labels, i => g.ridge[i]), 1],
-    ['commute', small, 60, (g, r) => cutShare(g, r.labels, same(g, g.cz)), -1],
     ['social', small, 60, (g, r) => cutShare(g, r.labels, i => g.sci[i]), -1],
     ['compact', small, 60, (g, r) => r.stats.compactness, 1],
     ['today', real, 17, (g, r) => r.stats.moved_share, -1]
@@ -189,10 +187,10 @@ test('settings without effect or data are said in words', () => {
   assert.match(notes(real, { k: 17, stateOnly: 0, weights: { state: 1 } }), /Only one state/);
   assert.match(notes(real, { k: 17, weights: { county: 1 } }), /must be split|^$/);
   const bare = grid(12, 10, 1e6);
-  for (const name of ['county', 'place', 'cz', 'today', 'sci', 'water', 'ridge', 'votes_d', 'votes_r', 'area']) delete bare[name];
+  for (const name of ['county', 'place', 'today', 'sci', 'water', 'ridge', 'votes_d', 'votes_r', 'area']) delete bare[name];
   const g = E.load(bare);
   const r = check(g, { k: 5, weights: Object.fromEntries(E.weights.map(w => [w, 1])) });
-  for (const words of ['counties', 'cities', 'rivers', 'watersheds', 'commuting', 'social', "today's map"])
+  for (const words of ['counties', 'cities', 'rivers', 'watersheds', 'social', "today's map"])
     assert.match(r.stats.notes.join(' '), new RegExp('nothing on ' + words));
 });
 

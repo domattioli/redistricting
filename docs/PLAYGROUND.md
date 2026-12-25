@@ -50,7 +50,7 @@ for (const s of run) { s.labels /* Int16Array(n) */; s.progress /* 0..1 */; s.st
 PlayEngine.stats(g, labels, k);
 ```
 
-`opt = { k, algorithm, weights: {state, county, city, water, ridge, commute, social, flow, compact, today}, size, tolerance, seed, stateOnly }`
+`opt = { k, algorithm, weights: {state, county, city, water, ridge, social, flow, compact, today}, size, tolerance, seed, stateOnly }`
 
 - `k`: number of pieces, 2..1000. `seed`: integer; the same `opt` gives the same map.
 - every weight 0..1; 0 = no effect. `state` = 1 means no piece crosses a state line (seats are shared out by

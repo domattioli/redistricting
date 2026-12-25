@@ -1138,6 +1138,8 @@ details.fold > summary { font-weight: 600; }
     var c = rcbCached(prep, k);
     if (c.cutKm === undefined) { c.cutKm = 0; for (var i = 0; i < prep.nedges; i++) if (c.labels[prep.er[i]] !== c.labels[prep.ec[i]]) c.cutKm += Math.max(0, prep.bkm[i]); }
     // 30% of a district's share of a plain bisection's border. At 15%, 3 of 80 random starts in PA split more counties than the official map.
+    // The anneal's starting heat is scaled by this value too (T0 in tidyGen). The "over the official map's split count" numbers above were measured on older data;
+    // with today's data, 40 random starts in PA (seeds 1 to 40) split 7 to 12 counties, none more than the official map's 14.
     return 0.3 * c.cutKm / k;
   }
 

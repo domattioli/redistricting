@@ -33,5 +33,5 @@ Density-adapted meshing (a population-size-function triangle mesh partitioned wi
 Tested again in 2026 as a planned study on 32 states: a mesh as the *start* of the map gives finished maps no better than METIS on average, and is not faster. See [docs/mesh-size/result.md](docs/mesh-size/result.md).
 
 ## Decisions needed
-- Licence: this repo is Apache-2.0, but the origin research in SegmentAnyMesh is PolyForm Noncommercial 1.0.0. Confirm licence intent: the `redistricting/` package and pages are already copied here from the PolyForm-licensed repo. Some data inputs also carry their own terms (election arrays CC BY-SA 4.0, no resale; the enacted-district source states no licence).
+- Licence: this repo is Apache-2.0, but the origin research in SegmentAnyMesh is PolyForm Noncommercial 1.0.0. Confirm licence intent: the `redistricting/` package and pages are already copied here from the PolyForm-licensed repo. Some data inputs also carry their own terms (election arrays CC BY-SA 4.0, no resale; today's districts are U.S. Census Bureau files in the public domain, see `site/data/SOURCES.md`).
 - Final project name.

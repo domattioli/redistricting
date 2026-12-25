@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  var WEIGHTS = ['state', 'county', 'city', 'water', 'ridge', 'commute', 'social', 'flow', 'compact', 'today'];
+  var WEIGHTS = ['state', 'county', 'city', 'water', 'ridge', 'social', 'flow', 'compact', 'today'];
   var ALGORITHMS = ['bisect', 'power', 'short', 'counties', 'straight', 'mesh', 'anneal'];
 
   function makeRng(seed) {
@@ -108,7 +108,7 @@
     g.x = nums(data.x); g.y = nums(data.y); g.pop = nums(data.pop);
     g.area = data.area ? nums(data.area) : new Float64Array(n).fill(1);
     g.state = data.state ? ints(data.state) : new Int32Array(n);
-    g.county = ints(data.county); g.place = ints(data.place); g.cz = ints(data.cz); g.today = ints(data.today);
+    g.county = ints(data.county); g.place = ints(data.place); g.today = ints(data.today);
     g.votes_d = nums(data.votes_d); g.votes_r = nums(data.votes_r);
     g.counties = data.counties || []; g.places = data.places || [];
     var a = Array.from(data.a), b = Array.from(data.b);
@@ -365,12 +365,12 @@
 
   /* ---------------- one problem: a set of units cut into k pieces ---------------- */
 
-  // raw = {n, a, b, base, wat, rid, sci, x, y, mass, area, county, state, place, cz, today}
+  // raw = {n, a, b, base, wat, rid, sci, x, y, mass, area, county, state, place, today}
   function Problem(raw, k, o, rng) {
     var n = raw.n, i, e;
     this.n = n; this.k = k; this.o = o; this.rng = rng;
     this.x = raw.x; this.y = raw.y; this.mass = raw.mass; this.area = raw.area;
-    this.county = raw.county; this.state = raw.state; this.place = raw.place; this.cz = raw.cz; this.today = raw.today;
+    this.county = raw.county; this.state = raw.state; this.place = raw.place; this.today = raw.today;
     var c = csr(n, raw.a, raw.b);
     this.xadj = c.xadj; this.adj = c.adj;
     var W = o.weights, county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county;
@@ -383,7 +383,6 @@
       if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
       if (W.water && raw.wat && !raw.wat[i]) t += 10 * W.water;
       if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
-      if (W.commute && raw.cz && raw.cz[u] === raw.cz[v]) t += 8 * W.commute;
       if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
       if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
       if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
@@ -404,7 +403,7 @@
     // Terms used when a single unit moves: whole groups, today's map, round shape.
     this.groups = [];
     var add = function (self, arr, wt) { if (arr && wt > 0) self.groups.push({ of: arr, lambda: 6 * wt * self.meanW, count: new Map() }); };
-    add(this, raw.county, county); add(this, raw.state, W.state); add(this, raw.place, W.city); add(this, raw.cz, W.commute);
+    add(this, raw.county, county); add(this, raw.state, W.state); add(this, raw.place, W.city);
     this.todayOf = null;
   }
 
@@ -991,7 +990,6 @@
     };
     pull(this.place, W.city);
     pull(this.county, this.countyW);
-    pull(this.cz, W.commute);
     pull(this.state, W.state);
     pull(this.today, W.today);
     return { x: x, y: y };
@@ -1285,7 +1283,7 @@
     if (this.countyW > heaviest) heaviest = this.countyW;
     // Cut pairs again: the state solver does this many times, the others only when a setting asks for it.
     var per = alg === 'anneal' ? 14 : alg === 'short' ? 1.5 : 0;
-    var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.commute, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
+    var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
     per += 5 * extra;
     if (per > 0) {
       var size = 2 * this.n / k;
@@ -1342,8 +1340,8 @@
   }
 
   function checkWeights(g, o, seatsHere) {
-    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, commute: g.cz, social: g.sci, flow: g.flow, today: g.today };
-    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', commute: 'commuting zones', social: 'social ties', flow: 'commuting ties', today: "today's map" };
+    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, social: g.sci, flow: g.flow, today: g.today };
+    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', social: 'social ties', flow: 'commuting ties', today: "today's map" };
     Object.keys(need).forEach(function (name) {
       if (!need[name]) off(o, name, 'The data has nothing on ' + words[name] + ', so that setting has no effect.');
     });
@@ -1397,14 +1395,14 @@
       n: n, a: a, b: b, base: base, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
       x: take(g.x, Float64Array), y: take(g.y, Float64Array), mass: take(mass, Float64Array), area: take(g.area, Float64Array),
       county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.place, Int32Array),
-      cz: take(g.cz, Int32Array), today: take(g.today, Int32Array)
+      today: take(g.today, Int32Array)
     };
   }
 
   // The states as units, for fewer pieces than states that must stay whole.
   function stateGraph(g, list, mass) {
     var n = list.length, at = new Map(list.map(function (s, i) { return [s, i]; }));
-    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, cz: null, today: null };
+    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, today: null };
     raw.x = new Float64Array(n); raw.y = new Float64Array(n); raw.mass = new Float64Array(n); raw.area = new Float64Array(n);
     list.forEach(function (s, i) {
       g.byState[s].forEach(function (u) {
