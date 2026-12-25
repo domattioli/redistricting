@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh to map</title>
+<meta name="description" content="Watch blocks with equal people turn into voting districts, in three steps, for 44 states.">
+<style>
+/* Same visual language as ../regions/. The colours of the chrome come from ../skin.css. */
+:root {
+  --bg: #12171c; --panel: #181f26; --panel-2: #1f2832; --map-bg: #0e1318;
+  --ink: #dde4ea; --ink-2: #8c9aa7; --rule: #2b3640; --accent: #5fd0c0; --accent-ink: #0c1a18; --line: #f4f7f9; --line-county: #ffd166;
+  --d0: #4d7f8c; --d1: #8f7f55; --d2: #7b6f9e; --d3: #628a6a; --d4: #a0707a; --d5: #6f86a8; --d6: #a58a62; --d7: #7d9a8c;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace; --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --line: #141b21; --line-county: #8a2b00; color-scheme: light;
+    --d0: #9cc3cc; --d1: #d9c995; --d2: #c3b8de; --d3: #aed0b3; --d4: #e0b8bf; --d5: #b3c6e0; --d6: #dcc7a2; --d7: #bcd6cb; }
+}
+:root[data-theme="light"] { --line: #141b21; --line-county: #8a2b00; color-scheme: light;
+  --d0: #9cc3cc; --d1: #d9c995; --d2: #c3b8de; --d3: #aed0b3; --d4: #e0b8bf; --d5: #b3c6e0; --d6: #dcc7a2; --d7: #bcd6cb; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font-body); }
+header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 4px 16px; }
+header h1 { flex: 1; margin: 0; }
+button, select { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 12px; min-height: 38px; }
+button { cursor: pointer; }
+button:disabled, select:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; font-size: 17px; min-height: 46px; padding: 6px 20px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button:focus-visible { position: relative; z-index: 1; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 16px; }
+.field { display: inline-flex; gap: 8px; align-items: center; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); } label { cursor: pointer; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+.stage { position: relative; background: var(--map-bg); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; height: min(66vh, 640px); min-height: 300px; }
+#map { display: block; width: 100%; height: 100%; }
+.over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--map-bg); }
+#tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 8px; font-size: 13.5px; max-width: 220px; box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
+#say { min-height: 44px; margin: 8px 0; font-weight: 700; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tile { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; }
+.tile b { display: block; font: 700 23px/1.15 var(--font-body); font-variant-numeric: tabular-nums; } .tile span, .tile small { display: block; font-size: 13.5px; color: var(--ink-2); }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.card h2, summary { font-size: 16px; margin: 0 0 6px; } summary { cursor: pointer; font-weight: 700; min-height: 32px; margin: 0; }
+.card p { margin: 6px 0; } .card a { color: var(--accent); } ul { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+@media (max-width: 1000px) { .wrap { grid-template-columns: minmax(0, 1fr); } .stage { height: min(60vh, 560px); } .tiles { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 600px) {
+  header, .bar { padding-left: 10px; padding-right: 10px; } .wrap { padding: 4px 10px 16px; } .stage { height: 78vw; min-height: 0; }
+  button.main { flex: 1 1 100%; } .steps { display: flex; flex: 1 1 100%; } .steps button { flex: 1; padding: 4px 6px; } .tiles { grid-template-columns: 1fr 1fr; }
+}
+@media (pointer: coarse) { button, select, .check, summary { min-height: 44px; } summary { padding-top: 10px; } }
+</style>
+<link rel="stylesheet" href="../skin.css">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header>
+  <a class="site-back" href="../">&larr; Redistricting</a><script>(function(a){if(location.pathname.indexOf("/projects/redistricting/")===0)a.href="/projects/redistricting/"})(document.currentScript.previousElementSibling)</script>
+  <h1>Mesh to map</h1>
+  <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
+</header>
+<main>
+<div class="bar" role="group" aria-label="Choose">
+  <button class="main" id="play" type="button" disabled>&#9654; Watch it happen</button>
+  <label class="field">State <select id="state" disabled></select></label>
+  <span class="field"><span id="sizeName">Blocks per district</span><span class="seg" role="group" aria-labelledby="sizeName"><button id="b30" type="button" aria-pressed="true" disabled>About 30</button><button id="b100" type="button" aria-pressed="false" disabled>About 100</button></span></span>
+  <label class="field check"><input type="checkbox" id="keep" checked disabled> Blocks stay inside a county</label>
+</div>
+<div class="wrap">
+  <section aria-label="Map">
+    <div class="stage" id="stage">
+      <canvas id="map" role="img" aria-label="Map"></canvas>
+      <div id="tip" hidden aria-hidden="true"></div>
+      <div class="over" id="loading"><span id="loadText" role="status">Loading the map&hellip;</span><button id="again" type="button" hidden>Try again</button></div>
+      <noscript><div class="over">This map needs JavaScript.</div></noscript>
+    </div>
+    <p id="say" role="status"></p>
+    <div class="bar" style="padding:0">
+      <span class="seg steps" role="group" aria-label="Step"><button id="s0" type="button" aria-pressed="true" disabled>1. Blocks</button><button id="s1" type="button" aria-pressed="false" disabled>2. Joined</button><button id="s2" type="button" aria-pressed="false" disabled>3. Improved</button></span>
+      <label class="field check"><input type="checkbox" id="county"> County lines</label>
+    </div>
+  </section>
+  <aside aria-label="Numbers">
+    <div class="tiles">
+      <div class="tile"><span id="n0">Blocks</span><b id="v0">&ndash;</b></div>
+      <div class="tile"><span id="n1">People off from equal</span><b id="v1">&ndash;</b></div>
+      <div class="tile"><span id="n2">District borders</span><b id="v2">&ndash;</b></div>
+      <div class="tile"><span id="n3">Counties split</span><b id="v3">&ndash;</b></div>
+    </div>
+    <div class="card"><h2>Does the mesh help?</h2>
+      <p>Not that we could measure. We tried it on 32 states. On average the finished maps were no better than maps that start from METIS, a standard graph-cutting program, and they were not faster to make.</p>
+      <p>We tested the mesh as a starting point only, not inside the search. <a href="https://github.com/domattioli/redistricting/blob/development/docs/mesh-size/result.md">Read the study</a></p>
+    </div>
+    <details class="card"><summary>Method and sources</summary><ul>
+      <li>A block is a group of Census block groups in one piece. All blocks aim at the same number of people, so they are small in cities and large in the country.</li>
+      <li>METIS cuts the state into blocks and joins the blocks to districts, along short borders.</li>
+      <li>Then every district is made one piece with equal people, and the search of the State solver looks for shorter borders and fewer split counties.</li>
+      <li>The maps were made beforehand. Each is the first run that ended with equal people, not the best of several. They are examples, not part of the study.</li>
+      <li>No race, party, votes or incumbents were used.</li>
+      <li>People and borders: 2020 Census. Six states have one district and are left out.</li>
+    </ul></details>
+  </aside>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const BASE = String(window.REDISTRICTING_DATA_BASE || '../data/').replace(/\/?$/, '/'), CALM = matchMedia('(prefers-reduced-motion: reduce)');
+const CONTROLS = ['play', 'state', 'b30', 'b100', 'keep', 's0', 's1', 's2'];
+// d: state file, m: mesh file, kind: which of its four meshes, step: 0 blocks, 1 joined, 2 improved
+const S = { abbr: null, d: null, m: null, size: 30, keep: true, step: 0, view: null, lab: null, col: null, run: 0, timer: 0, load: 0 };
+window.S = S;
+const num = x => Math.round(x).toLocaleString('en-US'), pct = x => (x < 0.95 ? x.toFixed(2) : x.toFixed(1)) + '%';
+
+function bytes(text, Kind) { const s = atob(text), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return Kind === Uint8Array ? b : new Kind(b.buffer); }
+async function get(path) { const r = await fetch(BASE + path); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+
+function colours(lab, count) {                       // neighbours get different colours, and the colours are used about equally often
+  const near = Array.from({ length: count }, () => new Set()), e = S.d.edges, out = new Int8Array(count).fill(-1), used = new Array(8).fill(0);
+  for (let i = 0; i < e.length; i += 2) { const a = lab[e[i]], b = lab[e[i + 1]]; if (a !== b) { near[a].add(b); near[b].add(a); } }
+  for (const v of [...Array(count).keys()].sort((a, b) => near[b].size - near[a].size || a - b)) {
+    const taken = new Array(8).fill(0); for (const w of near[v]) if (out[w] >= 0) taken[out[w]]++;
+    let best = 0; for (let c = 1; c < 8; c++) if (taken[c] < taken[best] || (taken[c] === taken[best] && used[c] < used[best])) best = c;
+    out[v] = best; used[best]++;
+  }
+  return out;
+}
+function sum(lab, count) { const p = new Float64Array(count); for (let i = 0; i < lab.length; i++) p[lab[i]] += S.d.pop[i]; return p; }
+
+function choose() {                                  // the three maps of the mesh that is switched on
+  const M = S.m.kinds[S.size + (S.keep ? 'c' : '')], block = bytes(M.block, Uint16Array), first = Uint8Array.from(block, b => M.first[b]), done = bytes(M.done, Uint8Array);
+  const cb = colours(block, M.blocks), cd = colours(done, S.m.k);
+  S.M = M; S.lab = [block, first, done]; S.col = [cb, cd, cd]; S.people = [sum(block, M.blocks), sum(first, S.m.k), sum(done, S.m.k)];
+  if (S.view) S.view.lines = {};
+}
+
+function nearestGrid(ux, uy, n, w, h) {
+  const cell = Math.max(4, Math.sqrt(w * h / n) * 1.2), gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1, head = new Int32Array(gw * gh).fill(-1), next = new Int32Array(n);
+  const at = (v, top) => Math.min(top - 1, Math.max(0, Math.floor(v / cell)));
+  for (let i = 0; i < n; i++) { const g = at(uy[i], gh) * gw + at(ux[i], gw); next[i] = head[g]; head[g] = i; }
+  return (px, py) => {
+    const gx = Math.floor(px / cell), gy = Math.floor(py / cell); let best = -1, bd = Infinity;
+    for (let r = 0; r < Math.max(gw, gh); r++) {
+      for (let y = Math.max(0, gy - r); y <= Math.min(gh - 1, gy + r); y++) for (let x = gx - r; x <= gx + r; x++) {
+        if (x < 0 || x >= gw || (Math.abs(y - gy) !== r && Math.abs(x - gx) !== r)) continue;
+        for (let i = head[y * gw + x]; i >= 0; i = next[i]) { const dx = ux[i] - px, dy = uy[i] - py, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = i; } }
+      }
+      if (best >= 0 && r * cell * r * cell > bd) break;
+    }
+    return best;
+  };
+}
+function buildView() {                               // which block group is under every pixel
+  const d = S.d, box = $('stage'), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(box.clientWidth * dpr), h = Math.round(box.clientHeight * dpr);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const part of d.outline) for (const ring of part) for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const pad = 12 * dpr, sc = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0)), ox = (w - sc * (x0 + x1)) / 2, oy = (h + sc * (y0 + y1)) / 2;
+  const cv = $('map'); cv.width = w; cv.height = h;
+  const path = new Path2D();
+  for (const part of d.outline) for (const ring of part) { ring.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](ox + sc * x, oy - sc * y)); path.closePath(); }
+  const m = document.createElement('canvas'); m.width = w; m.height = h; const mc = m.getContext('2d'); mc.fill(path, 'evenodd');
+  const mask = mc.getImageData(0, 0, w, h).data, near = nearestGrid(d.x.map(x => ox + sc * x), d.y.map(y => oy - sc * y), d.n, w, h), pix = new Int32Array(w * h).fill(-1);
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) if (mask[4 * p + 3] > 100) pix[p] = near(x + .5, y + .5);
+  S.view = { w, h, dpr, pix, path, lines: {}, img: cv.getContext('2d').createImageData(w, h), wide: box.clientWidth, tall: box.clientHeight };
+}
+function lines(name, lab, wide) {                    // 1 where a border runs
+  const V = S.view; if (V.lines[name]) return V.lines[name];
+  const { w, h, pix } = V, on = new Uint8Array(w * h), reach = Math.max(1, Math.round(wide * V.dpr));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, u = pix[p]; if (u < 0) continue;
+    const r = x + 1 < w ? pix[p + 1] : -1, b = y + 1 < h ? pix[p + w] : -1;
+    const side = r >= 0 && lab[r] !== lab[u], below = b >= 0 && lab[b] !== lab[u]; if (!side && !below) continue;
+    for (let j = 1 - (reach >> 1); j <= (reach + 1) >> 1 && reach > 1; j++) {
+      if (side && x + j >= 0 && x + j < w) on[p + j] = 1;
+      if (below && y + j >= 0 && y + j < h) on[p + j * w] = 1;
+    }
+    if (reach === 1) on[p] = 1;
+  }
+  return (V.lines[name] = on);
+}
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function shade(step) {                               // colour of every block group
+  const pal = [...Array(8).keys()].map(i => rgb(css('--d' + i))), out = new Uint8Array(3 * S.d.n), lab = S.lab[step], col = S.col[step];
+  for (let i = 0; i < S.d.n; i++) out.set(pal[col[lab[i]]], 3 * i);
+  return out;
+}
+function paint(from, to, t) {
+  const V = S.view, { pix, w } = V, a = V.img.data, A = shade(from), B = from === to ? A : shade(to), ink = rgb(css('--line')), gold = rgb(css('--line-county'));
+  const thin = lines('b', S.lab[0], .5), la = from ? lines(from, S.lab[from], 2) : null, lb = to ? lines(to, S.lab[to], 2) : null, cty = $('county').checked ? lines('c', S.d.cty, 1) : null;
+  const weak = step => step === 0 ? .5 : step === 1 ? .22 : 0, tw = weak(from) * (1 - t) + weak(to) * t;
+  for (let p = 0; p < pix.length; p++) {
+    const u = pix[p], o = 4 * p; if (u < 0) { a[o + 3] = 0; continue; }
+    let k = thin[p] ? tw : 0; k = Math.max(k, (la && la[p] ? 1 - t : 0) + (lb && lb[p] ? t : 0));
+    const line = cty && cty[p] && k < .9 ? gold : ink; if (line === gold) k = .85;
+    for (let c = 0; c < 3; c++) { const f = A[3 * u + c] * (1 - t) + B[3 * u + c] * t; a[o + c] = f + (line[c] - f) * k; }
+    a[o + 3] = 255;
+  }
+  const g = $('map').getContext('2d'); g.putImageData(V.img, 0, 0); g.lineWidth = 1.3 * V.dpr; g.strokeStyle = css('--ink-2'); g.stroke(V.path);
+}
+function words() {
+  const M = S.M, k = S.m.k, name = S.names[S.abbr], z = S.step === 1 ? M.first_numbers : M.done_numbers, people = S.people[0].reduce((a, b) => a + b, 0);
+  $('say').textContent = S.step === 0 ? `${num(M.blocks)} blocks, about ${num(Math.round(people / M.blocks / 100) * 100)} people in each on average. Small in cities, large in the country.`
+    : S.step === 1 ? `The blocks are joined to ${k} districts. People are not equal yet${z.whole ? '' : ', and not every district is in one piece'}.`
+    : `A search moved the borders. Now every district is in one piece with equal people. ${M.moved.toFixed(0)}% of people changed district.`;
+  $('v0').textContent = S.step ? k : num(M.blocks); $('n0').textContent = S.step ? 'Districts' : 'Blocks';
+  $('v1').textContent = S.step ? pct(z.gap) : '–'; $('v2').textContent = S.step ? num(z.km) + ' km' : '–'; $('v3').textContent = S.step ? z.split : '–';
+  $('map').setAttribute('aria-label', `Map of ${name}. ${$('say').textContent}`);
+  for (let i = 0; i < 3; i++) $('s' + i).setAttribute('aria-pressed', i === S.step);
+  $('b30').setAttribute('aria-pressed', S.size === 30); $('b100').setAttribute('aria-pressed', S.size === 100); $('keep').checked = S.keep;
+  const link = '#' + S.abbr + (S.size === 30 ? '' : '&blocks=100') + (S.keep ? '' : '&cross=1') + (S.step ? '&step=' + (S.step + 1) : '');
+  if (location.hash !== link) history.replaceState(null, '', link);
+}
+function go(step, slow) {                            // show a step; slow blends the two maps
+  const from = S.step, run = ++S.run; S.step = step; $('tip').hidden = true; words();
+  if (!slow || CALM.matches || from === step) return paint(step, step, 0);
+  const t0 = performance.now(), long = 700;
+  (function frame(now) { if (run !== S.run) return; const t = Math.min(1, Math.max(0, (now - t0) / long)); t < 1 ? paint(from, step, t) : paint(step, step, 0); if (t < 1) requestAnimationFrame(frame); })(t0);
+}
+function stop() { clearTimeout(S.timer); S.timer = 0; $('play').innerHTML = '&#9654; Watch it happen'; }
+function play() {
+  if (S.timer) return stop();
+  go(0, false); $('play').textContent = 'Stop';
+  S.timer = setTimeout(() => { go(1, true); S.timer = setTimeout(() => { go(2, true); stop(); }, 2600); }, 1600);
+}
+async function open(abbr) {
+  const mine = ++S.load; stop(); S.run++; S.want = abbr; $('loading').hidden = false; $('again').hidden = true; $('loadText').textContent = 'Loading the map…'; for (const id of CONTROLS) if (id !== 'state') $(id).disabled = true;
+  try {
+    const [d, m] = await Promise.all([get(abbr + '.json'), get('mesh/' + abbr + '.json')]); if (mine !== S.load) return;
+    S.abbr = abbr; S.d = d; S.m = m; $('state').value = abbr; buildView(); choose(); go(S.step, false);
+    $('loading').hidden = true; for (const id of CONTROLS) $(id).disabled = false; window.__ready = true;
+  } catch (e) {
+    if (mine !== S.load) return; $('loadText').textContent = 'The map did not load.'; $('again').hidden = false;
+  }
+}
+function fromLink() {
+  const part = location.hash.slice(1).split('&'), has = new Map(part.slice(1).map(p => p.split('=')));
+  S.size = has.get('blocks') === '100' ? 100 : 30; S.keep = has.get('cross') !== '1'; S.step = Math.min(2, Math.max(0, (parseInt(has.get('step'), 10) || 1) - 1));
+  const want = (part[0] || '').toUpperCase(); return Object.hasOwn(S.names, want) ? want : 'PA';
+}
+async function start() {
+  try {
+    if (!S.names) {
+      const us = await get('us.json'); S.names = {};
+      for (const [a, s] of Object.entries(us.states).sort((p, q) => p[1].name.localeCompare(q[1].name))) if (s.seats > 1) { S.names[a] = s.name; $('state').add(new Option(s.name, a)); }
+      $('state').disabled = false;
+    }
+    await open(fromLink());
+  } catch (e) { S.names = null; $('state').textContent = ''; $('loadText').textContent = 'The map did not load.'; $('again').hidden = false; }
+}
+const change = act => { stop(); act(); choose(); go(S.step, false); };
+$('play').onclick = play; $('again').onclick = () => S.names ? open(S.want) : start();
+$('state').onchange = e => open(e.target.value);
+for (const n of [30, 100]) $('b' + n).onclick = () => change(() => { S.size = n; });
+$('keep').onchange = e => change(() => { S.keep = e.target.checked; });
+for (let i = 0; i < 3; i++) $('s' + i).onclick = () => { stop(); go(i, true); };
+$('county').onchange = () => { if (S.view) { S.run++; paint(S.step, S.step, 0); } };
+$('theme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', r.dataset.theme); } catch (e) { /* private window */ }
+  if (S.view) { S.run++; paint(S.step, S.step, 0); }
+};
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S.view) paint(S.step, S.step, 0); });
+addEventListener('hashchange', () => { if (S.names) { const want = fromLink(); if (want !== S.abbr) open(want); else { stop(); choose(); go(S.step, false); } } });
+new ResizeObserver(() => { const V = S.view, box = $('stage'); if (V && !$('loading').hidden) return; if (V && (V.wide !== box.clientWidth || V.tall !== box.clientHeight)) { S.run++; buildView(); paint(S.step, S.step, 0); } }).observe($('stage'));
+function point(e) {
+  const V = S.view, tip = $('tip'); if (!V || !$('loading').hidden) return;
+  const r = $('map').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, u = V.pix[Math.min(V.h - 1, Math.max(0, Math.floor(y * V.dpr))) * V.w + Math.min(V.w - 1, Math.max(0, Math.floor(x * V.dpr)))];
+  if (u === undefined || u < 0) { tip.hidden = true; return; }
+  const lab = S.lab[S.step][u]; tip.textContent = `${S.step ? 'District ' + (lab + 1) : 'Block'}: ${num(S.people[S.step][lab])} people. ${S.d.counties[S.d.cty[u]].name}`;
+  tip.hidden = false; tip.style.left = Math.min(x + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(4, y - tip.offsetHeight - 10) + 'px';
+}
+$('map').addEventListener('pointermove', point); $('map').addEventListener('pointerdown', point); $('map').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+start();
+</script>
+</body>
+</html>

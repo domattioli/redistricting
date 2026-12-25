@@ -36,7 +36,7 @@ def visit():
     server.shutdown()
 
 
-@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/"])
+@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/", "mesh/#NE"])
 def test_page_uses_the_width_of_a_phone(visit, path):
     page = visit(path, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page.wait_for_load_state("networkidle")

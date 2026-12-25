@@ -10,12 +10,12 @@
       "../data/"
     ],
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
-    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 57.7 MB (55.0 MiB); the toys only fetch what the visitor opens."
+    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 61.8 MB (59.0 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
     {
       "path": "site/skin.css",
-      "note": "colours and fonts of the three toys, loaded as ../skin.css; without it a toy falls back to its own inline style"
+      "note": "colours and fonts of the four toys, loaded as ../skin.css; without it a toy falls back to its own inline style"
     },
     {
       "path": "site/fonts/",
@@ -23,9 +23,9 @@
     }
   ],
   "totals": {
-    "site_mb": 60.7,
-    "site_data_mb": 57.8,
-    "site_without_data_mb": 3.0
+    "site_mb": 65.0,
+    "site_data_mb": 61.8,
+    "site_without_data_mb": 3.1
   },
   "toys": [
     {
@@ -232,10 +232,61 @@
         "site/regions/ (today's states, one press draws 50 new ones)",
         "site/regions/#states=9&map=1"
       ]
+    },
+    {
+      "id": "mesh",
+      "title": "Mesh to map",
+      "description": "Blocks with equal people turn into districts in three steps, for the 44 states with two or more districts.",
+      "entry": "site/mesh/index.html",
+      "data": {
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/us.json",
+            "mb": 0.09,
+            "required": true,
+            "note": "state names; fetched at load"
+          },
+          {
+            "path": "site/data/<ST>.json",
+            "mb": 21.0,
+            "required": "per state opened",
+            "note": "same 50 files as fair-lines"
+          },
+          {
+            "path": "site/data/mesh/<ST>.json",
+            "mb": 4.07,
+            "required": "per state opened",
+            "note": "44 files, four meshes per state with their first and finished map"
+          }
+        ],
+        "total_mb": 25.16,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,mesh/<ST>}.json"
+      },
+      "iframe": {
+        "width": "100%",
+        "aspect_ratio": "4 / 3",
+        "min_height_px": 640,
+        "sandbox": "allow-scripts allow-same-origin",
+        "referrerpolicy": "no-referrer",
+        "allow": "(no permissions-policy features needed)",
+        "loading": "lazy"
+      },
+      "needs_web_worker": false,
+      "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
+      "screenshot": "site/img/mesh.png",
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      },
+      "link_url_forms": [
+        "site/mesh/ (Pennsylvania)",
+        "site/mesh/#OH&step=3&blocks=100&cross=1"
+      ]
     }
   ],
   "landing": {
     "entry": "site/index.html",
-    "note": "Optional index linking the three toys; not needed when embedding individually."
+    "note": "Optional index linking the four toys; not needed when embedding individually."
   }
 }

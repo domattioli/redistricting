@@ -34,6 +34,7 @@ READY = {
     "fair-lines/": "document.getElementById('loading').hidden",
     "draw/": "window.__ready === true",
     "regions/": "window.__ready === true",
+    "mesh/": "window.__ready === true",
 }
 
 
@@ -166,7 +167,7 @@ def measure(labels, state, seats):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
-@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/"])
+@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/", "mesh/#NE"])
 def test_page_loads_without_errors(visit, site_url, path, size, scheme):
     page = visit(path, color_scheme=scheme, **size)
     page.wait_for_load_state("networkidle")
@@ -186,7 +187,7 @@ def test_page_loads_without_errors(visit, site_url, path, size, scheme):
 def test_landing_page_links_and_pictures_resolve(visit, site_url):
     page = visit("")
     cards = page.eval_on_selector_all("a.card", "cards => cards.map(a => a.href)")
-    assert [c.removeprefix(site_url) for c in cards] == ["fair-lines/", "fair-lines/", "draw/", "regions/"]
+    assert [c.removeprefix(site_url) for c in cards] == ["fair-lines/", "fair-lines/", "draw/", "regions/", "mesh/"]
     for i, url in enumerate(cards):
         page.locator("a.card").nth(i).click()
         page.wait_for_url(url + "*")
@@ -475,7 +476,8 @@ def test_regions_page_controls_and_simulator_work(visit):
     ("draw/?state=WY", {"theme", "t-seed", "t-pan", "cmode", "tol", "el", "v-mine", "v-off", "budget"}),
     ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "oldLines",
                   "compare", "county", "year", "scroll"}),
-], ids=["landing", "fair-lines", "draw", "regions"])
+    ("mesh/#NE", {"theme", "play", "state", "b30", "b100", "keep", "s0", "s1", "s2", "county"}),
+], ids=["landing", "fair-lines", "draw", "regions", "mesh"])
 def test_tab_key_reaches_the_main_controls(visit, path, wanted):
     page = visit(path)
     if path == "regions/":
@@ -490,7 +492,7 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
             break
     assert wanted <= reached, wanted - reached
     if not path:
-        assert {MOUNT + "fair-lines/", MOUNT + "draw/", MOUNT + "regions/"} <= links
+        assert {MOUNT + "fair-lines/", MOUNT + "draw/", MOUNT + "regions/", MOUNT + "mesh/"} <= links
 
 
 def test_a_focused_button_works_with_the_enter_key(visit):
@@ -501,7 +503,7 @@ def test_a_focused_button_works_with_the_enter_key(visit):
     assert page.get_attribute("#showNew", "aria-pressed") == "true"
 
 
-@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html"])
+@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html", "mesh/index.html"])
 def test_every_page_starts_with_its_doctype(name):
     """Without this line a browser lays the page out by its old rules."""
     assert re.match(r'<!doctype html>\s*<html lang="en">', (SITE / name).read_text(encoding="utf-8"), re.I)

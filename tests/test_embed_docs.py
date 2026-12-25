@@ -118,6 +118,7 @@ def until(page, test):
     ("draw/", "window.__ready === true", []),
     ("draw/?state=WY", "window.__ready === true", ["data/WY.json", "data/graphs/WY.json", "data/layers/WY.json", "data/shapes/WY.json"]),
     ("regions/", "window.__ready === true", ["data/borderless.json"]),
+    ("mesh/#NE", "window.__ready === true", ["data/us.json", "data/NE.json", "data/mesh/NE.json"]),
 ])
 def test_page_works_under_the_documented_policy(strict_site, path, ready, data):
     browser, url = strict_site
