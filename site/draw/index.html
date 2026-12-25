@@ -53,13 +53,17 @@ header .sub { color: var(--ink-2); flex: 1 1 360px; }
 .wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
 /* One column: the proposal with its Accept button comes right under the map, then the rest of the panels. */
 @media (max-width: 900px) {
-  .wrap { grid-template-columns: minmax(0, 1fr); }
+  .wrap { display: flex; flex-direction: column; }   /* not a grid: a grid row would hold the Accept bar in place */
   .wrap > .draw, .wrap > .side { display: contents; }
   .side > .card { order: 2; } .wrap > .draw > .after { order: 1; margin: 0; }
   .side > .propcard { order: 0; } .propcard .prop { display: flex; flex-direction: column; gap: 6px; }
   .propcard .prop .go { order: -1; }
   .wrap > .draw > * { margin-bottom: 0; margin-top: 0; }
   .wrap { gap: 10px; }
+  .wrap > .draw > .history, .wrap > .draw > #more { order: 1; }   /* map first: the tools come under it */
+  .side > .propcard.on { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -4px 14px rgba(0,0,0,.35); }
+  .propcard.on h2 { display: none; }
+  #layers > h2 { display: none; }
   main button, main select, header button { min-height: 40px; } .x { min-width: 40px; }
 }
 .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; }
@@ -123,6 +127,11 @@ td.best { color: var(--ok-ink); font-weight: 600; }
 .layer .sw2 { display: inline-block; width: 16px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 4px; }
 .layer.off { color: var(--ink-2); }
 .layer.off .sw2, .layer.off input { opacity: .55; }
+@media (min-width: 901px) { details.fold > summary { display: none; } }
+details.fold > summary { font-weight: 600; }
+.history, .share { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.share { margin: 8px 0 0; }
+#sharetext { width: 100%; font: inherit; }
 .log { white-space: pre-wrap; font: 11.5px/1.5 var(--font-mono); color: var(--ink-2); max-height: 90px; overflow: auto; margin-top: 6px; }
 </style>
 </head>
@@ -138,7 +147,12 @@ td.best { color: var(--ok-ink); font-weight: 600; }
 <main>
 <div class="wrap">
   <section class="draw">
-    <p style="margin:0 0 10px"><button class="primary" id="quick" disabled title="Your own districts stay under Your map">Draw me a map</button> <span class="hint">or click the map to draw one</span></p>
+    <p style="margin:0 0 10px"><button class="primary" id="quick" disabled title="Your own districts stay under Your map">Draw me a map</button> <span class="hint">or click the map to draw one</span>
+      <label class="chk">state
+        <select id="statepick" aria-label="Choose state"></select></label>
+      <span id="leave" class="warn" role="alert" hidden><span id="leavemsg"></span> <button id="leave-go">Open it</button> <button id="leave-stay">Stay here</button></span>
+    </p>
+    <details class="fold" id="more" open><summary>More tools</summary>
     <div class="toolbar" role="toolbar" aria-label="Drawing tools">
       <div class="seg" role="group" aria-label="Click tool">
         <button id="t-seed" aria-pressed="true" title="Click starts a new proposal">Seed</button>
@@ -148,15 +162,15 @@ td.best { color: var(--ok-ink); font-weight: 600; }
         <button id="t-pan" aria-pressed="false" title="Drag to pan (or hold Space, or middle-drag)">Pan</button>
       </div>
       <button id="zreset" title="Reset zoom (double-click empty space or press 0)">Reset view</button>
-      <label class="chk">state
-        <select id="statepick" aria-label="Choose state"></select></label>
-      <span id="leave" class="warn" role="alert" hidden><span id="leavemsg"></span> <button id="leave-go">Open it</button> <button id="leave-stay">Stay here</button></span>
       <label class="chk">counties
         <select id="cmode"><option value="whole" selected>keep whole (split only the last)</option><option value="stop">hard stop at the line</option><option value="ignore">ignore</option></select></label>
       <label class="chk">tolerance
         <select id="tol"><option value="0.001">0.1%</option><option value="0.005" selected>0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option><option value="0.05">5%</option></select></label>
       <label class="chk">votes
         <select id="el"></select></label>
+    </div>
+    </details>
+    <div class="history">
       <button id="undo" disabled>Undo</button>
       <button id="redo" disabled>Redo</button>
       <button id="reset" disabled>Clear all</button>
@@ -172,6 +186,8 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <label class="chk"><input type="checkbox" id="offline"> official lines</label>
       <label class="chk"><input type="checkbox" id="trails" checked> show centres &amp; trails</label>
     </div>
+    <div class="share after"><button id="copylink" disabled title="A link that opens this plan">Copy link</button><button id="savepic">Save picture</button>
+      <input id="sharetext" aria-label="Link to this plan" readonly hidden></div>
     <p class="hint after"><b>Click</b> or tap to start a district, again to add points. <b>Carve</b> or right-click takes block groups out. Hatched = unassigned.</p>
     <details class="hint after"><summary>Keys</summary><kbd>Enter</kbd> accepts; <kbd>Esc</kbd> cancels or stops the solver; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, with <kbd>Shift</kbd> it redoes; <kbd>0</kbd> resets the view. Pinch or wheel to zoom; <kbd>Space</kbd>-drag to pan. Keyboard: tab to the map, then arrows and <kbd>Enter</kbd>.</details>
     <details class="hint after" id="method"><summary>How it counts</summary>
@@ -179,6 +195,11 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <b>Compactness</b>: Polsby-Popper on the Census outlines; 1 is a circle.<br>
       <b>Official</b>: the real districts, rebuilt from whole block groups, each by its centre point. That blurs their edges: their population gap looks larger than it is, a few more counties may look split, and pieces cannot be judged.<br>
       <b>Votes</b>: two-party estimates for block groups. 2024 is the county total spread by the 2020 pattern. The solver never sees them.</details>
+    <details class="hint after" id="sources"><summary>Sources and licences</summary>
+      <b>People and outlines</b>: U.S. Census Bureau, 2020 (public domain).<br>
+      <b>Votes</b>: 2016 and 2020 precinct results from VEST via the ALARM Project; 2024 county totals from Dave's Redistricting (RDH precinct results). Vote data <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> (ALARM, DRA); VEST <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>.<br>
+      <b>Official maps</b>: <span id="src-official">jbeuckm/rednamyrreg</span>. That source states no licence.<br>
+      <b>Rivers and lakes</b>: Natural Earth (public domain). <b>Commuting zones</b>: Fowler 2024, csfowler/CommutingZones2020 (terms in that repository). <b>City names</b>: U.S. Census Bureau (public domain).</details>
   </section>
   <aside class="side">
     <div class="card propcard">
@@ -193,17 +214,21 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     <div class="card">
       <h2>Hand off to the solver</h2>
       <div class="handoff">
-        <button class="primary" id="finish" disabled title="Your districts stay put except for border block groups; the solver draws the rest">Finish my map</button>
+        <button class="primary" id="finish" disabled title="Your districts stay put except for border block groups; the solver draws the rest" aria-describedby="why" style="grid-column:1/-1">Finish my map</button>
+        <small id="why">Accept one district first.</small>
+        <details class="fold" id="more-solve" open style="grid-column:1/-1"><summary>More solver options</summary><div class="handoff">
         <button id="improve" disabled title="Start from your complete map; only repair + boundary refinement, within the movement budget">Improve my map</button>
         <button id="randseed" disabled title="Start the solver from random, spread-out, population-weighted seed centres. Each press gives a new start.">Random seeds</button>
         <button id="polish" disabled title="Use your districts only as starting centres for the full solver">Solve from my seeds</button>
         <label class="chk">solver speed <input type="range" id="solver-speed" min="0" max="4" step="1" value="1" aria-label="Solver speed"> <output id="solver-speed-v" aria-live="polite">1x</output></label>
         <label class="chk" style="grid-column:1/-1">movement budget (Finish &amp; Improve) <input type="range" id="budget" min="0" max="30" step="1" value="10"> <output id="budgetv" class="num">10%</output></label>
         <details class="hint" id="handnote" style="grid-column:1/-1"><summary>What the buttons do</summary><b>Finish</b>: keeps your districts and draws the rest. People at your edges move only to make all districts equal, up to the movement budget. <b>Improve</b>: starts from your complete map; joins loose pieces, then evens out people and shortens the borders, up to the budget. <b>Solve from my seeds</b>: new map around the centres of your districts. <b>Random seeds</b>: new start each time. All four aim for equal people, short borders and few split counties.</details>
+        </div></details>
       </div>
     </div>
     <div class="card" id="layers">
       <h2>Constraint layers</h2>
+      <details class="fold" id="more-layers" open><summary>Constraint layers</summary>
       <div class="layer" id="ly-county"><label class="chk"><input type="checkbox" id="ov-county" aria-label="Show county lines"><span class="sw2" style="border-color:var(--ink)"></span>county lines</label><span class="num" id="cx-county"></span>
         <div class="lam">&lambda;<sub>county</sub> <input type="range" id="lam-county" min="0" max="8" step="1" value="0" aria-label="County-line penalty"><output id="lam-county-v" class="num">0</output></div></div>
       <div class="layer" id="ly-state"><label class="chk"><input type="checkbox" id="ov-state"><span class="sw2" style="border-color:var(--stline)"></span>state lines</label><span class="num" id="cx-state"></span>
@@ -217,6 +242,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
       <label class="chk"><input type="checkbox" id="ov-size" aria-label="Show size function">show size function</label> <span id="size-legend" class="num" hidden><span id="size-min">1x</span> <span aria-hidden="true" style="display:inline-block;width:48px;height:8px;background:linear-gradient(to right,transparent,rgb(20,14,40))"></span> <span id="size-max">1x</span></span>
       <label class="chk"><input type="checkbox" id="ov-cities" aria-label="Show city names">city names</label>
       <details class="hint" id="layernote"><summary>What &lambda; does</summary>Each &lambda; makes crossing that line cost more; 0 ignores it. Numbers: districts of the map on screen that cross each line. Applies to the next run and new proposals.</details>
+      </details>
     </div>
     <div class="card"><h2><span id="dname">Your districts</span> <span id="dcount" class="num"></span></h2><div id="dbig" style="font-size:1.5rem;font-weight:700;line-height:1.1"></div><div id="dpips" role="img" style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 10px"></div><div id="dlist" role="group" aria-labelledby="dname"></div></div>
   </aside>
@@ -226,7 +252,7 @@ td.best { color: var(--ok-ink); font-weight: 600; }
     <h2>Scorecard</h2>
     <table id="score"><thead><tr><th>Measure</th><th><button id="s-mine">Your map</button></th><th><button id="s-sol" disabled>Solver from your map</button></th><th><button id="s-off">Official</button></th></tr></thead><tbody></tbody></table>
     <p class="hint" id="scorenote"></p>
-    <div class="log" id="log" aria-live="off"></div>
+    <div class="log" id="log" hidden></div>
   </section>
 </div>
 </main>
@@ -2325,7 +2351,7 @@ const S = {
   tool: 'seed', countyMode: 'whole', vt: { z: 1, vx: 0, vy: 0 },
   undo: [], redo: [], sol: null,     // sol: { labels, colors, mode, stage }
   view: 'mine', running: false, cancel: false, officialColors: null,
-  V: null, stats: {},
+  V: null, stats: {}, restored: false, linked: null,
   lam: { state: 0, geo: 0, cz: 0, county: 0, relax: 0, pop: 0 }, relax: 0, pprep: null
 };
 const LAM_STEPS = [0, 0.5, 1, 2, 5, 10, 20, 50, 100];
@@ -2771,6 +2797,9 @@ function refreshSide() {
   $('improve').title = used.size < k ? 'Draw all ' + k + ' districts first (or use Finish)' : 'Start from your complete map; repair + boundary refinement within the movement budget';
   $('undo').disabled = S.running || !(S.prop || S.undo.length); $('redo').disabled = S.running || !!S.prop || !S.redo.length; $('reset').disabled = S.running || !(used.size || S.prop);
   $('accept').disabled = S.running;
+  document.querySelector('.propcard').classList.toggle('on', !!p);
+  const why = used.size === 0 ? 'Accept one district first.' : used.size >= k ? 'All districts are drawn: use "Improve my map".' : '';
+  $('why').textContent = why; $('why').hidden = !why || S.running;
 }
 
 function scoreCol(st, lab) {
@@ -2803,7 +2832,7 @@ function refreshScore() {
     seats: v => v ? `<span class="dem">${v[0]} D</span> – <span class="rep">${v[1]} R</span>` : '–', contig: (v, c) => c.official ? '– <span class="hint">not measurable at this scale</span>' : v ? 'yes' : 'no',
     xgeo: xfmt, xcz: xfmt, xstate: xfmt
   };
-  const defs = [['drawn', 'Districts drawn'], ['dev', 'Worst population deviation'], ['pp', 'Compactness (Polsby-Popper, mean)'], ['split', 'Counties split'], ['eg', 'Efficiency gap (favours)'], ['seats', 'Projected seats'], ['contig', 'All contiguous'], ['xgeo', 'Districts crossing a river or lake'], ['xcz', 'Districts crossing a commuting-zone line']].concat(S.multiState ? [['xstate', 'Districts crossing a state line']] : []);
+  const defs = [['drawn', 'Districts drawn'], ['dev', 'Worst population deviation'], ['pp', 'Compactness (Polsby-Popper, mean)'], ['split', 'Counties split'], ['eg', 'Efficiency gap (favours)'], ['seats', 'Districts won by presidential vote'], ['contig', 'All contiguous'], ['xgeo', 'Districts crossing a river or lake'], ['xcz', 'Districts crossing a commuting-zone line']].concat(S.multiState ? [['xstate', 'Districts crossing a state line']] : []);
   const few = v => v ? v.districts + v.edges / 1e6 : NaN;   // fewest districts first, then fewest links
   const best = {}; // lower is better for dev, split, |eg|; higher for pp
   const val = { dev: c => c.official ? NaN : c.dev, pp: c => -c.pp, split: c => c.split, eg: c => k === 1 ? NaN : Math.abs(c.eg), xgeo: c => few(c.xgeo), xcz: c => few(c.xcz), xstate: c => few(c.xstate) };
@@ -2814,11 +2843,12 @@ function refreshScore() {
   $('scorenote').innerHTML = (open ? '<b>' + open + '</b><br>' : '') + `Votes: ${esc(el.label)}. Official: ` + (plan ? esc(plan.label) + (/^\d/.test(plan.as_of) ? ', ' + esc(plan.as_of) : '') : S.multiState ? 'the maps of ' + esc(S.data.states.join(', ')) : 'the map in the data file') + '.';
 }
 
-function refreshAll() { refreshSide(); refreshScore(); render(); }
+function refreshAll() { refreshSide(); refreshScore(); render(); save(); }
 
 /* ---------------- views ---------------- */
 function setView(v, quiet) {
   S.view = v;
+  $('copylink').disabled = !(S.labels && hasDistricts(displayLabels().lab));
   $('v-mine').setAttribute('aria-pressed', v === 'mine'); $('v-sol').setAttribute('aria-pressed', v === 'sol'); $('v-off').setAttribute('aria-pressed', v === 'off');
   if (!quiet) { render(); showSide(); }
 }
@@ -3049,6 +3079,97 @@ function setupPointer() {
   window.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; updatePanCursor(); } });
 }
 
+/* ---------------- keeping and sharing a map ----------------
+   A map is one label per block group, written as runs "label:length". This browser keeps your map and the solver's per state;
+   a link carries the one on screen, compressed, after "#m=". */
+const storeKey = () => 'draw-map:' + S.data.abbr;
+function pack(lab) {
+  const out = [];
+  for (let i = 0, j; i < lab.length; i = j) { for (j = i + 1; j < lab.length && lab[j] === lab[i]; j++); out.push((lab[i] + 1).toString(36) + (j - i > 1 ? ':' + (j - i).toString(36) : '')); }
+  return out.join(',');
+}
+function unpack(text) {   // null when the text does not fit this map
+  const lab = new Int32Array(S.prep.n); let i = 0;
+  for (const run of String(text).split(',')) {
+    const [v, len = '1'] = run.split(':'), j = parseInt(v, 36) - 1, m = parseInt(len, 36);
+    if (!(j >= -1 && j < S.k && m >= 1 && i + m <= lab.length)) return null;
+    lab.fill(j, i, i += m);
+  }
+  return i === lab.length ? lab : null;
+}
+const hasDistricts = lab => !!lab && lab.some(j => j >= 0);
+const snapshot = () => hasDistricts(S.labels) || S.sol ? JSON.stringify({ mine: pack(S.labels), sol: S.sol ? pack(S.sol.labels) : '', mode: S.sol ? S.sol.mode : '', view: S.view }) : '';
+const stored = () => { try { return JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) { return null; } };
+function save() {
+  if (!S.restored || S.running) return;
+  const now = snapshot(), shown = now && JSON.stringify([pack(S.labels), !!S.sol]);
+  $('copylink').disabled = !hasDistricts(displayLabels().lab);
+  if (S.linked !== null) {   // a map from a link is not kept over your own until you change it
+    if (shown === S.linked) return;
+    S.linked = null; history.replaceState(history.state, '', location.pathname + location.search);
+  }
+  try { if (now) localStorage.setItem(storeKey(), now); else localStorage.removeItem(storeKey()); } catch (e) { log('not saved: ' + e.message); }
+}
+function load(saved) {
+  const mine = unpack(saved.mine), sol = saved.sol ? unpack(saved.sol) : null;
+  if (!mine) return false;
+  S.labels = mine; S.colors = greedyColors(mine, new Array(S.k).fill(-1)); S.prop = null;
+  S.sol = sol && Object.hasOwn(SOLNAME, saved.mode) ? { labels: sol, colors: greedyColors(sol, S.colors.slice()), mode: saved.mode, stage: 'done' } : null;
+  S.stats.sol = S.sol ? statsFor(S.sol.labels, S.k) : null;
+  $('v-sol').disabled = $('s-sol').disabled = !S.sol;
+  setView(S.sol && saved.view === 'sol' ? 'sol' : 'mine', true); refreshAll();
+  return true;
+}
+function startOver() { $('reset').onclick(); say('Started over. Undo brings your map back.'); }
+const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function shareLink() {
+  const z = await through(new TextEncoder().encode(pack(displayLabels().lab)), new CompressionStream('deflate-raw'));
+  let bin = ''; for (const b of z) bin += String.fromCharCode(b);
+  const u = new URL(location.href), region = S.data.abbr.slice(-1) === '+';
+  u.searchParams.delete('state'); u.searchParams.delete('region'); u.searchParams.set(region ? 'region' : 'state', S.data.abbr.slice(0, 2));
+  u.hash = 'm=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return u.toString();
+}
+async function readLink() {
+  const m = /^#m=([\w-]+)$/.exec(location.hash);
+  if (!m) return null;
+  const bytes = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  return unpack(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))));
+}
+async function restore() {
+  const saved = stored(); let linked = null, bad = false;
+  if (location.hash.startsWith('#m=')) { try { linked = await readLink(); } catch (e) { log('link: ' + e.message); } bad = !linked; }
+  if (linked) {
+    const own = saved && unpack(saved.mine);
+    load({ mine: pack(linked) });
+    if (own && pack(own) !== pack(linked)) S.undo.push({ labels: own, colors: greedyColors(own, new Array(S.k).fill(-1)), sol: null, view: 'mine' });
+    S.linked = JSON.stringify([pack(S.labels), false]); S.restored = true; refreshAll();
+    say('This is the plan from the link.' + (S.undo.length ? ' Undo shows your own saved map.' : ''));
+    return;
+  }
+  const back = !!saved && load(saved);
+  S.restored = true; save();
+  if (bad) say('The plan in this link could not be read for this map.' + (back ? ' This is your saved map.' : ''));
+  else if (back) say('Your map from before is back.', { text: 'Start over', run: startOver });
+}
+async function copyLink() {
+  const url = await shareLink(), box = $('sharetext');
+  try { await navigator.clipboard.writeText(url); box.hidden = true; say('Link copied.'); }
+  catch (e) { box.hidden = false; box.value = url; box.focus(); box.select(); say('Copy the link from the box.'); }
+}
+function savePicture() {
+  const V = S.V, d = V.dpr, head = 34 * d, foot = 24 * d, c = document.createElement('canvas'); c.width = V.pw; c.height = V.ph + head + foot;
+  const x = c.getContext('2d'); x.fillStyle = css('--map-bg'); x.fillRect(0, 0, c.width, c.height);
+  x.drawImage($('map'), 0, head); x.drawImage($('ov'), 0, head);
+  x.fillStyle = css('--ink'); x.textBaseline = 'middle'; x.font = `700 ${15 * d}px sans-serif`;
+  x.fillText(`${S.data.name}: ${MAPNAME[S.view].toLowerCase()}`, 10 * d, head / 2, c.width - 20 * d);
+  x.font = `${11 * d}px sans-serif`; x.fillText('Redistricting playground · people and outlines: U.S. Census Bureau, 2020', 10 * d, c.height - foot / 2, c.width - 20 * d);
+  c.toBlob(blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `districts-${S.data.abbr.replace('+', '-region')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say('Picture saved.'); });
+}
+/* The tool folds are open beside the map on a wide screen and closed under it on a narrow one. */
+const wide = matchMedia('(min-width: 901px)');
+const setFolds = () => document.querySelectorAll('details.fold').forEach(d => { d.open = wide.matches; });
+
 /* ---------------- init ---------------- */
 function setTool(t) {
   S.tool = t;
@@ -3093,8 +3214,9 @@ function init(data) {
     (S.k === 1 ? 'The state has one seat, so the whole state is the district.' : `An equal share is ${fmtInt(S.ideal)} people.` + (S.multiState ? ' Districts may cross state lines here.' : ''));
   document.title = 'Draw Your Own Districts: ' + data.name;
   build(); setView('mine', true); S.stats.off = null; refreshAll();
+  const plan = data.current_meta;
+  $('src-official').textContent = plan ? `${plan.label}, from ${plan.source || 'jbeuckm/rednamyrreg'}` : 'jbeuckm/rednamyrreg, map names from rpivo/gerrymandering-map';
   log(`loaded ${data.abbr}: n=${S.prep.n}, k=${S.k}, ideal=${fmtInt(S.ideal)}`);
-  window.__ready = true;
 }
 function wire() {
   $('t-seed').onclick = () => setTool('seed'); $('t-pos').onclick = () => setTool('pos'); $('t-neg').onclick = () => setTool('neg'); $('t-scr').onclick = () => setTool('scr');
@@ -3128,6 +3250,10 @@ function wire() {
   $('theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches; r.dataset.theme = dark ? 'light' : 'dark'; if (S.data) refreshAll(); };
   // Only a new width needs a new map: phones change the height each time their toolbar hides, and that must not reset the zoom.
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!S.data || Math.max(320, $('stage').clientWidth) === S.V.base.W) return; if (S.running) { S.resized = true; return; } build(); render(); }, 250); });
+  $('copylink').onclick = () => copyLink().catch(e => { say('The link could not be made.'); log('link: ' + e.message); });
+  $('savepic').onclick = savePicture;
+  setFolds(); wide.addEventListener('change', setFolds);
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#m=')) location.reload(); });   // a link pasted into this tab
   setupPointer();
 }
 async function boot() {
@@ -3165,6 +3291,8 @@ async function boot() {
   statePicker(data);
   init(data);
   say(failed);
+  await restore();
+  window.__ready = true;
 }
 const US_STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
 const REGIONS = { CA: 'California and neighbours', PA: 'Pennsylvania and neighbours', TX: 'Texas and neighbours' };
@@ -3179,7 +3307,7 @@ function statePicker(data) {
   sel.onchange = () => {
     if (sel.value === here) { stay(); return; }
     if (!(S.running || S.prop || usedSlots().size)) { go(); return; }
-    $('leavemsg').textContent = 'Open ' + sel.selectedOptions[0].textContent + '? The districts you drew here will be lost.'; $('leave').hidden = false; $('leave-go').focus();
+    $('leavemsg').textContent = 'Open ' + sel.selectedOptions[0].textContent + '? A proposal or a running solver will be lost; accepted districts stay saved in this browser.'; $('leave').hidden = false; $('leave-go').focus();
   };
   $('leave-go').onclick = go; $('leave-stay').onclick = () => { stay(); sel.focus(); };
 }
