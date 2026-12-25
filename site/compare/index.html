@@ -116,7 +116,7 @@ td b { font-weight: 400; font-variant-numeric: tabular-nums; } td.best b { font-
 const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const BASE = String(window.REDISTRICTING_DATA_BASE || '../data/').replace(/\/?$/, '/'), CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const MAPS = [
-  ['official', 'Official map', 'The map in use for the House.'],
+  ['official', 'Official map', 'The House districts of the 120th Congress, as of 2026.'],
   ['solver', 'State solver', 'Looks for short borders and few split counties.'],
   ['short', 'Short borders only', 'The same search, but a split county costs nothing.'],
   ['county', 'Counties first', 'The same search, but a split county costs six times as much.'],
@@ -141,7 +141,7 @@ function rows() {
       const cell = $('c-' + m + c), none = c === 2 && m === 'official', x = n[m][c];
       cell.innerHTML = cell.innerHTML || '<div class="dot"><i></i></div><b></b>';
       cell.querySelector('.dot').style.visibility = none ? 'hidden' : ''; cell.querySelector('i').style.left = `calc(${high > low ? 100 * (x - low) / (high - low) : 50}%)`;
-      cell.querySelector('b').textContent = none ? '–' : SHOW[c](x); cell.classList.toggle('best', !none && high > low && SHOW[c](x) === SHOW[c](low));
+      cell.querySelector('b').textContent = none ? '–' : SHOW[c](x); cell.classList.toggle('best', !none && high > low && x === low);
     }
   }
 }
@@ -151,7 +151,7 @@ function words() {
   let text = `${name}: ${goal[0].toLowerCase() + goal.slice(1)} `;
   if (S.pick !== 'official') {
     const p = Math.round(100 * (a[0] / o[0] - 1)), d = a[1] - o[1];
-    text += `Its borders are ${p ? Math.abs(p) + '% ' + (p < 0 ? 'shorter than' : 'longer than') : 'about as long as'} those of the official ${S.state ? 'map' : 'maps'}, and it splits ${d ? num(Math.abs(d)) + (d < 0 ? ' fewer' : ' more') : 'as many'} counties. `
+    text += `Its borders are ${p ? Math.abs(p) + '% ' + (p < 0 ? 'shorter than' : 'longer than') : 'about as long as'} those of the official ${S.state ? 'map' : 'maps'}, and it splits ${d ? num(Math.abs(d)) + (d < 0 ? ' fewer' : ' more') : 'as many'} ${Math.abs(d) === 1 ? 'county' : 'counties'}. `
       + `${Math.round(a[2])}% of people would change district.`;
     if (!S.state) text += ` Shorter borders in ${Object.values(st).filter(v => v[S.pick][0] < v.official[0]).length} of ${many} states.`;
   } else text += 'Nobody has to change district.';
@@ -252,7 +252,7 @@ async function open(abbr) {
     S.state = abbr; $('state').value = abbr; $('plot').toggleAttribute('hidden', !!abbr); $('plot').style.display = abbr ? 'none' : ''; $('map').hidden = !abbr; $('wrap').classList.toggle('nomap', !abbr);
     if (abbr) buildView(); else S.view = null;
     rows(); words(); picture(); $('loading').hidden = true; window.__ready = true;
-  } catch (e) { if (mine !== S.load) return; $('loading').hidden = false; $('loadText').textContent = 'The map did not load.'; $('again').hidden = false; }
+  } catch (e) { if (mine !== S.load) return; $('state').value = S.state; $('loading').hidden = false; $('loadText').textContent = `The map of ${S.names[abbr].name} did not load.`; $('again').hidden = false; }
 }
 function fromLink() {
   const [a, ...rest] = location.hash.slice(1).split('&'), want = a.toUpperCase(), map = (rest.find(p => p.startsWith('map=')) || '').slice(4);

@@ -501,8 +501,8 @@ function spotOf(s) {                                                   // where 
 }
 const V = { x: 0, y: 0, w: W };
 const perPx = () => { const b = $('map').getBoundingClientRect(); return Math.max(V.w / Math.max(b.width, 1), V.w * H / W / Math.max(b.height, 1)); };   // map units per screen pixel
-function labels() {
-  const box = $('labels'), k = perPx(), size = 12.5, taken = []; box.textContent = ''; box.setAttribute('font-size', size * k); box.setAttribute('stroke-width', 3 * k); if (S.run) return;
+function labels(scale) {                                                // scale: map units per pixel, if not those of the screen
+  const box = $('labels'), k = scale || perPx(), size = 12.5, taken = []; box.textContent = ''; box.setAttribute('font-size', size * k); box.setAttribute('stroke-width', 3 * k); if (S.run) return;
   [...Array(G.n).keys()].sort((a, b) => (b === S.sel) - (a === S.sel) || extent(b) - extent(a) || a - b).forEach(s => {
     const p = spotOf(s); if (!p) return; const name = G.today && G.names[s].length * size * .55 * k > extent(s) ? D.states[s][0] : G.names[s];
     const w = name.length * size * .54 * k, h = size * 1.15 * k, on = [[0, 0], [0, -.6], [0, .6], [0, -1.1], [0, 1.1], [-.2, 0], [.2, 0]].map(([a, b]) => [p[0] + a * w, p[1] + b * h]);
@@ -552,9 +552,9 @@ function buttons() {
 
 function note() {                                                       // one line under the map: why the numbers are what they are
   let t = ''; if (G && !G.today && !S.run) {
-    if (S.plan.keep) t = 'Every state has as many House seats as before, so their numbers of people still differ.';
-    else if (S.plan.moves.length) t = 'You moved land, so the states are less equal than the drawn map.';
-    else { const low = Math.min(...G.size), more = G.size.filter(v => v > low).length; t = `Built from ${D.k} blocks of about 760,000 people: ` + (more ? `${more} states get ${low + 1}, ${G.n - more} ${G.n - more === 1 ? 'gets' : 'get'} ${low}.` : `every state gets ${low}.`); }
+    if (S.plan.moves.length) t = 'You moved land, so this is no longer the drawn map.';
+    else if (S.plan.keep) t = 'Every state has as many House seats as before, so their numbers of people still differ.';
+    else { const low = Math.min(...G.size), more = G.size.filter(v => v > low).length; t = `Built from ${D.k} blocks of about 760,000 people: ` + (more ? `${more} ${more === 1 ? 'state gets' : 'states get'} ${low + 1}, ${G.n - more} ${G.n - more === 1 ? 'gets' : 'get'} ${low}.` : `every state gets ${low}.`); }
     if (S.plan.n < 4 && !S.plan.moves.length) t += ' With so few states, nearly every draw ends on the same map.';
     t += ' Pick a state to see what it is made of.';
   }
@@ -606,7 +606,7 @@ function whereIs(move) {
   if (!p) { $('cOut').textContent = ''; if (move) show(); return; }
   if (!known) { $('cOut').textContent = !move ? '' : /^(washington,? )?d\.? ?c\.?$|district of columbia/i.test(typed.trim()) ? 'The District of Columbia is not on this map.' : 'Not found. Try: Texas, Chicago or Cook, IL'; return; }
   const all = placeIn(p), people = sum(all.map(x => x[1])), list = all.map(([s, v]) => G.names[s] + (all.length > 1 ? ' ' + pct(100 * v / people) : '')).join(', ');
-  $('cOut').textContent = p.state >= 0 ? G.today ? 'Draw new states to see what happens to it.' : `${D.states[p.state][1]} is now: ${list}. The dashed line shows where it was.` : `In ${list}.`;
+  $('cOut').textContent = p.state >= 0 ? G.today ? 'Draw new states to see what happens to it.' : `${D.states[p.state][1]} is now: ${list}. The dashed line shows where it was.` : p.city ? `The center of ${cityName(p.city)} is in ${list}.` : `In ${list}.`;
   if (move) { S.take = false; S.sel = all[0][0]; show(); }
 }
 
@@ -707,14 +707,15 @@ async function copyLink() {
 
 // The map in view as a PNG file, with the headline and the address of the page under it.
 async function savePicture() {
-  const map = $('map'), twin = map.cloneNode(true), from = [...map.querySelectorAll('*')], wide = 1950, tall = 1220, strip = 110, c = document.createElement('canvas');
+  const map = $('map'); labels(V.w / 950); const twin = map.cloneNode(true), from = [...map.querySelectorAll('*')], wide = 1950, tall = 1220, strip = 110, c = document.createElement('canvas');
   [...twin.querySelectorAll('*')].forEach((e, i) => { const v = getComputedStyle(from[i]); for (const k of ['fill', 'stroke', 'opacity', 'display', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'paint-order', 'text-anchor', 'font-family', 'font-weight']) e.style.setProperty(k, v.getPropertyValue(k)); if (e.tagName === 'path') { e.style.setProperty('vector-effect', 'non-scaling-stroke'); e.style.strokeWidth = 2 * parseFloat(v.strokeWidth) + 'px'; } });
+  labels(); const line = G.today ? `Today: ${todayLine().split('.').slice(0, -1).join('.')}.` : headline(), name = G.today ? 'states-today.png' : `new-states-${S.plan.n}-map-${S.plan.seed}.png`;
   twin.setAttribute('xmlns', SVG); twin.setAttribute('width', wide); twin.setAttribute('height', tall);
   try {
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(twin)); await img.decode();
     c.width = wide; c.height = tall + strip; const g = c.getContext('2d'), look = getComputedStyle(document.body); g.fillStyle = look.backgroundColor; g.fillRect(0, 0, wide, tall + strip); g.drawImage(img, 0, 0, wide, tall);
-    g.fillStyle = look.color; g.font = '700 34px system-ui, sans-serif'; g.fillText(headline(), 40, tall + 45, wide - 80); g.font = '26px system-ui, sans-serif'; g.fillText(location.host + location.pathname, 40, tall + 87, wide - 80);
-    const file = await new Promise(ok => c.toBlob(ok, 'image/png')), a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = `new-states-${S.plan.n}-map-${S.plan.seed}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); say('Picture saved.');
+    g.fillStyle = look.color; g.font = '700 34px system-ui, sans-serif'; g.fillText(line, 40, tall + 45, wide - 80); g.font = '26px system-ui, sans-serif'; g.fillText(location.host + location.pathname, 40, tall + 87, wide - 80);
+    const file = await new Promise(ok => c.toBlob(ok, 'image/png')), a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); say('Picture saved.');
   } catch (e) { say('The picture could not be made in this browser.'); }
 }
 
@@ -779,7 +780,7 @@ function wire() {
   const narrow = matchMedia('(max-width: 1000px)'), place = () => $(narrow.matches ? 'pickHere' : 'pickThere').append($('pick')); narrow.addEventListener('change', place); place();   // on a small screen the card of the picked state stands under the map
   document.querySelector('thead').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.k === 'from' || !G) return; const k = b.dataset.k; S.sort = [k, S.sort[0] === k ? -S.sort[1] : k === 'pop' ? -1 : 1]; rows(); };
   $('county').onfocus = () => { const list = $('counties'); if (!D || list.children.length) return; const all = document.createDocumentFragment(); for (const v of [...D.states.map(t => t[1]), ...D.cities.map(c => `${c[0]}, ${c[1]}`), ...D.counties.map(c => { const v = `${c[1]}, ${D.states[c[0]][0]}`; return D.cities.some(x => `${x[0]}, ${x[1]}` === v) ? v.replace(',', ' (county),') : v; })]) { const o = document.createElement('option'); o.value = v; all.append(o); } list.append(all); };
-  $('county').onchange = () => { if (G && !S.run) whereIs(true); };
+  $('county').onchange = () => { if (!G) return; if (!S.run) return whereIs(true); const p = placeOf($('county').value); S.place = p && Object.keys(p).length ? p : null; };   // while a map is drawn: picked at its end
   $('votes').ontoggle = vote; $('year').onchange = vote;
   $('zin').onclick = () => zoom(1.6); $('zout').onclick = () => zoom(1 / 1.6); $('zall').onclick = () => setView(0, 0, W);
   $('map').addEventListener('keydown', keys); $('map').addEventListener('focus', () => { if (G) outline(); }); $('map').addEventListener('blur', () => { if (G) outline(); });

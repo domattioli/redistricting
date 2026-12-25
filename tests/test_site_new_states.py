@@ -626,11 +626,28 @@ def test_find_a_state_or_a_city_and_keep_it_in_view(visit):  # noqa: F811
         page.press("#county", "Enter")
         block = next(c[3] for c in d["cities"] if c[0] == "Chicago")
         assert page.evaluate("S.sel") == grouping(page)[block]
-        assert page.inner_text("#cOut") == f"In {page.evaluate('G.names')[grouping(page)[block]]}."
+        assert page.inner_text("#cOut") == f"The center of Chicago is in {page.evaluate('G.names')[grouping(page)[block]]}."
     page.fill("#county", "")
     page.press("#county", "Enter")
     assert page.inner_text("#cOut") == "" and not page.get_attribute("#l-old", "d")
     assert page.problems == []
+
+
+def test_a_place_typed_while_a_map_is_drawn_is_picked_at_the_end(visit):  # noqa: F811
+    page = visit("regions/", **MOVING)
+    page.click("#draw")
+    page.fill("#county", "Texas")
+    page.press("#county", "Enter")
+    page.wait_for_function(IDLE, timeout=60_000)
+    assert page.inner_text("#cOut").startswith("Texas is now: ") and page.get_attribute("#l-old", "d") and page.is_visible("#pick")
+
+
+def test_the_note_is_true_after_land_was_moved(visit):  # noqa: F811
+    page = visit("regions/#states=50&size=today&map=1")
+    assert "as many House seats" in page.inner_text("#note")
+    page.evaluate("""() => { S.sel = 0; for (let d = 0; d < 435 && !S.plan.moves.length; d++) if (S.map[d] !== 0) add(d); }""")
+    assert "House seats" not in page.inner_text("#note") and "You moved land" in page.inner_text("#note")
+    assert ": 1 state gets 218, 1 gets 217." in visit("regions/#states=2&map=1").inner_text("#note")
 
 
 def test_a_picture_of_the_map_can_be_saved(visit, tmp_path):  # noqa: F811

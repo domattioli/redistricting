@@ -66,6 +66,17 @@ def test_table_plot_and_map(visit):  # noqa: F811
     assert page.problems == []
 
 
+def test_a_failed_state_leaves_a_true_page(visit):  # noqa: F811
+    page = visit("compare/#RI&map=short", before=lambda c: c.route("**/data/OH.json", lambda route: route.abort()))
+    lowest = page.evaluate("[...document.querySelectorAll('td.best')].map(e => e.id)")
+    for c in range(4):  # a star is for the lowest number itself, not for one that only rounds to it
+        column = {name: NUMBERS["states"]["RI"][name][c] for name in KINDS if (name, c) != ("official", 2)}
+        assert {i for i in lowest if i.endswith(str(c))} == {f"c-{n}{c}" for n, x in column.items() if x == min(column.values())}
+    page.select_option("#state", "OH")
+    page.wait_for_function("!document.getElementById('again').hidden")
+    assert "Ohio did not load" in page.inner_text("#loadText") and page.input_value("#state") == "RI"
+
+
 def test_names_in_the_plot_do_not_overlap(visit):  # noqa: F811
     for width in (1360, 390):
         page = visit("compare/", viewport={"width": width, "height": 844})
