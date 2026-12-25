@@ -175,7 +175,7 @@ without the cost.
 | T1. With one element per district, equal people alone fixes the size. | **True, by identity.** | See above. Other inputs can change place and shape only. A smoothing length other than about half an element, or a gradation limit, breaks equal people. |
 | T2. With many elements the size is free, and an input earns its place only by putting borders where district borders should run. | **True, but the freedom is worth little.** | Real border lengths and county lines earn a place. Two very different size rules differ by 1 to 5 percent, and mostly not clearly. |
 | T3. A centroidal mesh with weight `w` has `h` like `w^(-1/4)`, so `w = rho^2` gives equal people. | **True in the limit, of no use here.** | At one cell per district, people per cell still spread by 34 to 67 percent. Balancing is needed anyway, and then the weight to use is `rho`. |
-| T4. After the same finisher the effect of the start may vanish. | **Open.** | First signs in two states point that way (two seeds in Louisiana, four in Wisconsin). The plan of the study tests it. |
+| T4. After the same finisher the effect of the start may vanish. | **Partly answered.** | Mesh starts and METIS starts end about the same on average. A crude start was not tested by the rules of the plan. See [result.md](result.md). |
 
 ## Verdict for every input
 
