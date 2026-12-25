@@ -647,7 +647,6 @@ def main():
         "counties": county_list,
         "place": [renumber.get(p, -1) for p in uplace.tolist()],
         "places": [place_name[p] for p in used],
-        "cz": majority(cz).tolist(),
         "today": majority(today).tolist(),
         "votes_d": total(a["pres2024_d"]).astype(int).tolist(),
         "votes_r": total(a["pres2024_r"]).astype(int).tolist(),
@@ -773,7 +772,7 @@ Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on
 | Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `{sha.hexdigest()}`) | `ridge` | U.S. Geological Survey, {WBD_URL.format(1).replace('_01_', '_<01..22>_')} | files of 2025-01 | "Data from The National Map is free and in the public domain." Requested credit: "Data available from U.S. Geological Survey, National Geospatial Program." ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) |
 | ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `{flow_sha}`) | `flow` | U.S. Census Bureau, {FLOW_URL} | 2016-2020; file of 2023-06-30 | U.S. government work, public domain (17 U.S.C. 105). The table states no licence of its own |
 | Social Connectedness Index, US county pairs (`us_counties.csv`, sha256 `{SCI_SHA256}`) | `sci` | Meta, {SCI_PAGE} | resource of 2026-05-11 | "Public Domain / No restrictions (CC0)" (license id `other-pd-nr`, as the dataset's API record states) |
-| Commuting zones (`site/data/layers/<ST>.json`) | `cz` | C. S. Fowler (2024), "New Commuting Zone delineation for the U.S. using 2020 data", https://doi.org/10.17605/OSF.IO/J256U; file from https://github.com/csfowler/CommutingZones2020 at `90109bc2c9` | commit of 2024-08-08 | **Not clear.** The repository's `LICENSE` is GPL version 2; its README asks that use "be accompanied by citation of the accompanying paper"; the OSF record names no licence |
+| Commuting zones: not used | none | The licence of the zone file (github.com/csfowler/CommutingZones2020) is not clear, so the playground leaves it out. Commuting is covered by `flow` | | |
 | 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates from Dave's Redistricting / Redistricting Data Hub county totals on a VEST pattern carried by the ALARM Project (method in each state file, `meta`); https://github.com/dra2020/vtd_data, https://github.com/alarm-redist/census-2020 | 2024 election | CC BY-SA 4.0 (ALARM; DRA, which adds "YOU AGREE NOT TO SELL ANY OF THIS DATA UNDER ANY CIRCUMSTANCES"). VEST CC BY 4.0, as stated by DRA and ALARM; the VEST pages themselves were not reachable |
 | District of each block group today (`site/data/<ST>.json`) | `today` | https://github.com/jbeuckm/rednamyrreg at `0e52af2`, `docs/data/enacted.geojson` (from the Census 120th-Congress block equivalency file) | commit of 2026-10-27; map dates below | **No licence file in the repository.** The Census file it is made from is a U.S. government work |
 | Map names (`site/data/<ST>.json`) | the table below | https://github.com/rpivo/gerrymandering-map at `1ce47ff`, `data/sources/states.csv` | commit of 2026-11-06 | MIT License, Copyright (c) 2026 Ryan Pivovar |
