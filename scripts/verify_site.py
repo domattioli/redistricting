@@ -130,8 +130,8 @@ def main():
         if THUMBS:
             pg.add_style_tag(content="#mapSay, .zoom, #bar { visibility: hidden !important; }")
             thumbnail(pg.locator("#map").screenshot(), "play")
-        pg.click('#chips [data-rule="county"]')
-        pg.wait_for_function("location.hash.includes('county:')")
+        pg.click('#chips [data-rule="city"]')  # counties and state lines are on from the start
+        pg.wait_for_function("location.hash.includes('city:')")
         pg.wait_for_function(done, timeout=120000)
         check(not pg.errs, f"play: a rule redraws the map {pg.errs}")
 

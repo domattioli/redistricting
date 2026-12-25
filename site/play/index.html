@@ -517,6 +517,12 @@ function solve() {
   running = true; startedAt = performance.now(); drawnAt = 0; busy(0);
   if (workerReady) worker.postMessage({ type: 'solve', id: jobId, opt: opt() });
 }
+let grip = null; // the control that was used last, and where it was on screen
+function keepPlace() {
+  if (!grip || !grip.el.isConnected) return;
+  const by = grip.el.getBoundingClientRect().top - grip.top;
+  if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+}
 let drawnAt = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function busy(p) {
@@ -524,6 +530,7 @@ function busy(p) {
   $('go').textContent = running ? 'Stop' : 'Try another map';
   $('mapSay').textContent = running ? 'Drawing… ' + Math.round(p * 100) + '%' : '';
   if (running) { $('goalSub').textContent = 'Drawing the map…'; $('score').textContent = '…'; }
+  keepPlace();
 }
 function show(result) {
   shown = result;
@@ -532,6 +539,7 @@ function show(result) {
   if (result.done) tellPin();
   draw();
   if (result.done) { report(); facts(); votes(); versus(); compared(); }
+  keepPlace();
 }
 function onWorker(ev) {
   const m = ev.data;
@@ -869,6 +877,7 @@ function offerMap(changed) {
   $('seeMap').hidden = !unseen;
 }
 function showMap() {
+  grip = null;
   const r = $('stage').getBoundingClientRect();
   if (r.top < 0 || r.bottom > innerHeight) $('goalBar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
@@ -1039,7 +1048,15 @@ function wire() {
   $('undo').onclick = () => history.back();
   $('hold').onclick = () => hold(!holding);
   $('odd').onclick = () => { odd = !odd; controls(); draw(); };
-  $('seeMap').onclick = () => { unseen = false; $('seeMap').hidden = true; $('goalBar').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
+  // The texts above the controls change length while a map is drawn. The control in use stays where it is until the next touch or key.
+  for (const type of ['click', 'input']) $('panel').addEventListener(type, e => {
+    const el = e.target.closest('button, input, select, summary');
+    if (el) grip = { el, top: el.getBoundingClientRect().top };
+  }, true);
+  for (const type of ['pointerdown', 'touchmove', 'wheel', 'keydown']) addEventListener(type, () => { grip = null; }, { passive: true, capture: true });
+  const watch = new ResizeObserver(keepPlace);
+  for (const id of ['goalBar', 'mapArea']) watch.observe($(id));
+  $('seeMap').onclick = () => { grip = null; unseen = false; $('seeMap').hidden = true; $('goalBar').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
   addEventListener('scroll', offerMap, { passive: true });
   $('reset').onclick = () => { pin = null; pinned = null; selected = selUnit = -1; wholeUS = null; $('find').value = ''; found = ''; $('findOut').textContent = ''; change(() => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEFAULTS()); }); home(); };
   $('share').onclick = share;

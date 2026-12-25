@@ -224,13 +224,21 @@ def test_today_is_called_a_rebuild_and_sources_are_linked(play):
     assert page.request.get(page.url.split("play/")[0] + "data/play/SOURCES.md").ok
 
 
-def test_a_change_does_not_move_the_page_and_a_button_leads_to_the_map(play):
+@pytest.mark.parametrize("rule", ["county", "city"])
+def test_a_change_does_not_move_the_page_and_a_button_leads_to_the_map(play, rule):
+    """The texts above the controls grow and shrink, so what counts is the place of the pressed button on screen."""
     page = play(**PHONE)
+    button = f'#chips [data-rule="{rule}"]'
     page.locator("#reset").scroll_into_view_if_needed()
-    page.click('#chips [data-rule="county"]')
-    at = page.evaluate("scrollY")
+    page.locator(button).scroll_into_view_if_needed()
+    page.evaluate("""s => { window.tops = []; const b = document.querySelector(s);
+        b.addEventListener('click', () => { const look = () => { tops.push(b.getBoundingClientRect().top); requestAnimationFrame(look); }; look(); }); }""", button)
+    page.click(button)
     settle(page)
-    assert page.evaluate("scrollY") == at
+    page.wait_for_timeout(500)
+    tops = page.evaluate("tops")
+    assert len(tops) > 5
+    assert max(tops) - min(tops) <= 2
     if page.is_visible("#seeMap"):
         page.click("#seeMap")
         page.wait_for_function("document.getElementById('stage').getBoundingClientRect().top >= 0")
@@ -413,6 +421,7 @@ def test_the_best_score_is_kept_for_each_number_of_pieces(play):
 @pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
 def test_the_one_game_that_needs_435_says_so_before_the_click(play, size):
     page = play(**size)
+    page.click("#more > summary")
     assert "(435 only)" in page.inner_text("#ch")
     assert not page.is_visible("#kHint")
     page.select_option("#ch", "stay")
