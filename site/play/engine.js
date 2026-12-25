@@ -115,7 +115,15 @@
     var km = data.km ? Array.from(data.km) : a.map(function () { return 1; });
     var water = data.water ? Array.from(data.water) : null;
     var ridge = data.ridge ? Array.from(data.ridge) : null;
-    var sci = data.sci ? Array.from(data.sci) : null;
+    // Social ties: the friendship index where the data has it, else commuting flows between counties.
+    var ties = data.sci || data.flow, sci = null;
+    g.tieSource = data.sci ? 'sci' : data.flow ? 'flow' : null;
+    if (ties) {
+      // null means no data for that pair; it counts as an average tie, so it is neither kept nor cut first.
+      var known = 0, total = 0;
+      for (var t = 0; t < ties.length; t++) if (ties[t] !== null) { known++; total += ties[t]; }
+      sci = Array.from(ties, function (v) { return v === null ? total / known : v; });
+    }
     function addLink(u, v) {
       a.push(u); b.push(v); km.push(0);
       if (water) water.push(1);
@@ -162,6 +170,61 @@
       of[piece] = d; used.add(d); kept += list[i][1];
     }
     return { of: of, kept: kept };
+  }
+
+  // The same match, exact: the most people any one-to-one numbering can keep (successive shortest paths).
+  function bestKept(labels, today, mass, k, n) {
+    var over = [], i, top = 0;
+    for (i = 0; i < k; i++) over.push(new Map());
+    for (i = 0; i < n; i++) if (labels[i] >= 0) {
+      var m = over[labels[i]];
+      m.set(today[i], (m.get(today[i]) || 0) + mass[i]);
+    }
+    var ids = new Map();
+    var edges = over.map(function (m) {
+      return Array.from(m, function (e) {
+        if (!ids.has(e[0])) ids.set(e[0], ids.size);
+        if (e[1] > top) top = e[1];
+        return [ids.get(e[0]), e[1]];
+      });
+    });
+    // Right nodes: the districts seen, then one "keep nobody" node for each piece. Cost = top - people kept.
+    var D = ids.size, N = D + k, pl = new Float64Array(k), pr = new Float64Array(N), owner = new Int32Array(N).fill(-1);
+    var weight = [];
+    for (i = 0; i < k; i++) { edges[i].push([D + i, 0]); weight.push(new Map(edges[i])); }
+    var dist = new Float64Array(N), from = new Int32Array(N), done = new Uint8Array(N);
+    var match = new Int32Array(k).fill(-1);
+    for (var start = 0; start < k; start++) {
+      var low = Infinity;
+      edges[start].forEach(function (e) { low = Math.min(low, top - e[1] - pr[e[0]]); });
+      pl[start] = low;
+      dist.fill(Infinity); done.fill(0);
+      var heap = new Heap(), seen = [], end = -1, far = 0;
+      var relax = function (u, base) {
+        for (var j = 0; j < edges[u].length; j++) {
+          var v = edges[u][j][0], d = base + Math.max(0, top - edges[u][j][1] - pl[u] - pr[v]);
+          if (!done[v] && d < dist[v]) { dist[v] = d; from[v] = u; heap.push(d, v); }
+        }
+      };
+      relax(start, 0);
+      while (heap.k.length) {
+        var v = heap.pop();
+        if (done[v]) continue;
+        done[v] = 1;
+        if (owner[v] < 0) { end = v; far = dist[v]; break; }
+        seen.push(v); relax(owner[v], dist[v]);
+      }
+      pl[start] += far;
+      for (i = 0; i < seen.length; i++) { pr[seen[i]] -= far - dist[seen[i]]; pl[owner[seen[i]]] += far - dist[seen[i]]; }
+      while (end >= 0) {
+        var u = from[end], next = match[u];
+        owner[end] = u; match[u] = end;
+        end = u === start ? -1 : next;
+      }
+    }
+    var kept = 0;
+    for (i = 0; i < k; i++) kept += weight[i].get(match[i]);
+    return kept;
   }
 
   function splitCount(labels, group) {
@@ -276,7 +339,7 @@
     }
     for (i = 0; i < k; i++) crossed += mixed[i];
     var moved = null;
-    if (g.today && P > 0) moved = 1 - matchToday(labels, g.today, g.pop, k, n).kept / P;
+    if (g.today && P > 0) moved = Math.max(0, 1 - bestKept(labels, g.today, g.pop, k, n) / P);
     var seatsD = null, seatsR = null;
     if (g.votes_d && g.votes_r) {
       var vd = new Float64Array(k), vr = new Float64Array(k);
@@ -303,7 +366,7 @@
     this.county = raw.county; this.state = raw.state; this.place = raw.place; this.cz = raw.cz; this.today = raw.today;
     var c = csr(n, raw.a, raw.b);
     this.xadj = c.xadj; this.adj = c.adj;
-    var W = o.weights, county = o.algorithm === 'counties' ? Math.max(W.county, 0.8) : W.county;
+    var W = o.weights, county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county;
     this.countyW = county;
     var ew = new Float64Array(raw.a.length), sum = 0;
     for (i = 0; i < raw.a.length; i++) {
@@ -831,8 +894,26 @@
     return changed;
   };
 
-  // Bring every piece within tolerance, as far as the unit sizes allow.
-  Problem.prototype.balance = function* () {
+  // Bring every piece within tolerance, as far as the unit sizes allow. A tolerance under 2% is tried after 2% and
+  // kept only if it ends closer, so asking for less never gives a more uneven map.
+  Problem.prototype.balance = function* (tries) {
+    var asked = this.o, loose = Math.max(asked.tolerance, 0.02);
+    var rounds = asked.tolerance < loose ? [loose, asked.tolerance] : [loose];
+    for (var r = 0; r < rounds.length; r++) {
+      this.o = Object.assign({}, asked, { tolerance: rounds[r] });
+      // A piece the first try leaves uneven often comes right on another, while each try still helps.
+      for (var again = 0; again < (r ? 1 : tries); again++) {
+        var was = this.dev(), keep = this.lab.slice();
+        yield* this.balanceOnce();
+        this.tally();
+        if (this.dev() > was) { this.lab.set(keep); this.tally(); this.prepare(); break; }
+        if (this.dev() <= rounds[r] || this.dev() > was * 0.9) break;
+      }
+    }
+    this.o = asked;
+  };
+
+  Problem.prototype.balanceOnce = function* () {
     var tol = this.o.tolerance, best = this.dev(), stall = 0, i;
     if (this.k < 2) return;
     for (var pass = 0; pass < 60 && this.dev() > tol; pass++) {
@@ -1190,7 +1271,7 @@
   Problem.prototype.improve = function* () {
     var o = this.o, W = o.weights, alg = o.algorithm, k = this.k, i;
     if (k < 2) return;
-    yield* this.balance();
+    yield* this.balance(3);
     var heaviest = 0;
     WEIGHTS.forEach(function (name) { if (W[name] > heaviest) heaviest = W[name]; });
     if (this.countyW > heaviest) heaviest = this.countyW;
@@ -1217,7 +1298,7 @@
       if (!this.refinePass()) break;
       if (i % 2) yield;
     }
-    yield* this.balance();
+    yield* this.balance(2);
     if (heaviest > 0) { this.refinePass(); this.refinePass(); }
   };
 
@@ -1259,7 +1340,11 @@
       if (!need[name]) off(o, name, 'The data has nothing on ' + words[name] + ', so that setting has no effect.');
     });
     if (o.stateOnly >= 0) off(o, 'state', 'Only one state is being drawn, so keeping state lines has no effect.');
-    if (o.k !== seatsHere) off(o, 'today', "Today's map has " + seatsHere + ' districts here and you asked for ' + o.k + ', so staying near it has no effect.');
+    if (o.k !== seatsHere) off(o, 'today', "Today's map has " + seatsHere + (seatsHere === 1 ? ' district' : ' districts') + ' here and you asked for ' + o.k + ', so staying near it has no effect.');
+    if (o.weights.social && g.tieSource) {
+      o.notes.push(g.tieSource === 'sci' ? 'Social ties are friendship links between counties.' :
+        'Social ties are commuting between counties; the data has no friendship measure.');
+    }
     if (o.algorithm === 'counties' && !g.county) o.notes.push('The data has no counties, so "counties first" works like straight cuts.');
   }
 
@@ -1331,7 +1416,14 @@
     return raw;
   }
 
-  function pct(v) { return (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%'; }
+  // A share as a percentage, with enough digits to tell it from "not".
+  function pct(v, not) {
+    for (var d = v >= 0.1 ? 0 : 1; d < 12; d++) {
+      var s = (v * 100).toFixed(d);
+      if (+s > 0 && (not === undefined || s !== (not * 100).toFixed(d))) break;
+    }
+    return (v * 100).toFixed(Math.min(d, 12)).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "%";
+  }
 
   function* solve(g, opt) {
     var o = normalize(g, opt), i, n = g.n;
@@ -1425,20 +1517,31 @@
     jobs.forEach(function (job) { off2 = Math.max(off2, job.p.dev()); });
     var what = o.size === 0 ? 'People' : o.size === 1 ? 'Land area' : 'The blend of people and area';
     if (off2 > o.tolerance + 1e-9) {
-      final.stats.notes.push(what + ' could only be balanced to within ' + pct(off2) + ' of an equal share, not ' + pct(o.tolerance) + '.' +
-        (grouped ? '' : ' The units are too big or too tightly joined for this many pieces.'));
+      var huge = 0, most = 0, out = 0;
+      jobs.forEach(function (job) {
+        var p = job.p;
+        for (var u = 0; u < p.n; u++) if (p.mass[u] > p.target * (1 + o.tolerance)) { huge++; most = Math.max(most, p.mass[u] / p.target); }
+        for (var q = 0; q < p.k; q++) if (Math.abs(p.pops[q] / p.target - 1) > o.tolerance + 1e-9) out++;
+      });
+      var why = grouped ? ' Whole states cannot be split.' : !huge ? ' The units are too big or too tightly joined for this many pieces.' :
+        ' ' + (huge === 1 ? '1 unit is' : huge + ' units are each') + ' bigger than one piece (the largest is ' + +most.toFixed(1) +
+        ' times a piece) and units cannot be cut.';
+      final.stats.notes.push(what + ' could only be balanced to within ' + pct(off2, o.tolerance) + ' of an equal share, not ' +
+        pct(o.tolerance) + '. ' + out + ' of ' + k + ' pieces are outside that.' + why);
     }
     if (jobs.length > 1 && final.stats.max_dev > o.tolerance) {
       final.stats.notes.push('Across state lines the pieces differ by up to ' + pct(final.stats.max_dev) + ' from the national share.');
     }
     if (o.size > 0) final.stats.notes.push('Pieces are sized partly by land area, so they do not hold equal numbers of people.');
     if (g.county && (o.weights.county > 0 || o.algorithm === 'counties')) {
-      var by = new Map();
-      ids.forEach(function (u) { by.set(g.county[u], (by.get(g.county[u]) || 0) + mass[u]); });
-      var big = 0, share = 0;
-      ids.forEach(function (u) { share += mass[u]; });
-      share /= k;
-      by.forEach(function (m) { if (m > share * (1 + o.tolerance)) big++; });
+      // A piece is sized within its job: the whole area, or one state when no piece crosses a state line.
+      var big = 0;
+      jobs.forEach(function (job) {
+        if (!job.ids) return;
+        var by = new Map();
+        job.ids.forEach(function (u) { by.set(g.county[u], (by.get(g.county[u]) || 0) + mass[u]); });
+        by.forEach(function (m) { if (m > job.p.target * (1 + o.tolerance)) big++; });
+      });
       if (big) final.stats.notes.push(big + (big === 1 ? ' county is' : ' counties are') + ' bigger than one piece and must be split.');
     }
     yield final;

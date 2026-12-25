@@ -254,3 +254,71 @@ test('facts about each piece add up to the whole', () => {
   assert.ok(r.stats.compactness > 0);
   assert.deepStrictEqual(E.pieceStats(g, r.labels, 4).map(p => [p.counties.length, p.place, p.votes_d]), new Array(4).fill([0, null, null]));
 });
+
+test('moved_share uses the best match of numbers', () => {
+  // A greedy match takes the single largest overlap first and keeps 101; the best match keeps 180.
+  const d = { n: 4, x: [0, 1, 2, 3], y: [0, 0, 0, 0], pop: [100, 90, 90, 1], today: [0, 1, 0, 1], a: [0, 1, 2], b: [1, 2, 3] };
+  const s = E.stats(E.load(d), Int16Array.from([0, 0, 1, 1]), 2);
+  assert.ok(Math.abs(s.moved_share - (1 - 180 / 281)) < 1e-12, String(s.moved_share));
+  // Against every numbering, on a real map with six pieces.
+  const labels = solve(real, { k: 6, seed: 4 }).labels, ids = [...new Set(real.today)].sort((a, b) => a - b);
+  const over = Array.from({ length: 6 }, () => new Array(ids.length).fill(0));
+  for (let i = 0; i < real.n; i++) over[labels[i]][ids.indexOf(real.today[i])] += real.pop[i];
+  const best = (p, used) => p === 6 ? 0 : Math.max(...ids.map((_, d) => used & (1 << d) ? 0 : over[p][d] + best(p + 1, used | (1 << d))));
+  const total = real.pop.reduce((a, b) => a + b);
+  assert.ok(Math.abs(E.stats(real, labels, 6).moved_share - (1 - best(0, 0) / total)) < 1e-9);
+});
+
+test('the note about a gap states the real gap and never says "2%, not 2%"', () => {
+  for (const opt of [{ k: 300, tolerance: 1e-6 }, { k: 17, stateOnly: 0, tolerance: 1e-9 }, { k: 900 }, { k: 400, size: 1 }]) {
+    const r = check(small, { seed: 1, ...opt });
+    const said = r.stats.notes.join(' ').match(/to within ([\d.]+)% of an equal share, not ([\d.]+)%\. (\d+) of (\d+) pieces/);
+    if (r.stats.max_dev <= (opt.tolerance || 0.02) + 1e-9) { assert.strictEqual(said, null); continue; }
+    assert.ok(said, r.stats.notes.join(' '));
+    assert.notStrictEqual(said[1], said[2]);
+    assert.ok(+said[2] > 0);
+    assert.ok(Math.abs(said[1] / 100 - r.stats.max_dev) <= Math.max(6e-4, 0.01 * r.stats.max_dev), said[1] + ' ' + r.stats.max_dev);
+  }
+});
+
+test('units bigger than a piece are named as the reason', () => {
+  const d = grid(20, 10, 1e6);
+  d.pop[0] = 1e6;
+  const r = check(E.load(d), { k: 10, seed: 1 });
+  assert.match(r.stats.notes.join(' '), /1 unit is bigger than one piece .* units cannot be cut/);
+});
+
+test('a tighter tolerance never ends more uneven than the default', () => {
+  for (const [g, k] of [[small, 200], [real, 60]]) {
+    const usual = solve(g, { k, seed: 1 }).stats.max_dev;
+    for (const tolerance of [0.005, 0.001]) assert.ok(solve(g, { k, seed: 1, tolerance }).stats.max_dev <= Math.max(usual, 0.02) + 1e-9);
+  }
+});
+
+test('social ties fall back to commuting flows, and the note says which', () => {
+  const d = pa();
+  d.flow = d.sci.map((v, i) => i % 50 === 0 ? null : v === 1 ? 1 : 0.05);
+  delete d.sci;
+  const g = E.load(d);
+  const across = r => cutShare(g, r.labels, i => g.county[g.a[i]] === g.county[g.b[i]]);
+  const none = solve(g, { k: 17, seed: 3 }), full = solve(g, { k: 17, seed: 3, weights: { social: 1 } });
+  assert.ok(across(full) < across(none) - 0.05, across(none) + ' ' + across(full));
+  assert.match(full.stats.notes.join(' '), /commuting between counties; the data has no friendship measure/);
+  assert.ok(!none.stats.notes.some(n => /Social ties/.test(n)));
+  assert.match(solve(real, { k: 17, weights: { social: 1 } }).stats.notes.join(' '), /friendship links/);
+});
+
+test('counties first: the county setting acts below full weight', () => {
+  const at = county => solve(real, { k: 17, algorithm: 'counties', seed: 3, weights: county ? { county } : {} }).labels;
+  assert.notDeepStrictEqual(at(0.5), at(0));
+});
+
+test('the count of counties bigger than a piece matches a recount', () => {
+  const r = solve(real, { k: 60, weights: { county: 1 }, seed: 1 });
+  const by = new Map();
+  for (let i = 0; i < real.n; i++) by.set(real.county[i], (by.get(real.county[i]) || 0) + real.pop[i]);
+  const share = real.pop.reduce((a, b) => a + b) / 60;
+  const big = [...by.values()].filter(v => v > share * 1.02).length;
+  assert.ok(big > 1);
+  assert.ok(r.stats.notes.includes(big + ' counties are bigger than one piece and must be split.'), r.stats.notes.join(' '));
+});
