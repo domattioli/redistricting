@@ -525,7 +525,7 @@ def test_votes_name_both_parties_and_the_others(visit):
 
 def test_the_official_map_names_its_source_and_its_weak_number(visit):
     for path in (SITE / "data").glob("[A-Z][A-Z].json"):
-        assert "Census 120th-Congress block equivalency file" in json.loads(path.read_text())["current_meta"]["source"], path.name
+        assert "TIGER/Line 2026, 120th Congressional Districts" in json.loads(path.read_text())["current_meta"]["source"], path.name
     page = visit("#CO")
     meta = json.loads((SITE / "data" / "CO.json").read_text())["current_meta"]
     note = page.locator("#offNote")
@@ -535,7 +535,7 @@ def test_the_official_map_names_its_source_and_its_weak_number(visit):
     page.evaluate("() => { document.getElementById('kPlus').click(); document.getElementById('btnGen').click(); }")
     assert small.is_hidden()  # no official number to warn about
     page.click("text=Data and limits")
-    assert page.get_by_text("Official districts: Census Bureau block list for the 120th Congress").is_visible()
+    assert page.get_by_text("Official districts: Census Bureau TIGER/Line 2026, 120th Congress").is_visible()
 
 
 @pytest.mark.parametrize("state, names", [

@@ -517,16 +517,14 @@ def main():
     km_px = nat["frame"]["km_per_px"]
 
     county_list, county = [], np.zeros(n0, int)
-    cz, today, area = np.zeros(n0, int), np.zeros(n0, int), np.zeros(n0)
+    today, area = np.zeros(n0, int), np.zeros(n0)
     seats, offset, state_names, current_src = nat["seats"], 0, [], []
     for i, abbr in enumerate(names):
         s = json.loads((DATA / f"{abbr}.json").read_text())
-        layer = json.loads((DATA / "layers" / f"{abbr}.json").read_text())
         here = np.flatnonzero(state == i)
         cty = np.array(s["cty"])[own[here]]
         county[here] = len(county_list) + cty
         county_list += [[c["fips"], c["name"]] for c in s["counties"]]
-        cz[here] = np.array(layer["cz"])[cty]
         today[here] = offset + np.array(s["current"])[own[here]]
         area[here] = np.array(json.loads((DATA / "shapes" / f"{abbr}.json").read_text())["area_km2"])[own[here]]
         offset += seats[i]
@@ -772,10 +770,9 @@ Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on
 | Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `{sha.hexdigest()}`) | `ridge` | U.S. Geological Survey, {WBD_URL.format(1).replace('_01_', '_<01..22>_')} | files of 2025-01 | "Data from The National Map is free and in the public domain." Requested credit: "Data available from U.S. Geological Survey, National Geospatial Program." ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) |
 | ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `{flow_sha}`) | `flow` | U.S. Census Bureau, {FLOW_URL} | 2016-2020; file of 2023-06-30 | U.S. government work, public domain (17 U.S.C. 105). The table states no licence of its own |
 | Social Connectedness Index, US county pairs (`us_counties.csv`, sha256 `{SCI_SHA256}`) | `sci` | Meta, {SCI_PAGE} | resource of 2026-05-11 | "Public Domain / No restrictions (CC0)" (license id `other-pd-nr`, as the dataset's API record states) |
-| Commuting zones: not used | none | The licence of the zone file (github.com/csfowler/CommutingZones2020) is not clear, so the playground leaves it out. Commuting is covered by `flow` | | |
 | 2024 president votes by block group (`site/data/<ST>.json`) | `votes_d`, `votes_r` | estimates from Dave's Redistricting / Redistricting Data Hub county totals on a VEST pattern carried by the ALARM Project (method in each state file, `meta`); https://github.com/dra2020/vtd_data, https://github.com/alarm-redist/census-2020 | 2024 election | CC BY-SA 4.0 (ALARM; DRA, which adds "YOU AGREE NOT TO SELL ANY OF THIS DATA UNDER ANY CIRCUMSTANCES"). VEST CC BY 4.0, as stated by DRA and ALARM; the VEST pages themselves were not reachable |
-| District of each block group today (`site/data/<ST>.json`) | `today` | https://github.com/jbeuckm/rednamyrreg at `0e52af2`, `docs/data/enacted.geojson` (from the Census 120th-Congress block equivalency file) | commit of 2026-10-27; map dates below | **No licence file in the repository.** The Census file it is made from is a U.S. government work |
-| Map names (`site/data/<ST>.json`) | the table below | https://github.com/rpivo/gerrymandering-map at `1ce47ff`, `data/sources/states.csv` | commit of 2026-11-06 | MIT License, Copyright (c) 2026 Ryan Pivovar |
+| District of each block group today (`site/data/<ST>.json`) | `today` | U.S. Census Bureau, TIGER/Line 2026, 120th Congressional Districts, https://www2.census.gov/geo/tiger/TIGER2026/CD/ (`tl_2026_<fips>_cd120.zip`, sha256 pinned in `scripts/build_current_districts.py`); block groups assigned by centre of population | 2026; files of 2026-11-09 | U.S. government work, public domain (17 U.S.C. 105) |
+| Map names and dates (`site/data/<ST>.json`) | the table below | https://github.com/rpivo/gerrymandering-map at `1ce47ff`, `data/sources/states.csv` | commit of 2026-11-06 | MIT License, Copyright (c) 2026 Ryan Pivovar (text in `site/data/SOURCES.md`) |
 
 ## Notes
 

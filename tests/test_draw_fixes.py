@@ -75,7 +75,7 @@ def test_a_phone_shows_the_map_first_and_accept_on_screen(visit):  # noqa: F811
 def test_the_page_names_its_sources_and_the_vote_row(visit):  # noqa: F811
     page = visit("draw/?state=PA")
     text = page.text_content("#sources")
-    assert "CC BY-SA 4.0" in text and "states no licence" in text and "Carter v. Chapman" in text
+    assert "CC BY-SA 4.0" in text and "public domain" in text and "rpivo/gerrymandering-map (MIT)" in text and "Carter v. Chapman" in text
     page.evaluate("S.labels.set(S.officialLabels); refreshAll()")
     assert "Districts won by presidential vote" in page.inner_text("#score")
     assert "fair" not in page.inner_text("body").lower().split()

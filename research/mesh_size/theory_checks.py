@@ -46,6 +46,8 @@ from redistricting.solver import lloyd_power  # noqa: E402
 from research.mesh_size.common import finish, load, score  # noqa: E402
 from research.mesh_size.elements import build_elements, loads  # noqa: E402
 from research.mesh_size.fields import LINES, density, lines, links, size_field, unit_size  # noqa: E402
+
+STORED = tuple(n for n in LINES if n != "cz")  # no commuting-zone file is kept: its source states no clear licence
 from research.mesh_size.run import PLAN, commit_now, heldout_states  # noqa: E402
 
 TUNING = ("PA", "WI", "CO", "LA", "MA")
@@ -194,7 +196,7 @@ def seed_cells(state, sizes=(30, 100), seeds=3, count=24):
     lay = strips(state, count, half)
     free = sum(shortest_cut(state, x, half)[0] for x in lay)
     local = [(inside, x, wide, shortest_cut(state, x, wide, units=inside)[0]) for inside, x, wide in windows(state, 3 * count)]
-    toll = {name: lines(state, name).astype(float) for name in LINES}
+    toll = {name: lines(state, name).astype(float) for name in STORED}
     for m in sizes:
         def field(*args, **more):
             return size_field(state, *args, per_district=m, g=None, **more)
@@ -204,9 +206,9 @@ def seed_cells(state, sizes=(30, 100), seeds=3, count=24):
                 ("people, g 0.3", "-"): (size_field(state, per_district=m, g=0.3), None, 0),
                 ("people", "county"): (field(), toll["county"], 0), ("even+cap", "border"): (even, None, 1),
                 ("even+cap", "county+border"): (even, toll["county"], 1), ("even+cap", "-"): (even, None, 0)}
-        rows |= {("even+cap", name): (even, toll[name], 0) for name in LINES}
-        rows |= {("even+cap", "county+" + name): (even, toll["county"] + 0.5 * toll[name], 0) for name in LINES[1:]}
-        for name in ("gradient", "outline", "narrow", "state_line") + LINES:
+        rows |= {("even+cap", name): (even, toll[name], 0) for name in STORED}
+        rows |= {("even+cap", "county+" + name): (even, toll["county"] + 0.5 * toll[name], 0) for name in STORED[1:]}
+        for name in ("gradient", "outline", "narrow", "state_line") + STORED:
             rows["even+cap, small near " + name, "-"] = field({name: 1}, most_people=0.1), None, 0
         for (size, line), (h, t, b) in rows.items():
             cut, near, most = [], [], []
@@ -225,8 +227,8 @@ def cuts(state, count=40):
     """Share of every kind of line in the shortest cuts and in the strips around them (km of border)."""
     half = 0.25 * np.sqrt(state.area_km2.sum() / state.k)
     i, j = state.edges.T
-    kind = {name: lines(state, name) for name in LINES}
-    found = {name: np.zeros(4) for name in LINES}
+    kind = {name: lines(state, name) for name in STORED}
+    found = {name: np.zeros(4) for name in STORED}
     total, straight = np.zeros(4), 0.0
     for x in strips(state, count, half):
         side = shortest_cut(state, x, half)[1]
@@ -234,13 +236,13 @@ def cuts(state, count=40):
         straight += state.border_km[(x[i] > 0) != (x[j] > 0)].sum()
         sets = cut, near, cut & ~kind["county"], near & ~kind["county"]
         total += [state.border_km[s].sum() for s in sets]
-        for name in LINES:
+        for name in STORED:
             found[name] += [state.border_km[s & kind[name]].sum() for s in sets]
-    for name in LINES:
+    for name in STORED:
         share = found[name] / total
         yield {"state": state.abbr, "line": name, "share_of_cut": share[0], "share_of_strip": share[1],
                "ratio": share[0] / max(share[1], 1e-9),
-               "ratio_off_county_lines": share[2] / share[3] if name not in ("county", "cz") and share[3] > 0 else None,
+               "ratio_off_county_lines": share[2] / share[3] if name != "county" and share[3] > 0 else None,
                "shortest_to_straight_cut": total[0] / straight}
 
 

@@ -1,1 +1,1 @@
-{"river":[],"rivers":[],"lake":[],"lakes":[],"cz":[89,90,89],"v":1,"abbr":"DE","n":706,"sources":{"rivers_lakes":"Natural Earth 10m rivers_lake_centerlines + lakes (public domain), nvkelso/natural-earth-vector@ca96624a56","cz":"2020 commuting zones (Fowler 2024; basis of USDA ERS CZ2020), csfowler/CommutingZones2020@90109bc2c9 county20.csv"}}
+{"river":[],"rivers":[],"lake":[],"lakes":[],"v":1,"abbr":"DE","n":706,"sources":{"rivers_lakes":"Natural Earth 10m rivers_lake_centerlines + lakes (public domain), nvkelso/natural-earth-vector@ca96624a56"}}

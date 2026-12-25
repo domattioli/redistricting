@@ -7,7 +7,7 @@
 - Borderless 435-district US plan.
 - Draw-your-own prototype: click-to-grow, county-aware selection, Finish / Improve / Solve-from-seeds, scorecard.
 - Re-draw the states: 2 to 60 new states with nearly equal people, or with today's sizes, from the borderless districts.
-- Optional edge penalties in the draw tool: state lines, rivers and lakes, commuting zones.
+- Optional edge penalties in the draw tool: state lines, rivers and lakes. (Commuting zones were removed: the source states no clear licence.)
 
 ## Site
 - `site/` is a self-contained static prototype (copy the folder; no hosting service assumed) (landing, whole-US playground, State solver, Draw, Re-draw the states, Mesh to map), first copied from SegmentAnyMesh (last copied commit in `site/SYNC.json`) and now edited here. Smoke-tested with Playwright (`scripts/verify_site.py`): zero console errors, PA solve and draw Finish both run.
@@ -25,7 +25,7 @@
 - Results are single-seed; multi-seed runs are pending.
 - Election data vintage: 2016 and 2020 are sub-county estimates on 2010 geography carried to 2020 block groups; 2024 is a county-level swing applied to the 2020 pattern, not precinct data.
 - "Contiguous" counts listed links across water. Of the 435 stored state districts, 126 need at least one, because islands or river banks are cut off on the Census borders; over land alone they are not in one piece.
-- Official districts are assigned to block groups by centre point, so the official map looks less equal than it is on these units: 0.6% off on average, up to 3.1% (New York), and in 22 of 44 states not in one piece. Checked in Illinois, New Mexico, Colorado and Arizona: the breaks come from the units, not from the official maps.
+- Official districts are assigned to block groups by centre point, so the official map looks less equal than it is on these units: 0.5% off on average, up to 2.4% (California), and in 25 of 44 states not in one piece. Checked in Illinois, New Mexico, Colorado and Arizona: the breaks come from the units, not from the official maps.
 
 ## Negative result
 Density-adapted meshing (a population-size-function triangle mesh partitioned with METIS) did not help: plans were less compact than partitioning the block-group graph directly, in every state tested. Boundary-length edge weighting did help (about +0.07 Polsby-Popper), and it works on the block-group graph without any mesh.

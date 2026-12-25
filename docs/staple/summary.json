@@ -248,7 +248,7 @@
    "social ties": -0.03650159539009379,
    "mesh solver (compact)": 0.026683067623542445,
    "mesh solver (balance)": 0.026858578411145195,
-   "enacted": -0.06649723480641193
+   "enacted": -0.06637859562919265
   },
   "support": {
    "CA": {
@@ -262,7 +262,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.642,
     "mesh solver (balance)": 0.642,
-    "enacted": 0.504
+    "enacted": 0.505
    },
    "TX": {
     "plain ReCom": 0.507,
@@ -301,7 +301,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.69,
     "mesh solver (balance)": 0.69,
-    "enacted": 0.529
+    "enacted": 0.527
    },
    "IL": {
     "plain ReCom": 0.521,
@@ -327,7 +327,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.592,
     "mesh solver (balance)": 0.592,
-    "enacted": 0.507
+    "enacted": 0.508
    },
    "OH": {
     "plain ReCom": 0.551,
@@ -340,7 +340,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.598,
     "mesh solver (balance)": 0.597,
-    "enacted": 0.529
+    "enacted": 0.528
    },
    "GA": {
     "plain ReCom": 0.535,
@@ -366,7 +366,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.674,
     "mesh solver (balance)": 0.674,
-    "enacted": 0.469
+    "enacted": 0.47
    },
    "MI": {
     "plain ReCom": 0.59,
@@ -418,7 +418,7 @@
     "social ties": 0.677,
     "mesh solver (compact)": 0.756,
     "mesh solver (balance)": 0.756,
-    "enacted": 0.664
+    "enacted": 0.665
    },
    "AZ": {
     "plain ReCom": 0.505,
@@ -457,7 +457,7 @@
     "social ties": 0.644,
     "mesh solver (compact)": 0.676,
     "mesh solver (balance)": 0.676,
-    "enacted": 0.558
+    "enacted": 0.56
    },
    "TN": {
     "plain ReCom": 0.683,
@@ -613,7 +613,7 @@
     "social ties": 0.692,
     "mesh solver (compact)": 0.695,
     "mesh solver (balance)": 0.694,
-    "enacted": 0.704
+    "enacted": 0.705
    },
    "OK": {
     "plain ReCom": 0.561,
@@ -665,7 +665,7 @@
     "social ties": 0.672,
     "mesh solver (compact)": 0.699,
     "mesh solver (balance)": 0.699,
-    "enacted": 0.711
+    "enacted": 0.712
    },
    "MS": {
     "plain ReCom": 0.589,
@@ -836,7 +836,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.036,
     "mesh solver (balance)": 0.036,
-    "enacted": 0.167
+    "enacted": 0.166
    },
    "TX": {
     "plain ReCom": 0.094,
@@ -849,7 +849,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.042,
     "mesh solver (balance)": 0.042,
-    "enacted": 0.152
+    "enacted": 0.153
    },
    "FL": {
     "plain ReCom": 0.063,
@@ -875,7 +875,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.007,
     "mesh solver (balance)": 0.007,
-    "enacted": 0.164
+    "enacted": 0.166
    },
    "IL": {
     "plain ReCom": 0.121,
@@ -914,7 +914,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.001,
     "mesh solver (balance)": 0.001,
-    "enacted": 0.081
+    "enacted": 0.083
    },
    "GA": {
     "plain ReCom": 0.072,
@@ -940,7 +940,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.004,
     "mesh solver (balance)": 0.005,
-    "enacted": 0.169
+    "enacted": 0.168
    },
    "MI": {
     "plain ReCom": 0.084,
@@ -953,7 +953,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.017,
     "mesh solver (balance)": 0.017,
-    "enacted": 0.088
+    "enacted": 0.087
    },
    "NJ": {
     "plain ReCom": 0.134,
@@ -966,7 +966,7 @@
     "social ties": null,
     "mesh solver (compact)": 0.076,
     "mesh solver (balance)": 0.075,
-    "enacted": 0.193
+    "enacted": 0.194
    },
    "VA": {
     "plain ReCom": 0.058,
@@ -992,7 +992,7 @@
     "social ties": 0.131,
     "mesh solver (compact)": 0.053,
     "mesh solver (balance)": 0.052,
-    "enacted": 0.117
+    "enacted": 0.119
    },
    "AZ": {
     "plain ReCom": 0.11,
@@ -1031,7 +1031,7 @@
     "social ties": 0.056,
     "mesh solver (compact)": 0.03,
     "mesh solver (balance)": 0.031,
-    "enacted": 0.177
+    "enacted": 0.175
    },
    "TN": {
     "plain ReCom": 0.059,
@@ -1044,7 +1044,7 @@
     "social ties": 0.082,
     "mesh solver (compact)": 0.001,
     "mesh solver (balance)": 0.001,
-    "enacted": 0.184
+    "enacted": 0.183
    },
    "CO": {
     "plain ReCom": 0.129,
@@ -1122,7 +1122,7 @@
     "social ties": 0.116,
     "mesh solver (compact)": 0.007,
     "mesh solver (balance)": 0.008,
-    "enacted": 0.104
+    "enacted": 0.105
    },
    "SC": {
     "plain ReCom": 0.044,
@@ -1239,7 +1239,7 @@
     "social ties": 0.109,
     "mesh solver (compact)": 0.044,
     "mesh solver (balance)": 0.045,
-    "enacted": 0.099
+    "enacted": 0.098
    },
    "MS": {
     "plain ReCom": 0.19,
@@ -1822,7 +1822,7 @@
     "tau": 0.3
    },
    "enacted": {
-    "support": 0.507,
+    "support": 0.508,
     "core_split": 0.058
    },
    "methods_support_median": 0.571,
@@ -1956,7 +1956,7 @@
     }
    },
    "edge_staple_vs_vote_corr": 0.735,
-   "seconds": 326
+   "seconds": 486
   },
   "NC": {
    "k": 14,
@@ -1993,14 +1993,14 @@
     "tau": 0.3
    },
    "enacted": {
-    "support": 0.469,
-    "core_split": 0.169
+    "support": 0.47,
+    "core_split": 0.168
    },
    "methods_support_median": 0.638,
    "methods_core_split_median": 0.102,
    "methods_core_split_max": 0.173,
    "enacted_support_rank": 0.0,
-   "enacted_split_rank": 0.074,
+   "enacted_split_rank": 0.111,
    "stability": {
     "starts": [
      {
@@ -2127,7 +2127,7 @@
     }
    },
    "edge_staple_vs_vote_corr": 0.655,
-   "seconds": 139
+   "seconds": 207
   },
   "TX": {
    "k": 38,
@@ -2165,7 +2165,7 @@
    },
    "enacted": {
     "support": 0.406,
-    "core_split": 0.152
+    "core_split": 0.153
    },
    "methods_support_median": 0.539,
    "methods_core_split_median": 0.084,
@@ -2298,7 +2298,7 @@
     }
    },
    "edge_staple_vs_vote_corr": 0.761,
-   "seconds": 1913
+   "seconds": 2595
   },
   "WI": {
    "k": 8,
@@ -2500,7 +2500,7 @@
     }
    },
    "edge_staple_vs_vote_corr": 0.767,
-   "seconds": 79
+   "seconds": 97
   }
  }
 }
