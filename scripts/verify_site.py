@@ -69,7 +69,7 @@ def watch(pg, errs):
 
 
 def solve(frame):
-    """Press "Draw a new fair map" on fair-lines and wait for the last step. True if the page then ended the run."""
+    """Press "Draw a new map" on fair-lines and wait for the last step. True if the page then ended the run."""
     frame.click("#btnGen")
     frame.wait_for_selector("#logList li.done", state="attached", timeout=180000)
     frame.wait_for_timeout(500)

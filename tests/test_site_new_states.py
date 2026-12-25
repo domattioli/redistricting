@@ -672,7 +672,7 @@ def test_the_page_says_what_the_numbers_rest_on(visit):  # noqa: F811
     lower = np.array(people[:432])
     gap = float(re.search(r"within ([\d.]+)%", text).group(1))
     assert abs(gap - 100 * np.abs(lower / lower.mean() - 1).max()) < 0.006
-    assert "District of Columbia" in text and "Fair Lines" in text and "Census Bureau" in text
+    assert "District of Columbia" in text and "State solver" in text and "Census Bureau" in text
     assert "again and again" in text and "thousands of times" not in text, "two states take 240 steps, not thousands"
     shown = page.evaluate("document.querySelector('main').innerText")
     assert len(shown.split("Method and sources")[0].split()) < 330, "almost no prose outside the fold"

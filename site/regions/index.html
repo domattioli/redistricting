@@ -384,7 +384,7 @@ function prepare() {
     'The drawing knows people and places only. No votes, parties or race.',
     `${num(sum(D.pop))} people are on the map. The District of Columbia (no voting seat) is left out.`,
     'Names: the old name if most of that state is here and most people here come from it. Else a landscape most of which lies here, or the old state with a direction. Else the largest city, borough or county.',
-    'The page “Fair Lines” solves its own country map live, so its 435 districts differ from these.',
+    'The page “State solver” solves its own country map live, so its 435 districts differ from these.',
     'Data: U.S. Census Bureau. 2020 Census block groups and their boundaries, 2020 region and division codes, 2020 place files. Votes: precinct and county returns, see the repository (CC BY-SA 4.0).']) list.append(text('li', t));
 }
 const home = d => D.states[D.from[d][0]][0], stateName = d => D.states[D.from[d][0]][1], isOwn = d => ['AK', 'HI'].includes(home(d));

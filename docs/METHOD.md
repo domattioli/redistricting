@@ -1,4 +1,4 @@
-# `redistricting`: fair congressional districts by meshing science
+# `redistricting`: congressional districts by meshing science
 
 <p align="center"><img src="assets/redistricting_all_states.png" width="900" alt="Generated congressional districts for all 50 states"/></p>
 
@@ -104,7 +104,7 @@ one piece on real borders (149 districts). All stored state plans were solved ag
 real borders. The triangulation is still used where no outlines are stored (2010
 population, other block-group files); the output then says so.
 
-## What "fair" means here
+## The rules of a solver map
 
 The plan is a function of population counts,
 their locations, the borders between block groups, county membership and the state outline. **No** election results, party

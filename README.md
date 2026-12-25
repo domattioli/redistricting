@@ -2,7 +2,11 @@
 
 (better name TBD)
 
-Fair-lines redistricting toys: equal-population, contiguous, compact districts built from Census block groups with meshing and optimal-transport methods.
+Maps are fun, and district maps have a mesh hiding in them.
+
+An engineer who builds a mesh starts with a size function: it says how small the pieces should be in each place. A district map has one too. Equal people means small districts in cities and large ones in the country. This project plays with that link: what else, besides where people live, sets the size and shape of districts, and what can meshing methods do with it?
+
+The toys draw districts and whole new states from Census block groups with meshing and optimal-transport methods. They are for exploring. They do not say how any state should be divided.
 
 ## Run locally
 
@@ -20,7 +24,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 ## Toys
 
-**1. State solver** ([`site/fair-lines/index.html`](site/fair-lines/index.html)). Pick any state and get equal-population, contiguous, compact districts from Census block groups, computed with a balanced centroidal power diagram. A "how far from fair?" least-change slider morphs the fair plan toward the official map and shows how many people must move.
+**1. State solver** ([`site/fair-lines/index.html`](site/fair-lines/index.html)). Pick any state and get equal-population, contiguous, compact districts from Census block groups, computed with a balanced centroidal power diagram. A slider morphs the solver map toward the official map and shows how many people change district on the way.
 
 **2. Borderless US** ([`site/fair-lines/index.html`](site/fair-lines/index.html), national view). The same solver run across the whole country: 435 equal-population districts that ignore state lines.
 
@@ -34,7 +38,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 Block-group adjacency graph from the Census borders, then a start, then Lloyd relaxation with optimal-transport balancing (damped Newton on the power-diagram weights), then contiguity repair, then boundary refinement (Fiduccia-Mattheyses style moves) with a penalty for splitting counties. The state page starts from random centres; the Python package starts from recursive coordinate bisection (RCB). The whole-country solve on the page also starts from RCB, skips the relaxation, and does not look at counties.
 
-## What "fair" means here
+## The rules of a solver map
 
 Equal population, contiguous, compact and county-respecting. Contiguous means in one piece over shared borders of block groups, plus listed links across water where land is cut off, such as islands. No party, race or incumbent data enters the solver. Race data may be used to measure finished plans, never to draw or choose them. Voting Rights Act compliance and communities of interest are out of scope.
 

@@ -65,7 +65,7 @@ def kmeans_pp(xy: np.ndarray, w: np.ndarray, k: int, rng: np.random.Generator) -
 def random_centers(xy: np.ndarray, w: np.ndarray, k: int, rng: np.random.Generator, min_sep: float = 0.5) -> np.ndarray:
     """``k`` distinct units drawn with probability proportional to population, at least ``min_sep`` apart.
 
-    The same draw as the Fair Lines toy's "random starting centres" (page.html ``randomCenters``).
+    The same draw as the State solver toy's "random starting centres" (page.html ``randomCenters``).
     """
     n = len(xy)
     p = np.maximum(w, 0).astype(float)

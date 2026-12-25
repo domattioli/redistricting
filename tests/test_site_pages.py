@@ -304,7 +304,7 @@ def test_unknown_state_code_leaves_draw_usable(visit):
 # ---------------------------------------------------------------- fair-lines: solver and slider
 
 def solve(page, clock):
-    """Press "Draw a new fair map" with a fixed clock (the page seeds its start from the clock)."""
+    """Press "Draw a new map" with a fixed clock (the page seeds its start from the clock)."""
     page.evaluate("clock => { Date.now = () => clock; }", clock)
     page.click("#btnGen")
     page.wait_for_selector("#logList li.done", state="attached", timeout=60_000)  # the steps are inside a closed fold
@@ -344,7 +344,7 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     def slide(value):
         page.evaluate("""value => { const s = document.getElementById('lcSlider');
           s.value = value; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }""", value)
-        words = {0: "Official", 100: "Fair map"}.get(value, "% of people are in a different district")
+        words = {0: "Official", 100: "Solver map"}.get(value, "% of people are in a different district")
         page.wait_for_function("w => document.getElementById('lcOut').textContent.includes(w)", arg=words)
         return page.evaluate("onScreen.state().labels")
 

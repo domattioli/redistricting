@@ -63,7 +63,7 @@ def test_a_stop_before_the_first_map_does_not_show_the_solve_before_it(page):
     page.wait_for_timeout(600)  # an earlier press would count as the second half of a double press
     page.click("#btnNatStop")
     assert page.text_content("#natLog") == "Stopped before the first map."
-    assert page.text_content("#natChip") == "fair map in each state"
+    assert page.text_content("#natChip") == "solver map in each state"
     assert page.is_disabled("#natShowFree")  # no borderless map to show
     assert page.evaluate("window.solvers") == 0
 

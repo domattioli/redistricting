@@ -1,4 +1,4 @@
-"""Fair congressional districting by meshing science.
+"""Congressional districting by meshing science.
 
 Population is meshed (a Delaunay graph of Census block-group centroids,
 pruned to the state's territory) and the mesh is partitioned the way one

@@ -138,7 +138,7 @@ def plan_from_units(state: State, units: Units, k: int, outline_lonlat=None, see
 def generate_plan(state: str | State, k: int | None = None, cenpop_path=None, seats_year: int = 2020,
                   seed: int | None = None, n_init: int = 1, tol: float = 0.001,
                   county_weight: float = 0.5, pop_year: int = 2020, init: str = "rcb", graph: str = "auto") -> Plan:
-    """Generate a fair congressional plan for ``state``.
+    """Generate a congressional plan for ``state``.
 
     ``k`` defaults to the state's House seats after the ``seats_year`` Census;
     population comes from the ``pop_year`` block groups (2020 by default).

@@ -60,7 +60,7 @@ Negative means the mesh is better. Blocks against our own page came out **unclea
 - By the same rule one state is missing where a method broke the limit: California for the page, New York for two others.
 - District numbers per block group were not stored, so the maps of the final run cannot be counted again. A reviewer
   recomputed every main comparison from the raw results with separate code, and all agreed.
-- Not a finding about law, fairness or any party. No votes were used.
+- Not a finding about law or any party. No votes were used.
 
 ## Where things are
 

@@ -57,7 +57,7 @@ of the differences in size. At a given place, the size still varies by a factor 
 
 **The gradation limit does not fit here.** Mesh generators bound the change of `h`, often to 0.2 or 0.3 km per km.
 Between a city and its surroundings, equal people needs a change above 1. With a limit of 0.3, elements on 90 percent
-of the land in Colorado would hold anything between 0.1 and 4 times a fair share of people. The limit protects the
+of the land in Colorado would hold anything between 0.1 and 4 times an equal share of people. The limit protects the
 shape of triangles in a simulation. Districts have no such need.
 
 **The weight of a centroidal mesh is a red herring.** For a centroidal Voronoi mesh with weight `w`, the centres

@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8"><link rel="icon" href="data:,"><script>/* data base: window.REDISTRICTING_DATA_BASE (set before load by the page itself), default ../data/. Never read it from the URL: a link could then load data from any host. */var __RD_DATA_BASE=(function(b){return /\/$/.test(b)?b:b+"/"})(window.REDISTRICTING_DATA_BASE||"../data/");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fair Lines</title>
+<title>State solver</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* "The mesh is the map." A research notebook: the population mesh is drawn under the districts, the solver
@@ -103,7 +103,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; }
 .btn.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .btn:disabled { opacity: .45; cursor: default; }
-#btnGen::after { content: "▶ Draw a new fair map"; display: block; height: 0; overflow: hidden; visibility: hidden; }      /* as wide with "Stop" on it, so nothing moves under the pointer */
+#btnGen::after { content: "▶ Draw a new map"; display: block; height: 0; overflow: hidden; visibility: hidden; }      /* as wide with "Stop" on it, so nothing moves under the pointer */
 .chips { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
 .chips button { border: 0; background: var(--panel-2); padding: 5px 11px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
 .chips button + button { border-left: 1px solid var(--rule); }
@@ -237,7 +237,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
 .natlog { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); max-width: none; min-height: 3.2em; overflow-wrap: anywhere; }
 .natlog b { color: var(--accent); font-weight: 600; }
 
-/* ---------- how far from fair? ---------- */
+/* ---------- from the official map to the solver map ---------- */
 .lc { margin-top: 14px; }
 .lc .lc-row { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 13px; }
 .lc .lc-row .end { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
@@ -281,11 +281,11 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
   <header class="mast">
   <a class="site-back" href="../">&larr; Redistricting</a><script>(function(a){if(location.pathname.indexOf("/projects/redistricting/")===0)a.href="/projects/redistricting/"})(document.currentScript.previousElementSibling)</script>
     <div class="mast-top">
-      <h1>Fair Lines</h1>
+      <h1>State solver</h1>
       <button class="themebtn" id="themeBtn" aria-label="Switch between light and dark">light / dark</button>
     </div>
-    <p class="lede">House districts drawn from where people live. The solver never sees votes.</p>
-    <div class="rules"><span class="label" id="rulesH">Fair means here</span><ul aria-labelledby="rulesH"><li>equal people</li><li>one piece</li><li>short borders</li><li>few split counties</li></ul></div>
+    <p class="lede">House districts drawn from where people live. Votes are only counted afterwards.</p>
+    <div class="rules"><span class="label" id="rulesH">The rules</span><ul aria-labelledby="rulesH"><li>equal people</li><li>one piece</li><li>short borders</li><li>few split counties</li></ul></div>
   </header>
   <main class="main">
 
@@ -296,7 +296,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
     </div>
     <div class="mapcol">
       <div class="toolbar first">
-        <button class="btn go" id="btnGen" disabled>▶ Draw a new fair map</button>
+        <button class="btn go" id="btnGen" disabled>▶ Draw a new map</button>
         <button class="btn" id="btnUndo" disabled aria-keyshortcuts="Control+Z">↶ Undo</button>
         <div class="stepper" role="group" aria-label="Number of districts">
           <button id="kMinus" aria-label="Fewer districts" disabled>−</button><span id="kOut" class="num">–</span><button id="kPlus" aria-label="More districts" disabled>+</button>
@@ -338,11 +338,11 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <ul class="leancats" id="leanCats"></ul>
       </div>
       <div class="panel lc" id="lcPanel" hidden>
-        <div class="panel-head"><h3>From the official map to the fair map</h3></div>
+        <div class="panel-head"><h3>From the official map to the solver map</h3></div>
         <div class="lc-row">
           <label class="end" for="lcSlider">Official map</label>
           <input type="range" id="lcSlider" min="0" max="100" step="10" value="100" aria-describedby="lcOut">
-          <span class="end" id="lcEnd">Fair map</span>
+          <span class="end" id="lcEnd">Solver map</span>
         </div>
         <p class="lc-read" id="lcOut">Slide to compare.</p>
         <p class="lc-sentence" id="lcSentence"></p>
@@ -353,7 +353,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <div class="toolbar">
           <button class="btn" id="btnDrag" aria-pressed="false">Move centres</button>
           <button class="btn" id="btnPaint" aria-pressed="false">Paint</button>
-          <button class="btn" id="btnReset">Back to the first fair map</button>
+          <button class="btn" id="btnReset">Back to the first map</button>
         </div>
         <div id="paintTools" hidden>
           <p class="hint" id="toolHint"></p>
@@ -409,15 +409,15 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <dl class="kv">
           <dt>Votes for the two big parties</dt><dd id="kvVote">–</dd>
           <dt>Other votes, left out here</dt><dd id="kvOther">–</dd>
-          <dt>Wasted-vote gap</dt><dd id="kvEG">–</dd>
+          <dt>Efficiency gap</dt><dd id="kvEG">–</dd>
         </dl>
         <div class="ladder"><svg id="ladder" viewBox="0 0 320 150" role="img" aria-label="Lead in each district"></svg></div>
-        <p class="natline">House, <span id="natScope">fair maps</span>: <span class="d"><span id="natD" class="num">–</span> D</span> · <span class="r"><span id="natR" class="num">–</span> R</span> · 218 to win</p>
+        <p class="natline">House, <span id="natScope">solver maps</span>: <span class="d"><span id="natD" class="num">–</span> D</span> · <span class="r"><span id="natR" class="num">–</span> R</span> · 218 to win</p>
         <details class="fold"><summary>What do these mean?</summary>
           <dl class="words">
             <dt>Districts won</dt><dd>Districts where this party had more votes for president. Real House races differ.</dd>
             <dt>Swing</dt><dd>What if every place voted a few points more for one party?</dd>
-            <dt>Wasted-vote gap</dt><dd>Votes for losers, and votes winners did not need, as a share of the votes for the two big parties. The letter is the party that wastes fewer.</dd>
+            <dt>Efficiency gap</dt><dd>A common way to compare how votes turn into seats. It counts votes for candidates who lost, and votes beyond what a winner needed, as a share of the votes for the two big parties. The letter is the party with fewer of them.</dd>
           </dl>
         </details>
       </section>
@@ -448,9 +448,9 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
     </div>
     <div class="natmos" id="natMosPanel" hidden>
       <section class="panel" aria-labelledby="natScoreH">
-        <div class="panel-head"><h3 id="natScoreH">Scorecard</h3><span class="chip" id="natChip">fair map in each state</span></div>
+        <div class="panel-head"><h3 id="natScoreH">Scorecard</h3><span class="chip" id="natChip">solver map in each state</span></div>
         <div class="chips" role="group" aria-label="Which map to show">
-          <button id="natShowFair" aria-pressed="true">Fair map in each state</button><button id="natShowFree" aria-pressed="false" disabled>No state lines</button>
+          <button id="natShowFair" aria-pressed="true">Solver map in each state</button><button id="natShowFree" aria-pressed="false" disabled>No state lines</button>
         </div>
         <p class="natlog" id="natLog" role="status">Each colour is a district.</p>
         <dl class="kv">
@@ -466,7 +466,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
         <div class="panel-head"><h3 id="natVotesH">Votes on this map</h3><span class="chip">the solver never sees these</span></div>
         <div class="label" id="natScoreTitle">Districts won · 2020 votes</div>
         <div class="seats"><span class="d num"><span id="nsD">–</span> D</span><span class="r num"><span id="nsR">–</span> R</span><span class="delta" id="nsDelta"></span></div>
-        <dl class="kv"><dt>Fair map in each state</dt><dd id="nsBase">–</dd></dl>
+        <dl class="kv"><dt>Solver map in each state</dt><dd id="nsBase">–</dd></dl>
         <p class="hint">Thought experiment: real districts cannot cross state lines.</p>
       </section>
     </div>
@@ -494,7 +494,7 @@ select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; ba
       <p>Published ideas: Hess (1965); Cohen-Addad, Klein and Young (2018); border swaps as in METIS; redrawing pairs as in GerryChain. The mesh view comes from ocean models (ADMESH, CHILmesh); the solver does not use it.</p>
     </details>
     <details class="fold"><summary>How the slider works</summary>
-      <p>It starts at the official map and mostly shortens borders, in ten steps. Every person who changes district has a price, and the price falls from step to step. The last steps pull toward the fair map. Every step has equal people and whole districts.</p>
+      <p>It starts at the official map and mostly shortens borders, in ten steps. Every person who changes district has a price, and the price falls from step to step. The last steps pull toward the solver map. Every step has equal people and whole districts.</p>
       <p>This is not the fewest possible moves. Official districts are built here from whole block groups, so they look up to about 3% from equal. The first step also joins parts that this cuts off, or that only a crossing missing from our list connects.</p>
     </details>
     <details class="fold"><summary>Data and limits</summary>
@@ -1915,7 +1915,7 @@ const ELECTION_LABEL = { pres2016: "2016", pres2020: "2020", pres2024: "2024" };
 const S = {
   us: null, election: "pres2020", swing: 0,
   data: null, prep: null, k: 0, labels: null, centers: null, fair: null,
-  edited: {},          // abbr -> {k, labels, kind, seed, shares} for states whose map is not the first fair one
+  edited: {},          // abbr -> {k, labels, kind, seed, shares} for states whose map is not the first one
   kind: "first", seed: null, undo: {},     // what the map on screen is; the random start that made it; abbr -> earlier maps
   colorBy: "district", showMesh: true, mode: "view", paintD: 0, runner: null, view: null,
 };
@@ -1958,7 +1958,7 @@ function renderNation() {
   }
   $("natD").textContent = D; $("natR").textContent = R;
   const mine = Object.keys(S.edited), fit = mine.filter(a => S.edited[a].k === S.us.states[a].seats), odd = mine.filter(a => !fit.includes(a));
-  $("natScope").textContent = `${ELECTION_LABEL[S.election]} votes, ` + (fit.length ? `${fit.length} state${fit.length > 1 ? "s" : ""} redrawn by you` : "fair maps") + (odd.length ? `, ${odd.join(" ")} with ${odd.length > 1 ? "their" : "its"} usual seats` : "");
+  $("natScope").textContent = `${ELECTION_LABEL[S.election]} votes, ` + (fit.length ? `${fit.length} state${fit.length > 1 ? "s" : ""} redrawn by you` : "solver maps") + (odd.length ? `, ${odd.join(" ")} with ${odd.length > 1 ? "their" : "its"} usual seats` : "");
   const lo = hexRGB(css("--state-lo")), hi = hexRGB(css("--state-hi"));
   for (const p of $("usmap").querySelectorAll("path")) {
     const ab = p.dataset.abbr, [d, r] = perState[ab], c = mix(lo, hi, Math.min(1, Math.sqrt((d + r) / 40)));
@@ -2562,8 +2562,8 @@ function updateCompare() {
 
 /* ---------------- scorecard ---------------- */
 let statsCache = null;
-const KIND = { first: "fair map", fresh: "new fair map", stopped: "stopped early", hand: "your map", seats: "drawing", mix: "between the two", official: "official map", edited: "official map, changed" };
-/* A map that did not come out equal is not called fair. */
+const KIND = { first: "solver map", fresh: "new solver map", stopped: "stopped early", hand: "your map", seats: "drawing", mix: "between the two", official: "official map", edited: "official map, changed" };
+/* A map that did not come out equal is not called a solver map. */
 const kindName = () => { const kind = kindNow(); return kind === "fresh" && statsCache.maxAbsDevPct > 1 ? "new map" : KIND[kind]; };
 function kindNow() { const t = S.lcActive && S.lc ? S.lc.tNow : 1; return S.runner ? "seats" : t === 0 ? "official" : t < 1 ? "mix" : S.kind; }
 function updateScore() { if (S.data) renderScore(DistrictEngine.stats(S.prep, S.labels, S.k)); }
@@ -2821,7 +2821,7 @@ const mostSeats = () => Math.max(1, Math.min(60, Math.floor(S.data.n / 20)));
 /* k whole districts with about equal people, at once: on screen until the solver has something better */
 function firstCut(k) { return k === 1 ? new Int32Array(S.data.n) : DistrictEngine.repair(S.prep, DistrictEngine._internal.rcb(S.prep, k), k); }
 function endRun() {
-  if (S.runner) { clearTimeout(S.runner.timer); S.runner = null; $("btnGen").textContent = "▶ Draw a new fair map"; $("genProg").classList.remove("on"); $("genBar").style.width = "0"; $("lcSlider").disabled = !S.lc; }
+  if (S.runner) { clearTimeout(S.runner.timer); S.runner = null; $("btnGen").textContent = "▶ Draw a new map"; $("genProg").classList.remove("on"); $("genBar").style.width = "0"; $("lcSlider").disabled = !S.lc; }
   S.seedDots = null; S.trail = null;
 }
 /* Stop: the best finished map so far, else the unfinished one with its loose pieces joined, else the map from before. */
@@ -2910,10 +2910,10 @@ function savePicture() {
   c.width = m.width + 2 * pad; c.height = m.height + 2 * pad + foot; x.fillStyle = css("--map-bg"); x.fillRect(0, 0, c.width, c.height); x.drawImage(m, pad, pad);
   const font = css("--font-body"), wide = c.width - 2 * pad, name = kindName();
   x.fillStyle = css("--ink"); x.font = `700 ${16 * d}px ${font}`; x.fillText(`${S.us.states[S.data.abbr].name}: ${name}, ${S.k} district${S.k > 1 ? "s" : ""}`, pad, m.height + pad + 22 * d, wide);
-  x.fillStyle = css("--ink-2"); x.font = `${13 * d}px ${font}`; x.fillText(`Population gap ${st.maxAbsDevPct.toFixed(2)}% · counties split ${st.countiesSplit} · Fair Lines, 2020 Census block groups`, pad, m.height + pad + 44 * d, wide);
+  x.fillStyle = css("--ink-2"); x.font = `${13 * d}px ${font}`; x.fillText(`Population gap ${st.maxAbsDevPct.toFixed(2)}% · counties split ${st.countiesSplit} · State solver, 2020 Census block groups`, pad, m.height + pad + 44 * d, wide);
   c.toBlob((b) => {
     if (!b) { $("shareNote").textContent = "This browser could not make the picture."; return; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `fair-lines-${S.data ? S.data.abbr : "map"}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); $("shareNote").textContent = "Picture saved.";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `districts-${S.data ? S.data.abbr : "map"}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); $("shareNote").textContent = "Picture saved.";
   });
 }
 
@@ -3180,7 +3180,7 @@ function natDraw() {
 function natUpdateScore() {
   const N = S.nn; if (!N) return;
   const m = N.map, seats = (x) => { const v = districtVotes(N.nd, x.labels, NAT_K, S.election); return seatsOf(sharesFromVotes(v.D, v.R), S.swing); }, [d, r] = seats(m), [bd, br] = m === N.fair ? [d, r] : seats(N.fair);
-  $("natChip").textContent = m === N.fair ? "fair map in each state" : N.running ? "drawing" : m.stopped ? "stopped early" : "no state lines";
+  $("natChip").textContent = m === N.fair ? "solver map in each state" : N.running ? "drawing" : m.stopped ? "stopped early" : "no state lines";
   $("natShowFair").setAttribute("aria-pressed", m === N.fair); $("natShowFree").setAttribute("aria-pressed", m !== N.fair); $("natShowFair").disabled = N.running; $("natShowFree").disabled = N.running || !N.free;
   $("nsDev").textContent = `${m.gap.toFixed(2)}%`; $("nsContig").textContent = `${m.whole} of ${NAT_K}`; $("nsCut").textContent = km(m.cut); $("nsCty").textContent = m.counties.toLocaleString("en-US"); $("nsCross").textContent = m.crossing;
   $("nsNote").textContent = m === N.fair ? "The gap is large because every state gets whole seats: states differ in people per seat." : "This solve does not look at counties.";
@@ -3298,7 +3298,7 @@ function lcInit() {
   for (let i = 0; i < n; i++) { both[goal[i] * k + info.fill[i]] -= d.pop[i]; all += d.pop[i]; }
   const sig = hungarian(both, k), inv = new Int32Array(k); for (let j = 0; j < k; j++) inv[sig[j]] = j;
   const off = Int32Array.from(info.fill, l => inv[l]);                          // official map, numbered like this one
-  S.lc = { k, off, goal, name: { first: "Fair map", fresh: "Fair map", stopped: "This map" }[S.kind] || "Your map", all, steps: [], gen: null, timer: 0, frame: 0, want: 100, tNow: 1 };
+  S.lc = { k, off, goal, name: { first: "Solver map", fresh: "Solver map", stopped: "This map" }[S.kind] || "Your map", all, steps: [], gen: null, timer: 0, frame: 0, want: 100, tNow: 1 };
   $("lcEnd").textContent = S.lc.name; $("lcOut").textContent = "Slide to compare."; $("lcSentence").textContent = ""; $("lcPlot").toggleAttribute("hidden", true);
 }
 /* Leave the slider. The map it started from comes back, unless `stay`: then the map on screen stays for the next change. */

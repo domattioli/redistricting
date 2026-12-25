@@ -30,7 +30,7 @@
   "toys": [
     {
       "id": "fair-lines",
-      "title": "Fair Lines: state solver and borderless US",
+      "title": "State solver and borderless US",
       "description": "Pick a state and get equal-population, contiguous, compact districts; the national view solves all 435 districts across state lines.",
       "entry": "site/fair-lines/index.html",
       "data": {

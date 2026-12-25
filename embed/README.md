@@ -43,14 +43,14 @@ cp -r site  <your-site>/public/projects/redistricting      # Astro/Next public/,
 Then link or iframe each toy:
 
 ```html
-<a href="/projects/redistricting/fair-lines/">Fair Lines</a>
+<a href="/projects/redistricting/fair-lines/">State solver</a>
 <a href="/projects/redistricting/draw/">Draw your own</a>
 <a href="/projects/redistricting/regions/">Re-draw the states</a>
 <a href="/projects/redistricting/mesh/">Mesh to map</a>
 ```
 
 ```html
-<iframe src="/projects/redistricting/fair-lines/#PA" title="Fair Lines: equal-population districts"
+<iframe src="/projects/redistricting/fair-lines/#PA" title="State solver: districts with equal people"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
@@ -81,7 +81,7 @@ Then iframe your copies:
 
 ```html
 <iframe src="/projects/redistricting/fair-lines/#PA"
-        title="Fair Lines" width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
+        title="State solver" width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
 <iframe src="/projects/redistricting/draw/?state=OH"
