@@ -134,7 +134,6 @@ def build(st, places, cousubs, roads):
     outline = shapely.multilinestrings(list(segments([np.asarray(r, float) for poly in site["outline"] for r in poly])))
     shapely.prepare(outline)
     out["state_line_km"] = shapely.distance(shapely.points(km), outline).astype(np.float32)
-    out["cz"] = np.asarray(layers["cz"], np.int32)[cty]
     np.savez_compressed(OUT / f"{st.abbr}.npz", **out)
     print(f"{st.abbr}: n {n}, m {len(edges)}, no place {(out['place'] < 0).sum()}, no cousub {(out['cousub'] < 0).sum()}, "
           f"road {out['edge_road'].sum()}, river {out['edge_river'].sum()}, lake {out['edge_lake'].sum()}", flush=True)
@@ -165,7 +164,7 @@ def write_sources(paths):
         lines.append(f"| {url} | {vintage} | {digest} | Census Bureau, public domain |")
     lines += ["", "Files of this repository that are also read: site/data/<ST>.json (unit order, points, counties,",
               "state outline), site/data/graphs/<ST>.json (edge order) and site/data/layers/<ST>.json (Natural Earth",
-              "rivers and lakes, and 2020 commuting zones; their sources are recorded in those files).", "",
+              "rivers and lakes; their sources are recorded in that file).", "",
               "Connecticut: the commuting table uses the nine planning regions (09110 to 09190), while the block",
               "groups use the eight old counties."]
     (OUT / "SOURCES.md").write_text("\n".join(lines) + "\n")

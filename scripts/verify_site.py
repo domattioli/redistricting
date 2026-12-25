@@ -6,9 +6,9 @@ Checks, with zero console errors and zero 4xx/failed requests:
   subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; state.
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
---shots also renews the pictures in docs/img and site/img.
+--shots also renews the pictures in docs/img and site/img; --thumbs renews only the two landing thumbnails (site/img/*.webp).
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
-import functools, http.server, os, re, shutil, sys, threading
+import functools, http.server, io, os, re, shutil, sys, threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -26,6 +26,7 @@ def iframe(toy, src):
 
 
 SHOTS = "--shots" in sys.argv
+THUMBS = SHOTS or "--thumbs" in sys.argv
 # Google Fonts are external and optional: without them the pages fall back to system fonts
 FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
 fails = []
@@ -68,6 +69,20 @@ def watch(pg, errs):
     pg.on("response", lambda r: errs.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 and not font(r.url) else None)
 
 
+def thumbnail(png, name):
+    """Save a picture of a map as the 800x400 landing thumbnail site/img/<name>.webp, trimmed to the map."""
+    from PIL import Image, ImageChops
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    ground = im.getpixel((4, 4))
+    box = ImageChops.difference(im, Image.new("RGB", im.size, ground)).point(lambda v: 255 if v > 12 else 0).getbbox()
+    im = im.crop(box)
+    scale = min(776 / im.width, 376 / im.height)
+    im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    out = Image.new("RGB", (800, 400), ground)
+    out.paste(im, ((800 - im.width) // 2, (400 - im.height) // 2))
+    out.save(SITE / "img" / f"{name}.webp", quality=80, method=6)
+
+
 def solve(frame):
     """Press "Draw a new map" on fair-lines and wait for the last step. True if the page then ended the run."""
     frame.click("#btnGen")
@@ -103,6 +118,22 @@ def main():
         for a in pg.query_selector_all("a.card"):
             href = a.get_attribute("href")
             check((SITE / href / "index.html").exists() or (SITE / href).exists(), f"landing link {href} resolves")
+        check([a.get_attribute("href") for a in pg.query_selector_all("a.card")] == ["play/", "draw/"], "landing: the two demos")
+        for a in pg.query_selector_all("footer p a"):
+            check((SITE / a.get_attribute("href") / "index.html").exists(), f"older demo {a.get_attribute('href')} resolves")
+
+        # play: first map, one rule switched on
+        done = "!running && !!shown && shown.done"
+        pg = page("play/", scheme="light")
+        pg.wait_for_function("window.__ready === true && !!shown && shown.done && !running", timeout=120000)
+        check(any(u.endswith("/data/play/us.json") for u in pg.reqs) and not pg.errs, f"play: loads clean {pg.errs}")
+        if THUMBS:
+            pg.add_style_tag(content="#mapSay, .zoom, #bar { visibility: hidden !important; }")
+            thumbnail(pg.locator("#map").screenshot(), "play")
+        pg.click('#chips [data-rule="county"]')
+        pg.wait_for_function("location.hash.includes('county:')")
+        pg.wait_for_function(done, timeout=120000)
+        check(not pg.errs, f"play: a rule redraws the map {pg.errs}")
 
         # fair-lines: PA solve
         pg = page("fair-lines/#PA")
@@ -146,6 +177,16 @@ def main():
         r = pg.evaluate("({k: S.k, n: new Set(Array.from(S.sol.labels)).size, neg: Array.from(S.sol.labels).filter(l => l < 0).length})")
         check(r["n"] == r["k"] and r["neg"] == 0, f"draw: Finish completes all {r['k']} districts {r}")
         check(not pg.errs, f"draw: no console errors through Finish {pg.errs}")
+        if THUMBS:
+            light = page("draw/", scheme="light")
+            light.wait_for_function("window.__ready === true", timeout=120000)
+            light.click("#quick")
+            light.wait_for_function("S.sol && S.sol.stage === 'done' && !S.running", timeout=180000)
+            light.uncheck("#trails")  # map only
+            light.wait_for_timeout(500)
+            thumbnail(light.locator("#map").screenshot(), "draw")
+            light.close()
+            pg.bring_to_front()
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/draw-finish-my-map.png"), full_page=True)
             # Improve needs a complete map: a copy of the official one
@@ -193,7 +234,7 @@ def main():
         pg.wait_for_function("!S.job", timeout=60000)
         check(any(u.endswith("/fair-lines/index.html") for u in pg.reqs) and not pg.errs, f"state: STAPLE runs live {pg.errs}")
         if SHOTS:
-            # the landing page shows three of these pictures, so it comes last
+            # embed/manifest.json names these three pictures; the landing picture comes last
             for name in ("state", "regions", "draw-overview"):
                 shutil.copyfile(ROOT / f"docs/img/{name}.png", SITE / f"img/{name}.png")
             pg = page("", 1280, 900)
@@ -233,7 +274,7 @@ def main():
             pg.on("request", lambda r: reqs.append(r.url))
             if setting:  # the line that recipe (b) puts into the toy pages
                 pg.add_init_script(setting)
-            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("state", "")))
+            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("play", ""), ("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("state", "")))
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
             fl, dr = None, None

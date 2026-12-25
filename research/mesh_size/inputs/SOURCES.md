@@ -11,7 +11,7 @@ Census files. Publisher: Census Bureau, public domain.
 
 Files of this repository that are also read: site/data/<ST>.json (unit order, points, counties,
 state outline), site/data/graphs/<ST>.json (edge order) and site/data/layers/<ST>.json (Natural Earth
-rivers and lakes, and 2020 commuting zones; their sources are recorded in those files).
+rivers and lakes; their sources are recorded in that file).
 
 Connecticut: the commuting table uses the nine planning regions (09110 to 09190), while the block
 groups use the eight old counties.

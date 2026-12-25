@@ -9,7 +9,7 @@ from redistricting.data import STATES
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "research" / "mesh_size" / "inputs"
-UNIT_ARRAYS = ("place", "cousub", "state_line_km", "cz")
+UNIT_ARRAYS = ("place", "cousub", "state_line_km")
 EDGE_ARRAYS = ("edge_county", "edge_place", "edge_cousub", "edge_road", "edge_river", "edge_lake")
 ABBR = [s.abbr for s in STATES]
 

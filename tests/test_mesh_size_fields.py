@@ -97,17 +97,17 @@ def test_no_element_holds_more_people_than_allowed(city):
 
 
 def with_layers(s):
-    x, y = s.xy_km.T
+    x = s.xy_km.T[0]
     i, j = s.edges.T
     s.inputs = {"edge_" + n: (x[i] < 20) != (x[j] < 20) for n in LINES}
-    s.inputs |= {"cz": (y >= 30).astype(int), "state_line_km": x}
+    s.inputs |= {"state_line_km": x}
     return s
 
 
 def test_lines_are_found_between_the_right_block_groups():
     s = with_layers(squares(100.0))
     x, y = s.xy_km.T
-    for name, side in (("county", x >= 30), ("cz", y >= 30), ("road", x >= 20)):
+    for name, side in (("county", x >= 30), ("road", x >= 20)):
         assert np.array_equal(lines(s, name), side[s.edges[:, 0]] != side[s.edges[:, 1]])
     with pytest.raises(ValueError, match="votes"):
         lines(s, "votes")
@@ -119,9 +119,9 @@ def test_every_other_input_asks_for_small_elements_in_its_own_place_and_can_be_o
     x, y = s.xy_km.T
     from_city = np.hypot(x - 30, y - 30)
     near = {"gradient": np.abs(from_city - 9) < 3, "outline": s.outer_km > 0, "state_line": x == 0,
-            "narrow": (x == 0) & (y == 0), "county": np.abs(x - 29) <= 1, "cz": np.abs(y - 29) <= 1}
+            "narrow": (x == 0) & (y == 0), "county": np.abs(x - 29) <= 1}
     near = near.get(name, np.abs(x - 19) <= 1)
-    far = {"gradient": from_city > 25, "narrow": from_city < 3, "county": x < 10, "cz": y < 10}
+    far = {"gradient": from_city > 25, "narrow": from_city < 3, "county": x < 10}
     far = far.get(name, np.abs(x - 30) < 3 if name in ("outline", "state_line") else x > 40)
     if name == "outline":
         far = far & (np.abs(y - 30) < 3)

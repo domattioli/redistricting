@@ -175,8 +175,8 @@ The 44 states with more than one district, all maps measured in the same way on 
 | Districts in more than one piece | 149 | 0 | not counted, see above |
 | Difference from equal population, mean of states / worst state | 0.08% / 0.20% | 0.08% / 0.10% | not comparable |
 | Mean Polsby-Popper | 0.29 | 0.40 | 0.26 |
-| District borders | 93,999 km | 65,095 km | 103,767 km |
-| Split counties | 866 | 257 | 401 |
+| District borders | 93,999 km | 65,095 km | 103,774 km |
+| Split counties | 866 | 257 | 399 |
 
 Official maps are drawn from census blocks, which are smaller than block groups, and must meet rules that this solver does
 not know, such as the Voting Rights Act and state law. The table shows what the measures give. It does not say that one map

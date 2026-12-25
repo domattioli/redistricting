@@ -156,6 +156,8 @@ def test_data_folder_holds_exactly_the_expected_files():
     expected |= {"borderless.json", "borderless_plan.json", "borderless_votes.json"}
     many = [s for s in STATES if OFFICIAL[s][3] > 1]  # the maps of the page site/state/ need two or more districts
     expected |= {f"mesh/{s}.json" for s in many} | {f"maps/{s}.json" for s in many} | {"maps/numbers.json", "us_districts.json"}
+    expected |= {f"play/{f}" for f in ("us.json", "shapes.json", "presets.json", "SOURCES.md")}  # the page site/play/
+    expected |= {"SOURCES.md"}  # third-party notices of the data
     assert found == expected
 
 
@@ -401,7 +403,8 @@ def test_size_function_covers_every_block_group():
 
 
 def check_layers(layers, abbr, n, counties, edges):
-    assert (layers["abbr"], layers["n"], len(layers["cz"])) == (abbr, n, counties)
+    assert (layers["abbr"], layers["n"]) == (abbr, n)
+    assert "cz" not in layers and "cz" not in layers["sources"], "commuting zones of unclear licence"
     known = {tuple(e) for e in np.sort(edges, axis=1).tolist()}
     for kind, names in (("river", "rivers"), ("lake", "lakes")):
         crossed = [tuple(e) for e in np.sort(pairs(layers[kind]), axis=1).tolist()]

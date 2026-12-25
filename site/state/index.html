@@ -233,7 +233,7 @@ async function get(path) { const r = await fetch(BASE + path); if (!r.ok) throw 
 function numbers() {                                 // name -> three numbers, for one state or for all of them together. The mesh map is one try, so it is left out of the sum.
   if (S.state) return S.num;
   const st = S.all.states, out = {}; let seats = 0; for (const a in st) seats += S.names[a].seats;
-  for (const [name] of MAPS) if (name !== 'mesh') { const v = [0, 0, 0]; for (const a in st) st[a][name].forEach((x, i) => { v[i] += i < 2 ? x : S.names[a].seats / seats * x; }); out[name] = v; }
+  for (const [name] of MAPS) if (name !== 'mesh') { const v = [0, 0, 0]; for (const a in st) st[a][name].forEach((x, i) => { v[i] += i < 2 ? x : S.names[a].seats / seats * x; }); v[0] = Math.round(v[0] * 10) / 10; out[name] = v; }
   return out;
 }
 const isUsual = () => S.mix.length === USUAL.length && USUAL.every(m => S.mix.includes(m));

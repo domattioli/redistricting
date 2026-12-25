@@ -30,7 +30,7 @@ from scipy.sparse.linalg import splu
 
 __all__ = ["INPUTS", "size_field", "lines", "density", "limit_gradation", "unit_size", "element_count", "links"]
 
-LINES = ("county", "cousub", "place", "cz", "road", "river", "lake")
+LINES = ("county", "cousub", "place", "road", "river", "lake")
 INPUTS = ("population", "gradient", "outline", "narrow", "state_line") + LINES
 POPULATION_ONLY = {"population": 1.0}
 
@@ -95,8 +95,8 @@ def lines(state, name: str) -> np.ndarray:
     """Which real borders lie on a line of this kind (one of ``LINES``), as one True or False per pair in ``edges``."""
     if name not in LINES:
         raise ValueError(f"unknown kind of line {name!r}, use one of {LINES}")
-    if name in ("county", "cz"):
-        owner = state.county if name == "county" else state.inputs["cz"]
+    if name == "county":
+        owner = state.county
         return owner[state.edges[:, 0]] != owner[state.edges[:, 1]]
     return np.asarray(state.inputs[f"edge_{name}"], bool)
 

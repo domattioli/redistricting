@@ -101,7 +101,7 @@ def test_first_view_one_map_and_all_states(visit):  # noqa: F811
     page.wait_for_function("S.state === ''")
     states = NUMBERS["states"].values()
     for name in KINDS:
-        assert page.inner_text(f"#c-{name}0 b") == ("–" if name == "mesh" else f"{round(sum(s[name][0] for s in states)):,} km")
+        assert page.inner_text(f"#c-{name}0 b") == ("–" if name == "mesh" else f"{(sum(round(10 * s[name][0]) for s in states) + 5) // 10:,} km")   # tenths, halves up: a float sum can land under .5
     assert page.locator("#plot circle").count() == 6
     page.select_option("#state", "NE")
     page.wait_for_function("S.state === 'NE' && " + DONE)

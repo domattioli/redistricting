@@ -240,7 +240,7 @@ def cuts(state, count=40):
         share = found[name] / total
         yield {"state": state.abbr, "line": name, "share_of_cut": share[0], "share_of_strip": share[1],
                "ratio": share[0] / max(share[1], 1e-9),
-               "ratio_off_county_lines": share[2] / share[3] if name not in ("county", "cz") and share[3] > 0 else None,
+               "ratio_off_county_lines": share[2] / share[3] if name != "county" and share[3] > 0 else None,
                "shortest_to_straight_cut": total[0] / straight}
 
 

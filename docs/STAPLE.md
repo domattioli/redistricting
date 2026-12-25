@@ -114,6 +114,8 @@ Numbers behind the figures: `docs/staple/summary.json`.
   cartographic district files are on `www2.census.gov`, which this sandbox's proxy refuses (also `www.census.gov`,
   `cdmaps.polisci.ucla.edu`, `cdn.jsdelivr.net`). No historical district shapes are in either repo. Only the current
   (2026) enacted map is compared.
+- The enacted map is now read from the Census Bureau's TIGER/Line 2026 file (`scripts/build_current_districts.py`);
+  figures and `summary.json` were rebuilt from it (2026-12-25).
 - **Persistence of historical cores vs STAPLE cores** and the compact-random-plan baseline: not done (needs the
   historical maps above).
 - **2010 rebuild (migration):** not done. 2010 block-group populations are obtainable (the solver's pinned 2010

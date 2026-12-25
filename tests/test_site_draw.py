@@ -104,6 +104,7 @@ def test_the_last_click_takes_everything_that_is_left(engine):
     left = engine.evaluate("""() => { const out = [], people = new Float64Array(S.k); S.officialLabels.forEach((d, u) => people[d] += S.prep.w[u]);
       for (let d = 0; d < S.k; d++) for (let t = 0; t < 4 && people[d] <= 1.005 * S.ideal; t++) {
       const l = Int32Array.from(S.officialLabels, x => x === d ? -1 : x), free = [...l.keys()].filter(u => l[u] < 0);
+      if (parts(free) !== 1) continue;   // one official district of PA has a loose block group: not one leftover
       const p = G(l, free[Math.floor(free.length * (t + .5) / 4)]); for (const u of p.units) l[u] = d; out.push(l.filter(x => x < 0).length); }
       return out; }""")
     assert len(left) > 50 and max(left) == 0
@@ -231,12 +232,12 @@ def test_a_broken_map_of_yours_is_called_broken(visit):  # noqa: F811
     assert f"{r['pieces'][0]} pieces" in page.inner_text("#dlist")
 
 
-@pytest.mark.parametrize("state", ["OH", "PA"])
+@pytest.mark.parametrize("state", ["OH", "NE"])
 def test_nothing_is_said_about_pieces_of_the_official_map(visit, state):  # noqa: F811
-    """It is rebuilt from whole block groups, so a loose piece says nothing about the real district (OH has some, PA none)."""
+    """It is rebuilt from whole block groups, so a loose piece says nothing about the real district (OH has some, NE none)."""
     page = visit(f"draw/?state={state}")
     page.evaluate("S.labels.set(S.officialLabels); refreshAll()")
-    assert recount(state, page.evaluate("Array.from(S.officialLabels)"))["all_in_one_piece"] == (state == "PA")
+    assert recount(state, page.evaluate("Array.from(S.officialLabels)"))["all_in_one_piece"] == (state == "NE")
     assert score(page, "All contiguous")[2] == "– not measurable at this scale"
 
 

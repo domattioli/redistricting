@@ -1,0 +1,1560 @@
+/* The whole US playground solver. See docs/PLAYGROUND.md, "Engine interface".
+ * Plain script, no dependencies: importScripts() in a Web Worker, require() in Node.
+ * Every map is deterministic for one opt (no clocks, one seeded generator).
+ * votes_d and votes_r are read only by stats().
+ */
+(function (root) {
+  'use strict';
+
+  var WEIGHTS = ['state', 'county', 'city', 'water', 'ridge', 'social', 'flow', 'compact', 'today'];
+  var ALGORITHMS = ['bisect', 'power', 'short', 'counties', 'straight', 'mesh', 'anneal'];
+
+  function makeRng(seed) {
+    var a = (Math.imul(seed | 0, 0x9E3779B1) + 0x6D2B79F5) >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Binary min-heap of (key, value) pairs.
+  function Heap() { this.k = []; this.v = []; }
+  Heap.prototype.push = function (key, val) {
+    var k = this.k, v = this.v, i = k.length;
+    k.push(key); v.push(val);
+    while (i > 0) {
+      var p = (i - 1) >> 1;
+      if (k[p] <= key) break;
+      k[i] = k[p]; v[i] = v[p]; i = p;
+    }
+    k[i] = key; v[i] = val;
+  };
+  Heap.prototype.pop = function () {
+    var k = this.k, v = this.v, top = v[0], key = k.pop(), val = v.pop(), n = k.length, i = 0;
+    if (n) {
+      for (;;) {
+        var c = 2 * i + 1;
+        if (c >= n) break;
+        if (c + 1 < n && k[c + 1] < k[c]) c++;
+        if (k[c] >= key) break;
+        k[i] = k[c]; v[i] = v[c]; i = c;
+      }
+      k[i] = key; v[i] = val;
+    }
+    return top;
+  };
+
+  /* ---------------- loading ---------------- */
+
+  function csr(n, a, b) {
+    var xadj = new Int32Array(n + 1), m = a.length, i;
+    for (i = 0; i < m; i++) { xadj[a[i] + 1]++; xadj[b[i] + 1]++; }
+    for (i = 0; i < n; i++) xadj[i + 1] += xadj[i];
+    var at = xadj.slice(0, n), adj = new Int32Array(2 * m), eid = new Int32Array(2 * m);
+    for (i = 0; i < m; i++) {
+      adj[at[a[i]]] = b[i]; eid[at[a[i]]++] = i;
+      adj[at[b[i]]] = a[i]; eid[at[b[i]]++] = i;
+    }
+    return { xadj: xadj, adj: adj, eid: eid };
+  }
+
+  // Links that make the listed units one connected set: each smaller part is tied to the nearest unit already joined.
+  function missingLinks(ids, xadj, adj, x, y, inside) {
+    var seen = new Uint8Array(x.length), parts = [], i, j;
+    for (i = 0; i < ids.length; i++) {
+      if (seen[ids[i]]) continue;
+      var part = [ids[i]];
+      seen[ids[i]] = 1;
+      for (j = 0; j < part.length; j++) {
+        var u = part[j];
+        for (var e = xadj[u]; e < xadj[u + 1]; e++) {
+          var v = adj[e];
+          if (!seen[v] && inside(v)) { seen[v] = 1; part.push(v); }
+        }
+      }
+      parts.push(part);
+    }
+    if (parts.length < 2) return [];
+    parts.sort(function (p, q) { return q.length - p.length; });
+    var joined = parts[0].slice(), links = [];
+    var rest = parts.slice(1);
+    while (rest.length) {
+      var best = Infinity, from = -1, to = -1, which = 0;
+      for (var r = 0; r < rest.length; r++) {
+        var step = Math.max(1, Math.floor(rest[r].length / 200));
+        var jstep = Math.max(1, Math.floor(joined.length / 3000));
+        for (i = 0; i < rest[r].length; i += step) {
+          var p = rest[r][i];
+          for (j = 0; j < joined.length; j += jstep) {
+            var q = joined[j], d = (x[p] - x[q]) * (x[p] - x[q]) + (y[p] - y[q]) * (y[p] - y[q]);
+            if (d < best) { best = d; from = p; to = q; which = r; }
+          }
+        }
+      }
+      links.push([from, to]);
+      Array.prototype.push.apply(joined, rest[which]);
+      rest.splice(which, 1);
+    }
+    return links;
+  }
+
+  function load(data) {
+    var n = data.n, g = { n: n, states: data.states || [] };
+    var ints = function (a) { return a && a.length === n ? Int32Array.from(a) : null; };
+    var nums = function (a) { return a && a.length === n ? Float64Array.from(a) : null; };
+    g.x = nums(data.x); g.y = nums(data.y); g.pop = nums(data.pop);
+    g.area = data.area ? nums(data.area) : new Float64Array(n).fill(1);
+    g.state = data.state ? ints(data.state) : new Int32Array(n);
+    g.county = ints(data.county); g.place = ints(data.place); g.today = ints(data.today);
+    g.votes_d = nums(data.votes_d); g.votes_r = nums(data.votes_r);
+    g.counties = data.counties || []; g.places = data.places || [];
+    var a = Array.from(data.a), b = Array.from(data.b);
+    var km = data.km ? Array.from(data.km) : a.map(function () { return 1; });
+    var water = data.water ? Array.from(data.water) : null;
+    var ridge = data.ridge ? Array.from(data.ridge) : null;
+    // Social ties: the friendship index where the data has it, else commuting flows between counties.
+    var ties = data.sci || data.flow, sci = null;
+    g.tieSource = data.sci ? 'sci' : data.flow ? 'flow' : null;
+    if (ties) {
+      // null means no data for that pair; it counts as an average tie, so it is neither kept nor cut first.
+      var known = 0, total = 0;
+      for (var t = 0; t < ties.length; t++) if (ties[t] !== null) { known++; total += ties[t]; }
+      sci = Array.from(ties, function (v) { return v === null ? total / known : v; });
+    }
+    var flow = null;
+    if (data.flow) {
+      var fk = 0, ft = 0;
+      data.flow.forEach(function (v) { if (v !== null) { fk++; ft += v; } });
+      flow = Array.from(data.flow, function (v) { return v === null ? ft / fk : v; });
+    }
+    function addLink(u, v) {
+      if (flow) flow.push(0);
+      a.push(u); b.push(v); km.push(0);
+      if (water) water.push(1);
+      if (ridge) ridge.push(0);
+      if (sci) sci.push(0);
+    }
+    // Each state must hang together (for "no piece crosses a state line"), then the whole country.
+    var byState = [], i;
+    for (i = 0; i < n; i++) (byState[g.state[i]] || (byState[g.state[i]] = [])).push(i);
+    var c = csr(n, a, b);
+    byState.forEach(function (ids, s) {
+      if (!ids) return;
+      missingLinks(ids, c.xadj, c.adj, g.x, g.y, function (v) { return g.state[v] === s; })
+        .forEach(function (l) { addLink(l[0], l[1]); });
+    });
+    c = csr(n, a, b);
+    var all = [];
+    for (i = 0; i < n; i++) all.push(i);
+    missingLinks(all, c.xadj, c.adj, g.x, g.y, function () { return true; }).forEach(function (l) { addLink(l[0], l[1]); });
+    c = csr(n, a, b);
+    g.m = a.length; g.a = Int32Array.from(a); g.b = Int32Array.from(b); g.km = Float64Array.from(km);
+    g.water = water && Uint8Array.from(water); g.ridge = ridge && Uint8Array.from(ridge); g.sci = sci && Float64Array.from(sci); g.flow = flow && Float64Array.from(flow);
+    g.xadj = c.xadj; g.adj = c.adj; g.eid = c.eid;
+    g.byState = byState;
+    return g;
+  }
+
+  /* ---------------- statistics ---------------- */
+
+  // Number the pieces as today's districts so that as many people as possible stay. Greedy on the overlap.
+  function matchToday(labels, today, mass, k, n) {
+    var over = new Map(), i;
+    for (i = 0; i < n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      var key = l * 4096 + today[i];
+      over.set(key, (over.get(key) || 0) + mass[i]);
+    }
+    var list = Array.from(over).sort(function (p, q) { return q[1] - p[1] || p[0] - q[0]; });
+    var of = new Int32Array(k).fill(-1), used = new Set(), kept = 0;
+    for (i = 0; i < list.length; i++) {
+      var piece = Math.floor(list[i][0] / 4096), d = list[i][0] % 4096;
+      if (of[piece] >= 0 || used.has(d)) continue;
+      of[piece] = d; used.add(d); kept += list[i][1];
+    }
+    return { of: of, kept: kept };
+  }
+
+  // The same match, exact: the most people any one-to-one numbering can keep (successive shortest paths).
+  function bestKept(labels, today, mass, k, n) {
+    var over = [], i, top = 0;
+    for (i = 0; i < k; i++) over.push(new Map());
+    for (i = 0; i < n; i++) if (labels[i] >= 0) {
+      var m = over[labels[i]];
+      m.set(today[i], (m.get(today[i]) || 0) + mass[i]);
+    }
+    var ids = new Map();
+    var edges = over.map(function (m) {
+      return Array.from(m, function (e) {
+        if (!ids.has(e[0])) ids.set(e[0], ids.size);
+        if (e[1] > top) top = e[1];
+        return [ids.get(e[0]), e[1]];
+      });
+    });
+    // Right nodes: the districts seen, then one "keep nobody" node for each piece. Cost = top - people kept.
+    var D = ids.size, N = D + k, pl = new Float64Array(k), pr = new Float64Array(N), owner = new Int32Array(N).fill(-1);
+    var weight = [];
+    for (i = 0; i < k; i++) { edges[i].push([D + i, 0]); weight.push(new Map(edges[i])); }
+    var dist = new Float64Array(N), from = new Int32Array(N), done = new Uint8Array(N);
+    var match = new Int32Array(k).fill(-1);
+    for (var start = 0; start < k; start++) {
+      var low = Infinity;
+      edges[start].forEach(function (e) { low = Math.min(low, top - e[1] - pr[e[0]]); });
+      pl[start] = low;
+      dist.fill(Infinity); done.fill(0);
+      var heap = new Heap(), seen = [], end = -1, far = 0;
+      var relax = function (u, base) {
+        for (var j = 0; j < edges[u].length; j++) {
+          var v = edges[u][j][0], d = base + Math.max(0, top - edges[u][j][1] - pl[u] - pr[v]);
+          if (!done[v] && d < dist[v]) { dist[v] = d; from[v] = u; heap.push(d, v); }
+        }
+      };
+      relax(start, 0);
+      while (heap.k.length) {
+        var v = heap.pop();
+        if (done[v]) continue;
+        done[v] = 1;
+        if (owner[v] < 0) { end = v; far = dist[v]; break; }
+        seen.push(v); relax(owner[v], dist[v]);
+      }
+      pl[start] += far;
+      for (i = 0; i < seen.length; i++) { pr[seen[i]] -= far - dist[seen[i]]; pl[owner[seen[i]]] += far - dist[seen[i]]; }
+      while (end >= 0) {
+        var u = from[end], next = match[u];
+        owner[end] = u; match[u] = end;
+        end = u === start ? -1 : next;
+      }
+    }
+    var kept = 0;
+    for (i = 0; i < k; i++) kept += weight[i].get(match[i]);
+    return kept;
+  }
+
+  function splitCount(labels, group) {
+    var first = new Map(), split = new Set();
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i], c = group[i];
+      if (l < 0 || c < 0) continue;
+      var f = first.get(c);
+      if (f === undefined) first.set(c, l);
+      else if (f !== l) split.add(c);
+    }
+    return split.size;
+  }
+
+  // Area, and compactness from the moment of inertia (a disc is 1), of every piece.
+  function shapes(g, labels, k) {
+    var A = new Float64Array(k), sx = new Float64Array(k), sy = new Float64Array(k), sr = new Float64Array(k), own = new Float64Array(k);
+    for (var i = 0; i < g.n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      var a = g.area[i];
+      A[l] += a; sx[l] += a * g.x[i]; sy[l] += a * g.y[i];
+      sr[l] += a * (g.x[i] * g.x[i] + g.y[i] * g.y[i]); own[l] += a * a / (2 * Math.PI);
+    }
+    var compact = new Float64Array(k);
+    for (var q = 0; q < k; q++) {
+      if (!(A[q] > 0)) continue;
+      var inertia = sr[q] - (sx[q] * sx[q] + sy[q] * sy[q]) / A[q] + own[q];
+      if (inertia > 0) compact[q] = Math.min(1, A[q] * A[q] / (2 * Math.PI * inertia));
+    }
+    return { area: A, compactness: compact };
+  }
+
+  // Facts about each piece. counties, states (abbreviations) and place are names; the most people come first.
+  function pieceStats(g, labels, k) {
+    var shape = shapes(g, labels, k), out = [], tally = [], i;
+    for (i = 0; i < k; i++) {
+      out.push({
+        people: 0, area: shape.area[i], compactness: shape.compactness[i], counties: [], states: [], place: null,
+        votes_d: g.votes_d ? 0 : null, votes_r: g.votes_r ? 0 : null
+      });
+      tally.push({ county: new Map(), state: new Map(), place: new Map() });
+    }
+    var add = function (map, key, people) { map.set(key, (map.get(key) || 0) + people); };
+    for (i = 0; i < g.n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      var piece = out[l], t = tally[l], people = g.pop[i];
+      piece.people += people;
+      if (g.votes_d) piece.votes_d += g.votes_d[i];
+      if (g.votes_r) piece.votes_r += g.votes_r[i];
+      add(t.state, g.state[i], people);
+      if (g.county) add(t.county, g.county[i], people);
+      if (g.place && g.place[i] >= 0) add(t.place, g.place[i], people);
+    }
+    var ranked = function (map) {
+      return Array.from(map).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; }).map(function (e) { return e[0]; });
+    };
+    var nameOf = function (list, i) {
+      var e = list[i];
+      return e === undefined ? String(i) : Array.isArray(e) ? e[1] : e;
+    };
+    out.forEach(function (piece, q) {
+      piece.counties = ranked(tally[q].county).map(function (c) { return nameOf(g.counties, c); });
+      piece.states = ranked(tally[q].state).map(function (s) { return g.states[s] ? g.states[s][0] : String(s); });
+      var places = ranked(tally[q].place);
+      if (places.length) piece.place = nameOf(g.places, places[0]);
+    });
+    return out;
+  }
+
+  function stats(g, labels, k, opt) {
+    var n = g.n, size = opt && opt.size ? opt.size : 0, i;
+    var people = new Float64Array(k), measure = new Float64Array(k), shape = shapes(g, labels, k);
+    var P = 0, AA = 0;
+    for (i = 0; i < n; i++) if (labels[i] >= 0) { P += g.pop[i]; AA += g.area[i]; }
+    for (i = 0; i < n; i++) {
+      var l = labels[i];
+      if (l < 0) continue;
+      people[l] += g.pop[i];
+      measure[l] += (1 - size) * g.pop[i] + size * g.area[i] * (P / (AA || 1));
+    }
+    var seen = new Uint8Array(n), comps = new Int32Array(k), stack = [];
+    for (i = 0; i < n; i++) {
+      if (labels[i] < 0 || seen[i]) continue;
+      var lab = labels[i];
+      comps[lab]++; seen[i] = 1; stack.push(i);
+      while (stack.length) {
+        var u = stack.pop();
+        for (var e = g.xadj[u]; e < g.xadj[u + 1]; e++) {
+          var v = g.adj[e];
+          if (!seen[v] && labels[v] === lab) { seen[v] = 1; stack.push(v); }
+        }
+      }
+    }
+    var lo = Infinity, hi = 0, dev = 0, ok = true, compact = 0, T = 0;
+    for (i = 0; i < k; i++) T += measure[i];
+    var target = T / k;
+    for (i = 0; i < k; i++) {
+      lo = Math.min(lo, people[i]); hi = Math.max(hi, people[i]);
+      dev = Math.max(dev, target ? Math.abs(measure[i] / target - 1) : 0);
+      if (comps[i] !== 1) ok = false;
+      compact += shape.compactness[i];
+    }
+    var border = 0;
+    for (i = 0; i < g.m; i++) if (labels[g.a[i]] !== labels[g.b[i]] && labels[g.a[i]] >= 0 && labels[g.b[i]] >= 0) border += g.km[i];
+    var crossed = 0, st = new Int32Array(k).fill(-1), mixed = new Uint8Array(k);
+    for (i = 0; i < n; i++) {
+      var q = labels[i];
+      if (q < 0) continue;
+      if (st[q] < 0) st[q] = g.state[i]; else if (st[q] !== g.state[i]) mixed[q] = 1;
+    }
+    for (i = 0; i < k; i++) crossed += mixed[i];
+    var moved = null;
+    if (g.today && P > 0) moved = Math.max(0, 1 - bestKept(labels, g.today, g.pop, k, n) / P);
+    var seatsD = null, seatsR = null;
+    if (g.votes_d && g.votes_r) {
+      var vd = new Float64Array(k), vr = new Float64Array(k);
+      for (i = 0; i < n; i++) if (labels[i] >= 0) { vd[labels[i]] += g.votes_d[i]; vr[labels[i]] += g.votes_r[i]; }
+      seatsD = 0; seatsR = 0;
+      for (i = 0; i < k; i++) { if (vd[i] > vr[i]) seatsD++; else if (vr[i] > vd[i]) seatsR++; }
+    }
+    return {
+      people_min: lo === Infinity ? 0 : lo, people_max: hi, max_dev: dev, pieces_ok: ok,
+      counties_split: g.county ? splitCount(labels, g.county) : 0,
+      cities_split: g.place ? splitCount(labels, g.place) : 0,
+      states_crossed: crossed, border_km: border, compactness: compact / k,
+      moved_share: moved, seats_d: seatsD, seats_r: seatsR, notes: []
+    };
+  }
+
+  /* ---------------- one problem: a set of units cut into k pieces ---------------- */
+
+  // raw = {n, a, b, base, wat, rid, sci, x, y, mass, area, county, state, place, today}
+  function Problem(raw, k, o, rng) {
+    var n = raw.n, i, e;
+    this.n = n; this.k = k; this.o = o; this.rng = rng;
+    this.x = raw.x; this.y = raw.y; this.mass = raw.mass; this.area = raw.area;
+    this.county = raw.county; this.state = raw.state; this.place = raw.place; this.today = raw.today;
+    var c = csr(n, raw.a, raw.b);
+    this.xadj = c.xadj; this.adj = c.adj;
+    var W = o.weights, county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county;
+    this.countyW = county;
+    var ew = new Float64Array(raw.a.length), sum = 0;
+    for (i = 0; i < raw.a.length; i++) {
+      var u = raw.a[i], v = raw.b[i], t = 0;
+      if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
+      if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
+      if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
+      if (W.water && raw.wat && !raw.wat[i]) t += 10 * W.water;
+      if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
+      if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
+      if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
+      if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
+      ew[i] = raw.base[i] * (1 + t);
+      sum += ew[i];
+    }
+    this.meanW = raw.a.length ? sum / raw.a.length : 1;
+    this.w = new Float64Array(c.adj.length);
+    for (e = 0; e < c.adj.length; e++) this.w[e] = ew[c.eid[e]];
+    var total = 0, maxMass = 0;
+    for (i = 0; i < n; i++) { total += raw.mass[i]; if (raw.mass[i] > maxMass) maxMass = raw.mass[i]; }
+    this.total = total; this.target = total / k; this.meanMass = total / n || 1; this.maxMass = maxMass;
+    this.lab = new Int32Array(n);
+    this.pops = new Float64Array(k);
+    this.cnt = new Int32Array(k);
+    this.stamp = new Int32Array(n); this.tick = 0;
+    this.side = new Int32Array(n);
+    // Terms used when a single unit moves: whole groups, today's map, round shape.
+    this.groups = [];
+    var add = function (self, arr, wt) { if (arr && wt > 0) self.groups.push({ of: arr, lambda: 6 * wt * self.meanW, count: new Map() }); };
+    add(this, raw.county, county); add(this, raw.state, W.state); add(this, raw.place, W.city);
+    this.todayOf = null;
+  }
+
+  Problem.prototype.tally = function () {
+    var i, lab = this.lab, pops = this.pops, cnt = this.cnt;
+    pops.fill(0); cnt.fill(0);
+    for (i = 0; i < this.n; i++) { pops[lab[i]] += this.mass[i]; cnt[lab[i]]++; }
+  };
+
+  Problem.prototype.dev = function () {
+    var d = 0;
+    for (var q = 0; q < this.k; q++) d = Math.max(d, Math.abs(this.pops[q] / this.target - 1));
+    return d;
+  };
+
+  // True when piece lab[u] stays connected (and non-empty) without u.
+  Problem.prototype.removable = function (u) {
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, stamp = this.stamp, A = lab[u];
+    if (this.cnt[A] < 2) return false;
+    var need = 0, start = -1, e, mark = ++this.tick * 2;
+    for (e = xadj[u]; e < xadj[u + 1]; e++) {
+      var v = adj[e];
+      if (lab[v] === A && stamp[v] !== mark) { stamp[v] = mark; need++; start = v; }
+    }
+    if (need < 2) return need === 1;
+    var seen = mark + 1, queue = [start];
+    stamp[start] = seen; stamp[u] = seen; need--;
+    for (var h = 0; h < queue.length; h++) {
+      var p = queue[h];
+      for (e = xadj[p]; e < xadj[p + 1]; e++) {
+        var q = adj[e];
+        if (lab[q] !== A || stamp[q] === seen) continue;
+        if (stamp[q] === mark && --need === 0) return true;
+        stamp[q] = seen; queue.push(q);
+      }
+    }
+    return false;
+  };
+
+  Problem.prototype.move = function (u, B) {
+    var A = this.lab[u], m = this.mass[u];
+    this.pops[A] -= m; this.pops[B] += m; this.cnt[A]--; this.cnt[B]++;
+    for (var i = 0; i < this.groups.length; i++) {
+      var G = this.groups[i], g = G.of[u];
+      if (g < 0) continue;
+      G.count.set(g * 1024 + A, G.count.get(g * 1024 + A) - 1);
+      G.count.set(g * 1024 + B, (G.count.get(g * 1024 + B) || 0) + 1);
+    }
+    this.lab[u] = B;
+  };
+
+  // Keep the largest part of every piece, give the other parts to a neighbouring piece, then fill empty pieces.
+  Problem.prototype.repair = function () {
+    var n = this.n, k = this.k, lab = this.lab, xadj = this.xadj, adj = this.adj, mass = this.mass, i, e;
+    var comp = new Int32Array(n).fill(-1), comps = [];
+    for (i = 0; i < n; i++) {
+      if (comp[i] >= 0) continue;
+      var c = comps.length, list = [i], m = 0;
+      comp[i] = c;
+      for (var h = 0; h < list.length; h++) {
+        var u = list[h];
+        m += mass[u];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) {
+          var v = adj[e];
+          if (comp[v] < 0 && lab[v] === lab[u]) { comp[v] = c; list.push(v); }
+        }
+      }
+      comps.push({ units: list, mass: m, label: lab[i] });
+    }
+    var main = new Array(k);
+    comps.forEach(function (p) {
+      var q = main[p.label];
+      if (!q || p.mass > q.mass || (p.mass === q.mass && p.units.length > q.units.length)) main[p.label] = p;
+    });
+    var fixed = new Uint8Array(n), pops = new Float64Array(k);
+    main.forEach(function (p) { if (p) { p.units.forEach(function (u) { fixed[u] = 1; }); pops[p.label] = p.mass; } });
+    var todo = comps.filter(function (p) { return main[p.label] !== p; });
+    while (todo.length) {
+      var next = [];
+      for (i = 0; i < todo.length; i++) {
+        var part = todo[i], best = -1;
+        for (var j = 0; j < part.units.length; j++) {
+          var s = part.units[j];
+          for (e = xadj[s]; e < xadj[s + 1]; e++) {
+            var t = adj[e];
+            if (fixed[t] && (best < 0 || pops[lab[t]] < pops[best])) best = lab[t];
+          }
+        }
+        if (best < 0) { next.push(part); continue; }
+        part.units.forEach(function (u) { lab[u] = best; fixed[u] = 1; });
+        pops[best] += part.mass;
+      }
+      if (next.length === todo.length) throw new Error('graph is not connected');
+      todo = next;
+    }
+    this.fillEmpty();
+    this.tally();
+  };
+
+  // Every empty label takes a branch of a spanning tree of the biggest piece that has two or more units.
+  Problem.prototype.fillEmpty = function () {
+    var k = this.k, lab = this.lab, xadj = this.xadj, adj = this.adj, mass = this.mass, n = this.n, i, e;
+    var members = [];
+    for (i = 0; i < k; i++) members.push([]);
+    for (i = 0; i < n; i++) members[lab[i]].push(i);
+    var pops = members.map(function (l) { return l.reduce(function (s, u) { return s + mass[u]; }, 0); });
+    var heap = new Heap();
+    for (i = 0; i < k; i++) if (members[i].length > 1) heap.push(-pops[i] - 1e-9 * members[i].length, i);
+    for (var empty = 0; empty < k; empty++) {
+      if (members[empty].length) continue;
+      var A = heap.pop(), list = members[A], order = [list[0]], parent = new Map([[list[0], -1]]);
+      for (var h = 0; h < order.length; h++) {
+        var u = order[h];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) {
+          var v = adj[e];
+          if (lab[v] === A && !parent.has(v)) { parent.set(v, u); order.push(v); }
+        }
+      }
+      var sub = new Map(), size = new Map();
+      for (i = order.length - 1; i >= 0; i--) {
+        u = order[i];
+        sub.set(u, (sub.get(u) || 0) + mass[u]); size.set(u, (size.get(u) || 0) + 1);
+        var p = parent.get(u);
+        if (p >= 0) { sub.set(p, (sub.get(p) || 0) + sub.get(u)); size.set(p, (size.get(p) || 0) + size.get(u)); }
+      }
+      var want = Math.min(this.target, pops[A] / 2), best = -1, bd = Infinity;
+      for (i = 1; i < order.length; i++) {
+        var d = Math.abs(sub.get(order[i]) - want) + 1e-9 * Math.abs(size.get(order[i]) - order.length / 2);
+        if (d < bd) { bd = d; best = order[i]; }
+      }
+      var take = new Set([best]);
+      for (i = 0; i < order.length; i++) if (take.has(parent.get(order[i]))) take.add(order[i]);
+      take.forEach(function (u) { lab[u] = empty; });
+      members[empty] = order.filter(function (u) { return take.has(u); });
+      members[A] = order.filter(function (u) { return !take.has(u); });
+      pops[empty] = sub.get(best); pops[A] -= sub.get(best);
+      if (members[A].length > 1) heap.push(-pops[A], A);
+      if (members[empty].length > 1) heap.push(-pops[empty], empty);
+    }
+  };
+
+  // Gain of moving u from its piece to piece B: less weighted border, fewer split groups, nearer today's map, rounder.
+  Problem.prototype.gain = function (u, B) {
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, A = lab[u], g = 0, i;
+    for (var e = xadj[u]; e < xadj[u + 1]; e++) {
+      var l = lab[adj[e]];
+      if (l === B) g += w[e]; else if (l === A) g -= w[e];
+    }
+    for (i = 0; i < this.groups.length; i++) {
+      var G = this.groups[i], c = G.of[u];
+      if (c < 0) continue;
+      if (G.count.get(c * 1024 + A) === 1) g += G.lambda;
+      if (!G.count.get(c * 1024 + B)) g -= G.lambda;
+    }
+    if (this.todayOf) {
+      var t = this.today[u], lambda = 12 * this.o.weights.today * this.meanW * Math.min(3, this.mass[u] / this.meanMass);
+      if (t === this.todayOf[B]) g += lambda;
+      if (t === this.todayOf[A]) g -= lambda;
+    }
+    if (this.cx) {
+      var dx = this.x[u] - this.cx[A], dy = this.y[u] - this.cy[A], ex = this.x[u] - this.cx[B], ey = this.y[u] - this.cy[B];
+      var scale = Math.sqrt(this.rad2[A] * this.rad2[B]) || 1;
+      g += 12 * this.o.weights.compact * this.meanW * (dx * dx + dy * dy - ex * ex - ey * ey) / scale;
+    }
+    return g;
+  };
+
+  Problem.prototype.prepare = function () {
+    var i, lab = this.lab;
+    for (i = 0; i < this.groups.length; i++) {
+      var G = this.groups[i];
+      G.count.clear();
+      for (var u = 0; u < this.n; u++) {
+        var key = G.of[u] * 1024 + lab[u];
+        G.count.set(key, (G.count.get(key) || 0) + 1);
+      }
+    }
+    if (this.o.weights.today && this.today) this.todayOf = matchToday(lab, this.today, this.mass, this.k, this.n).of;
+    if (this.o.weights.compact) {
+      var k = this.k, cx = new Float64Array(k), cy = new Float64Array(k), A = new Float64Array(k), r = new Float64Array(k);
+      for (i = 0; i < this.n; i++) { var l = lab[i], a = this.area[i]; A[l] += a; cx[l] += a * this.x[i]; cy[l] += a * this.y[i]; }
+      for (i = 0; i < k; i++) { cx[i] /= A[i] || 1; cy[i] /= A[i] || 1; }
+      for (i = 0; i < this.n; i++) {
+        var q = lab[i], dx = this.x[i] - cx[q], dy = this.y[i] - cy[q];
+        r[q] += this.area[i] * (dx * dx + dy * dy);
+      }
+      for (i = 0; i < k; i++) r[i] = r[i] / (A[i] || 1) + 1e-9;
+      this.cx = cx; this.cy = cy; this.rad2 = r;
+    }
+  };
+
+  // One pass of single-unit moves that lower the cost and keep people within tolerance.
+  Problem.prototype.refinePass = function () {
+    var n = this.n, lab = this.lab, xadj = this.xadj, adj = this.adj, mass = this.mass, pops = this.pops;
+    var t = this.target, lo = t * (1 - this.o.tolerance), hi = t * (1 + this.o.tolerance), moves = 0;
+    this.prepare();
+    var start = Math.floor(this.rng() * n);
+    for (var j = 0; j < n; j++) {
+      var u = (start + j) % n, A = lab[u], best = -1, bg = 1e-9, tried = [];
+      for (var e = xadj[u]; e < xadj[u + 1]; e++) {
+        var B = lab[adj[e]];
+        if (B === A || tried.indexOf(B) >= 0) continue;
+        tried.push(B);
+        var pa = pops[A] - mass[u], pb = pops[B] + mass[u];
+        var fine = pa >= lo && pb <= hi;
+        var better = Math.abs(pa - t) + Math.abs(pb - t) < Math.abs(pops[A] - t) + Math.abs(pops[B] - t);
+        if (!fine && !better) continue;
+        var g = this.gain(u, B);
+        if (g > bg) { bg = g; best = B; }
+      }
+      if (best >= 0 && this.removable(u)) { this.move(u, best); moves++; }
+    }
+    return moves;
+  };
+
+  // Send people along the flow that would even out the pieces, one border unit at a time.
+  Problem.prototype.flowPass = function () {
+    var k = this.k, n = this.n, lab = this.lab, xadj = this.xadj, adj = this.adj, mass = this.mass, pops = this.pops;
+    var t = this.target, i, e, q, it;
+    var near = [];
+    for (i = 0; i < k; i++) near.push(new Set());
+    var border = [];
+    for (i = 0; i < n; i++) {
+      var out = false;
+      for (e = xadj[i]; e < xadj[i + 1]; e++) if (lab[adj[e]] !== lab[i]) { near[lab[i]].add(lab[adj[e]]); out = true; }
+      if (out) border.push(i);
+    }
+    // Conjugate gradients on the Laplacian of the piece graph.
+    var phi = new Float64Array(k), r = new Float64Array(k), p = new Float64Array(k), Ap = new Float64Array(k), rr = 0;
+    for (q = 0; q < k; q++) { r[q] = pops[q] - t; p[q] = r[q]; rr += r[q] * r[q]; }
+    var list = near.map(function (s) { return Int32Array.from(s); });
+    for (it = 0; it < 120 && rr > 1e-6 * t * t; it++) {
+      var pAp = 0;
+      for (q = 0; q < k; q++) {
+        var s = 0, l = list[q];
+        for (i = 0; i < l.length; i++) s += p[q] - p[l[i]];
+        Ap[q] = s; pAp += p[q] * s;
+      }
+      if (pAp <= 0) break;
+      var alpha = rr / pAp, next = 0;
+      for (q = 0; q < k; q++) { phi[q] += alpha * p[q]; r[q] -= alpha * Ap[q]; next += r[q] * r[q]; }
+      for (q = 0; q < k; q++) p[q] = r[q] + next / rr * p[q];
+      rr = next;
+    }
+    var flow = new Map(), moves = 0;
+    for (q = 0; q < k; q++) list[q].forEach(function (B) { if (phi[q] > phi[B]) flow.set(q * 1024 + B, phi[q] - phi[B]); });
+    this.prepare();
+    var cand = [];
+    for (i = 0; i < border.length; i++) {
+      var u = border[i], A = lab[u];
+      for (e = xadj[u]; e < xadj[u + 1]; e++) {
+        var B = lab[adj[e]];
+        if (B !== A && flow.has(A * 1024 + B)) cand.push({ u: u, B: B, g: this.gain(u, B) });
+      }
+    }
+    cand.sort(function (a, b) { return b.g - a.g || a.u - b.u; });
+    var sweep = this.rng;
+    for (var h = 0; h < cand.length; h++) {
+      var c = cand[h], from = lab[c.u], key = from * 1024 + c.B, f = flow.get(key);
+      if (f === undefined || from === c.B) continue;
+      var m = mass[c.u];
+      // A unit bigger than the remaining flow still moves sometimes, in proportion.
+      if (m > 2 * f && sweep() * m > f) continue;
+      var touches = false;
+      for (e = xadj[c.u]; e < xadj[c.u + 1]; e++) if (lab[adj[e]] === c.B) { touches = true; break; }
+      if (!touches || !this.removable(c.u)) continue;
+      this.move(c.u, c.B); flow.set(key, f - m); moves++;
+      // The frontier advances: neighbours left in the old piece become candidates.
+      if (f - m > 0) for (e = xadj[c.u]; e < xadj[c.u + 1]; e++) {
+        var v = adj[e];
+        if (lab[v] === from) cand.push({ u: v, B: c.B, g: 0 });
+      }
+    }
+    return moves;
+  };
+
+  // Join the two pieces on the edge (s, t) and cut them again along a random spanning tree.
+  // mode 'balance' takes the most even cut; mode 'cost' takes a cut within tolerance with less border.
+  Problem.prototype.recom = function (s, t, mode, temperature) {
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, mass = this.mass, rng = this.rng;
+    var A = lab[s], B = lab[t], side = this.side, stamp = this.stamp, mark = ++this.tick * 2, i, e;
+    var order = [], parent = [], heap = new Heap(), up = [];
+    heap.push(0, [s, -1]);
+    while (heap.k.length) {
+      var item = heap.pop(), u = item[0];
+      if (stamp[u] === mark) continue;
+      stamp[u] = mark; side[u] = order.length; order.push(u); parent.push(item[1]);
+      for (e = xadj[u]; e < xadj[u + 1]; e++) {
+        var v = adj[e];
+        if (stamp[v] !== mark && (lab[v] === A || lab[v] === B)) heap.push(rng() / w[e], [v, side[u]]);
+      }
+    }
+    var N = order.length, sub = new Float64Array(N);
+    for (i = N - 1; i >= 0; i--) { sub[i] += mass[order[i]]; if (parent[i] >= 0) sub[parent[i]] += sub[i]; }
+    var T = sub[0], target = this.target, tol = this.o.tolerance;
+    var cost = function (m) { return (m - target) * (m - target) + (T - m - target) * (T - m - target); };
+    var cuts = [], bestEven = -1, be = Infinity;
+    for (i = 1; i < N; i++) {
+      var c = cost(sub[i]);
+      if (c < be) { be = c; bestEven = i; }
+      if (Math.abs(sub[i] / target - 1) <= tol && Math.abs((T - sub[i]) / target - 1) <= tol) cuts.push(i);
+    }
+    if (bestEven < 0) return false;
+    var inSub = new Uint8Array(N);
+    var fill = function (c) {
+      inSub.fill(0); inSub[c] = 1;
+      for (var j = c + 1; j < N; j++) if (inSub[parent[j]]) inSub[j] = 1;
+    };
+    var cutWeight = function () {
+      var sum = 0;
+      for (var j = 0; j < N; j++) {
+        var u = order[j];
+        for (var e = xadj[u]; e < xadj[u + 1]; e++) {
+          var v = adj[e];
+          if (stamp[v] === mark && inSub[side[v]] !== inSub[j]) sum += w[e];
+        }
+      }
+      return sum / 2;
+    };
+    var pick = bestEven;
+    if (mode === 'shake') {
+      // Any of the few most even cuts, better or not.
+      var some = cuts.length ? cuts : [bestEven];
+      if (!cuts.length) for (i = 1; i < N; i++) if (i !== bestEven && cost(sub[i]) < 4 * be + tol * tol * target * target) some.push(i);
+      pick = some[Math.floor(rng() * some.length)];
+    } else if (mode === 'balance') {
+      var now = (this.pops[A] - target) * (this.pops[A] - target) + (this.pops[B] - target) * (this.pops[B] - target);
+      if (cuts.length) {
+        var bw = Infinity;
+        for (i = 0; i < Math.min(6, cuts.length); i++) {
+          var k = cuts[Math.floor(rng() * cuts.length)];
+          fill(k);
+          var cw = cutWeight();
+          if (cw < bw) { bw = cw; pick = k; }
+        }
+      }
+      if (cost(sub[pick]) >= now * (1 - 1e-9)) return false;
+    } else {
+      if (!cuts.length) return false;
+      var before = 0;
+      for (i = 0; i < N; i++) {
+        u = order[i];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) if (stamp[adj[e]] === mark && lab[adj[e]] !== lab[u]) before += w[e];
+      }
+      before /= 2;
+      var low = Infinity;
+      for (i = 0; i < Math.min(10, cuts.length); i++) {
+        var j = cuts[Math.floor(rng() * cuts.length)];
+        fill(j);
+        var x = cutWeight();
+        if (x < low) { low = x; pick = j; }
+      }
+      if (low >= before + temperature) return false;
+    }
+    fill(pick);
+    var keepA = 0, keepB = 0;
+    for (i = 0; i < N; i++) {
+      var m = mass[order[i]] + 1e-9;
+      if (lab[order[i]] === A) keepA += inSub[i] ? m : -m; else keepB += inSub[i] ? m : -m;
+    }
+    var inner = keepA - keepB >= 0 ? A : B, outer = inner === A ? B : A;
+    var pa = 0, ca = 0;
+    for (i = 0; i < N; i++) {
+      lab[order[i]] = inSub[i] ? inner : outer;
+      if (inSub[i]) { pa += mass[order[i]]; ca++; }
+    }
+    this.pops[inner] = pa; this.pops[outer] = T - pa;
+    this.cnt[inner] = ca; this.cnt[outer] = N - ca;
+    return true;
+  };
+
+  Problem.prototype.cutEdges = function () {
+    var out = [], lab = this.lab;
+    for (var u = 0; u < this.n; u++) for (var e = this.xadj[u]; e < this.xadj[u + 1]; e++) {
+      var v = this.adj[e];
+      if (v > u && lab[v] !== lab[u]) out.push(u, v);
+    }
+    return out;
+  };
+
+  // For each piece still outside tolerance: pass one unit per step along a chain of pieces to one with room.
+  Problem.prototype.chainPass = function () {
+    var k = this.k, n = this.n, lab = this.lab, xadj = this.xadj, adj = this.adj, mass = this.mass, pops = this.pops;
+    var t = this.target, slack = t * this.o.tolerance, i, e, q;
+    var border = [];
+    for (i = 0; i < k; i++) border.push(new Map());
+    var note = function (u) {
+      var A = lab[u];
+      for (var e = xadj[u]; e < xadj[u + 1]; e++) {
+        var B = lab[adj[e]];
+        if (B === A) continue;
+        var set = border[A].get(B);
+        if (!set) border[A].set(B, set = new Set());
+        set.add(u);
+      }
+    };
+    for (i = 0; i < n; i++) note(i);
+    var over = function (p) { return Math.max(0, Math.abs(p - t) - slack); };
+    var bad = [];
+    for (q = 0; q < k; q++) if (over(pops[q]) > 0) bad.push(q);
+    bad.sort(function (a, b) { return over(pops[b]) - over(pops[a]) || a - b; });
+    var changed = 0;
+    for (var b = 0; b < bad.length; b++) {
+      var start = bad[b];
+      for (var again = 0; again < 12 && over(pops[start]) > 0; again++) {
+        var heavy = pops[start] > t, prev = new Map([[start, -1]]), queue = [start], end = -1;
+        for (var h = 0; h < queue.length && end < 0; h++) {
+          border[queue[h]].forEach(function (set, B) {
+            if (end >= 0 || prev.has(B)) return;
+            prev.set(B, queue[h]); queue.push(B);
+            if (heavy ? pops[B] < t - slack * 0.3 : pops[B] > t + slack * 0.3) end = B;
+          });
+        }
+        if (end < 0) break;
+        var path = [end];
+        while (prev.get(path[0]) >= 0) path.unshift(prev.get(path[0]));
+        if (!heavy) path.reverse();                       // people always flow from path[0] to the last
+        var want = Math.min(Math.abs(pops[start] - t), Math.abs(pops[end] - t)), undo = [];
+        var before = 0;
+        for (i = 0; i < path.length; i++) before += over(pops[path[i]]);
+        for (i = 0; i + 1 < path.length; i++) {
+          var A = path[i], B = path[i + 1], set = border[A].get(B), best = -1, bs = Infinity, list = [];
+          if (set) set.forEach(function (u) { list.push(u); });
+          for (var j = 0; j < list.length; j++) {
+            var u = list[j], touches = false;
+            if (lab[u] !== A) continue;
+            for (e = xadj[u]; e < xadj[u + 1]; e++) if (lab[adj[e]] === B) { touches = true; break; }
+            if (!touches) continue;
+            var score = Math.abs(mass[u] - want);
+            if (score < bs && this.removable(u)) { bs = score; best = u; }
+          }
+          if (best < 0) break;
+          this.move(best, B); undo.push([best, A]); note(best);
+          for (e = xadj[best]; e < xadj[best + 1]; e++) note(adj[e]);
+          want = mass[best];
+        }
+        var after = 0;
+        for (i = 0; i < path.length; i++) after += over(pops[path[i]]);
+        if (after >= before - 1e-9) {
+          // Undo in reverse order keeps every piece connected.
+          for (i = undo.length - 1; i >= 0; i--) {
+            this.move(undo[i][0], undo[i][1]); note(undo[i][0]);
+            for (e = xadj[undo[i][0]]; e < xadj[undo[i][0] + 1]; e++) note(adj[e]);
+          }
+          break;
+        }
+        changed++;
+      }
+    }
+    return changed;
+  };
+
+  // For a piece that stays uneven: cut it and its neighbours again at random, many times, and keep the best try.
+  Problem.prototype.shakePass = function () {
+    var k = this.k, n = this.n, lab = this.lab, xadj = this.xadj, adj = this.adj, pops = this.pops, rng = this.rng;
+    var t = this.target, slack = t * this.o.tolerance, i, e, q, changed = 0;
+    var bad = [];
+    for (q = 0; q < k; q++) if (Math.abs(pops[q] - t) > slack) bad.push(q);
+    if (!bad.length || bad.length > 40) return 0;
+    for (var b = 0; b < bad.length; b++) {
+      var start = bad[b];
+      if (Math.abs(pops[start] - t) <= slack) continue;
+      var near = new Set([start]);
+      for (var ring = 0; ring < 2; ring++) {
+        var was = new Set(near);
+        for (i = 0; i < n; i++) if (was.has(lab[i])) for (e = xadj[i]; e < xadj[i + 1]; e++) near.add(lab[adj[e]]);
+      }
+      var units = [], pieces = Array.from(near);
+      for (i = 0; i < n; i++) if (near.has(lab[i])) units.push(i);
+      var score = function () {
+        var sum = 0;
+        for (var j = 0; j < pieces.length; j++) {
+          var over = Math.max(0, Math.abs(pops[pieces[j]] - t) - slack) / t;
+          sum += over + 10 * over * over;
+        }
+        return sum;
+      };
+      var best = score(), first = best, keep = units.map(function (u) { return lab[u]; });
+      for (var step = 0; step < 250 && best > 0; step++) {
+        var u = units[Math.floor(rng() * units.length)];
+        // Prefer the uneven pieces.
+        if (Math.abs(pops[lab[u]] - t) <= slack && rng() < 0.6) continue;
+        var other = [];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) if (lab[adj[e]] !== lab[u] && near.has(lab[adj[e]])) other.push(adj[e]);
+        if (!other.length) continue;
+        if (!this.recom(u, other[Math.floor(rng() * other.length)], 'shake', 0)) continue;
+        var now = score();
+        if (now < best - 1e-12) { best = now; keep = units.map(function (v) { return lab[v]; }); }
+        else if (now > best + 1) units.forEach(function (v, j) { lab[v] = keep[j]; }), this.tally();
+      }
+      units.forEach(function (v, j) { lab[v] = keep[j]; });
+      this.tally();
+      if (best < first - 1e-12) changed++;
+    }
+    return changed;
+  };
+
+  // Bring every piece within tolerance, as far as the unit sizes allow. A tolerance under 2% is tried after 2% and
+  // kept only if it ends closer, so asking for less never gives a more uneven map.
+  Problem.prototype.balance = function* (tries) {
+    var asked = this.o, loose = Math.max(asked.tolerance, 0.02);
+    var rounds = asked.tolerance < loose ? [loose, asked.tolerance] : [loose];
+    for (var r = 0; r < rounds.length; r++) {
+      this.o = Object.assign({}, asked, { tolerance: rounds[r] });
+      // A piece the first try leaves uneven often comes right on another, while each try still helps.
+      for (var again = 0; again < (r ? 1 : tries); again++) {
+        var was = this.dev(), keep = this.lab.slice();
+        yield* this.balanceOnce();
+        this.tally();
+        if (this.dev() > was) { this.lab.set(keep); this.tally(); this.prepare(); break; }
+        if (this.dev() <= rounds[r] || this.dev() > was * 0.9) break;
+      }
+    }
+    this.o = asked;
+  };
+
+  Problem.prototype.balanceOnce = function* () {
+    var tol = this.o.tolerance, best = this.dev(), stall = 0, i;
+    if (this.k < 2) return;
+    for (var pass = 0; pass < 60 && this.dev() > tol; pass++) {
+      var moves = this.flowPass();
+      if (pass % 4 === 3) yield;
+      var d = this.dev();
+      if (d < best * 0.98) { best = d; stall = 0; } else stall++;
+      if (!moves || stall >= 6) break;
+    }
+    // Recut the pairs that are still uneven.
+    var idle = 0;
+    for (var round = 0; round < 80 && this.dev() > tol && idle < 6; round++) {
+      var edges = this.cutEdges(), pops = this.pops, t = this.target, pairs = [], seen = new Set(), lab = this.lab;
+      for (i = 0; i < edges.length; i += 2) {
+        var A = lab[edges[i]], B = lab[edges[i + 1]], key = A < B ? A * 1024 + B : B * 1024 + A;
+        if (seen.has(key)) continue;
+        var worst = Math.max(Math.abs(pops[A] / t - 1), Math.abs(pops[B] / t - 1));
+        if (worst <= tol) continue;
+        seen.add(key);
+        pairs.push({ u: edges[i], v: edges[i + 1], gap: Math.abs(pops[A] - pops[B]) + this.rng() * t * 0.01 });
+      }
+      pairs.sort(function (a, b) { return b.gap - a.gap; });
+      var done = 0, used = 0, limit = Math.max(20, Math.ceil(2e5 / (2 * this.n / this.k)));
+      for (i = 0; i < pairs.length && used < limit; i++) {
+        var p = pairs[i];
+        if (lab[p.u] === lab[p.v]) continue;
+        used++;
+        if (this.recom(p.u, p.v, 'balance', 0)) done++;
+      }
+      idle = done ? 0 : idle + 1;
+      if (round % 6 === 5 && this.dev() > tol) this.flowPass();
+      yield;
+    }
+    // Last resort for the few pieces still uneven.
+    this.prepare();
+    for (var c = 0; c < 16 && this.dev() > tol; c++) {
+      var n1 = this.chainPass();
+      yield;
+      if (!n1) {
+        n1 = this.shakePass();
+        yield;
+        if (!n1) break;
+      }
+    }
+  };
+
+  /* ---------------- seeds: the algorithms ---------------- */
+
+  // Coordinates pulled towards the centre of each group a weight asks to keep whole.
+  Problem.prototype.warped = function () {
+    var n = this.n, x = Float64Array.from(this.x), y = Float64Array.from(this.y), W = this.o.weights, mass = this.mass;
+    var pull = function (of, s) {
+      if (!of || !s) return;
+      var sum = new Map(), i;
+      for (i = 0; i < n; i++) {
+        if (of[i] < 0) continue;
+        var c = sum.get(of[i]);
+        if (!c) sum.set(of[i], c = [0, 0, 0]);
+        var m = mass[i] + 1e-6;
+        c[0] += m * x[i]; c[1] += m * y[i]; c[2] += m;
+      }
+      for (i = 0; i < n; i++) {
+        if (of[i] < 0) continue;
+        c = sum.get(of[i]);
+        x[i] += 0.95 * s * (c[0] / c[2] - x[i]); y[i] += 0.95 * s * (c[1] / c[2] - y[i]);
+      }
+    };
+    pull(this.place, W.city);
+    pull(this.county, this.countyW);
+    pull(this.state, W.state);
+    pull(this.today, W.today);
+    return { x: x, y: y };
+  };
+
+  // Split the units in two again and again. Each half grows as one connected piece in the order of the projection.
+  Problem.prototype.bisect = function (angles) {
+    var self = this, lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, mass = this.mass, rng = this.rng;
+    var pos = this.warped(), X = pos.x, Y = pos.y, inSet = this.stamp, side = this.side;
+    function grow(units, k, want, cos, sin) {
+      var tag = ++self.tick * 2, i, e;
+      for (i = 0; i < units.length; i++) { inSet[units[i]] = tag; side[units[i]] = 0; }
+      var key = function (u) { return X[u] * cos + Y[u] * sin + 1e-7 * (self.x[u] * cos + self.y[u] * sin); };
+      var first = units[0], low = Infinity;
+      for (i = 0; i < units.length; i++) { var v = key(units[i]); if (v < low) { low = v; first = units[i]; } }
+      var heap = new Heap(), got = 0, count = 0, n1 = Math.ceil(k / 2);
+      heap.push(low, first);
+      while (heap.k.length) {
+        var u = heap.pop();
+        if (side[u] === 1) continue;
+        if (count >= n1 && (got + mass[u] / 2 > want || units.length - count <= k - n1)) break;
+        side[u] = 1; got += mass[u]; count++;
+        for (e = xadj[u]; e < xadj[u + 1]; e++) {
+          var q = adj[e];
+          if (inSet[q] === tag && side[q] === 0) heap.push(key(q), q);
+        }
+      }
+      // The rest may have broken apart; keep its biggest part and hand the others to the first half.
+      var parts = [];
+      for (i = 0; i < units.length; i++) {
+        var s = units[i];
+        if (side[s] !== 0) continue;
+        var part = [s], m = 0;
+        side[s] = 2;
+        for (var h = 0; h < part.length; h++) {
+          var p = part[h];
+          m += mass[p];
+          for (e = xadj[p]; e < xadj[p + 1]; e++) {
+            var r = adj[e];
+            if (inSet[r] === tag && side[r] === 0) { side[r] = 2; part.push(r); }
+          }
+        }
+        parts.push({ units: part, mass: m });
+      }
+      parts.sort(function (a, b) { return b.mass - a.mass || b.units.length - a.units.length; });
+      for (i = 1; i < parts.length; i++) parts[i].units.forEach(function (u) { side[u] = 1; });
+      var cut = 0;
+      var one = [], two = [], a = 0, b = 0;
+      for (i = 0; i < units.length; i++) {
+        var z = units[i];
+        if (side[z] === 1) {
+          one.push(z); a += mass[z];
+          for (e = xadj[z]; e < xadj[z + 1]; e++) if (inSet[adj[e]] === tag && side[adj[e]] === 2) cut += w[e];
+        } else { two.push(z); b += mass[z]; }
+      }
+      return { one: one, two: two, a: a, b: b, cut: cut };
+    }
+    function rec(units, k, base) {
+      if (k === 1) { units.forEach(function (u) { lab[u] = base; }); return; }
+      var total = 0, i, mx = 0, my = 0;
+      for (i = 0; i < units.length; i++) { total += mass[units[i]]; mx += X[units[i]]; my += Y[units[i]]; }
+      mx /= units.length; my /= units.length;
+      var sxx = 0, syy = 0, sxy = 0;
+      for (i = 0; i < units.length; i++) {
+        var dx = X[units[i]] - mx, dy = Y[units[i]] - my;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+      }
+      var want = total * Math.ceil(k / 2) / k, list = [], best = null, score = Infinity;
+      if (angles === 'axis') list = [sxx >= syy ? 0 : Math.PI / 2];
+      else {
+        var main = 0.5 * Math.atan2(2 * sxy, sxx - syy), turn = rng() * 0.5 - 0.25;
+        list = [main, main + turn + 0.5, main + turn - 0.5, main + turn + 1.1, main + turn - 1.1];
+      }
+      for (i = 0; i < list.length; i++) {
+        var got = grow(units, k, want, Math.cos(list[i]), Math.sin(list[i]));
+        var sc = got.cut * (1 + 20 * Math.abs(got.a - want) / (total / k || 1));
+        if (sc < score && got.one.length && got.two.length) { score = sc; best = got; }
+      }
+      if (!best) { units.forEach(function (u, j) { lab[u] = base + j % k; }); return; }
+      var n1 = Math.ceil(k / 2);
+      // Never give a half more pieces than it has units.
+      n1 = Math.min(n1, best.one.length);
+      if (k - n1 > best.two.length) n1 = k - best.two.length;
+      rec(best.one, n1, base);
+      rec(best.two, k - n1, base + n1);
+    }
+    var all = [];
+    for (var i = 0; i < this.n; i++) all.push(i);
+    rec(all, this.k, 0);
+  };
+
+  // Units in the order of a Hilbert curve over the plane: the leaves of a square mesh, walked end to end.
+  function hilbertOrder(x, y, n) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, i;
+    for (i = 0; i < n; i++) { x0 = Math.min(x0, x[i]); x1 = Math.max(x1, x[i]); y0 = Math.min(y0, y[i]); y1 = Math.max(y1, y[i]); }
+    var span = Math.max(x1 - x0, y1 - y0) || 1, key = new Float64Array(n), order = [];
+    for (i = 0; i < n; i++) {
+      var px = Math.floor((x[i] - x0) / span * 4095), py = Math.floor((y[i] - y0) / span * 4095), d = 0;
+      for (var s = 2048; s > 0; s >>= 1) {
+        var rx = (px & s) > 0 ? 1 : 0, ry = (py & s) > 0 ? 1 : 0;
+        d += s * s * ((3 * rx) ^ ry);
+        if (!ry) {
+          if (rx) { px = s - 1 - px; py = s - 1 - py; }
+          var t = px; px = py; py = t;
+        }
+      }
+      key[i] = d; order.push(i);
+    }
+    order.sort(function (a, b) { return key[a] - key[b] || a - b; });
+    return order;
+  }
+
+  Problem.prototype.mesh = function () {
+    var pos = this.warped(), order = hilbertOrder(pos.x, pos.y, this.n), done = 0;
+    for (var i = 0; i < order.length; i++) {
+      var u = order[i];
+      this.lab[u] = Math.min(this.k - 1, Math.floor((done + this.mass[u] / 2) / this.target));
+      done += this.mass[u];
+    }
+  };
+
+  // Power diagram: each unit goes to the centre with the least squared distance minus that centre's weight.
+  Problem.prototype.power = function* () {
+    var n = this.n, k = this.k, mass = this.mass, rng = this.rng, i, j, it;
+    var pos = this.warped(), X = pos.x, Y = pos.y;
+    var order = hilbertOrder(X, Y, n), cx = new Float64Array(k), cy = new Float64Array(k), done = 0, c = 0, off = rng();
+    for (i = 0; i < n && c < k; i++) {
+      done += mass[order[i]];
+      while (c < k && done >= (c + off) * this.target) { cx[c] = X[order[i]]; cy[c] = Y[order[i]]; c++; }
+    }
+    for (; c < k; c++) { var r = Math.floor(rng() * n); cx[c] = X[r]; cy[c] = Y[r]; }
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (i = 0; i < n; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
+    var side = Math.max(1, Math.round(Math.sqrt(k / 2))), cw = (x1 - x0) / side || 1, ch = (y1 - y0) / side || 1;
+    var cellX = function (v) { return Math.max(0, Math.min(side - 1, Math.floor((v - x0) / cw))); };
+    var cellY = function (v) { return Math.max(0, Math.min(side - 1, Math.floor((v - y0) / ch))); };
+    var K = Math.min(k, 12), cand = new Int32Array(n * K), dist = new Float64Array(n * K);
+    var wt = new Float64Array(k), scale = new Float64Array(k), got = new Float64Array(k), lab = this.lab;
+    function nearest() {
+      var cells = new Map(), a, b;
+      for (var q = 0; q < k; q++) {
+        var key = cellY(cy[q]) * side + cellX(cx[q]);
+        var list = cells.get(key);
+        if (!list) cells.set(key, list = []);
+        list.push(q);
+      }
+      var bd = new Float64Array(K), bi = new Int32Array(K);
+      for (var u = 0; u < n; u++) {
+        var gx = cellX(X[u]), gy = cellY(Y[u]), found = 0;
+        for (var ring = 0; ring <= side; ring++) {
+          if (found === K && (ring - 1) * Math.min(cw, ch) > 0 && bd[K - 1] <= Math.pow((ring - 1) * Math.min(cw, ch), 2)) break;
+          for (a = gy - ring; a <= gy + ring; a++) {
+            if (a < 0 || a >= side) continue;
+            var step = Math.abs(a - gy) === ring ? 1 : 2 * ring;
+            for (b = gx - ring; b <= gx + ring; b += step || 1) {
+              if (b < 0 || b >= side) continue;
+              var l = cells.get(a * side + b);
+              if (!l) continue;
+              for (var z = 0; z < l.length; z++) {
+                var d = (X[u] - cx[l[z]]) * (X[u] - cx[l[z]]) + (Y[u] - cy[l[z]]) * (Y[u] - cy[l[z]]);
+                if (found === K && d >= bd[K - 1]) continue;
+                var s = found < K ? found++ : K - 1;
+                while (s > 0 && bd[s - 1] > d) { bd[s] = bd[s - 1]; bi[s] = bi[s - 1]; s--; }
+                bd[s] = d; bi[s] = l[z];
+              }
+            }
+          }
+        }
+        for (a = 0; a < K; a++) { cand[u * K + a] = bi[a]; dist[u * K + a] = bd[a]; }
+      }
+    }
+    for (it = 0; it < 32; it++) {
+      if (it < 16 && it % 3 === 0) nearest();
+      got.fill(0);
+      for (i = 0; i < n; i++) {
+        var best = 0, bv = Infinity;
+        for (j = 0; j < K; j++) {
+          var v = dist[i * K + j] - wt[cand[i * K + j]];
+          if (v < bv) { bv = v; best = cand[i * K + j]; }
+        }
+        lab[i] = best; got[best] += mass[i];
+      }
+      if (it === 31) break;
+      var mx = new Float64Array(k), my = new Float64Array(k), mm = new Float64Array(k);
+      scale.fill(0);
+      for (i = 0; i < n; i++) {
+        var q = lab[i], m = mass[i] + 1e-6;
+        mx[q] += m * X[i]; my[q] += m * Y[i]; mm[q] += m;
+        scale[q] += m * ((X[i] - cx[q]) * (X[i] - cx[q]) + (Y[i] - cy[q]) * (Y[i] - cy[q]));
+      }
+      var avg = 0;
+      for (j = 0; j < k; j++) if (mm[j]) { scale[j] /= mm[j]; avg += scale[j]; }
+      avg = avg / k || 1;
+      for (j = 0; j < k; j++) {
+        var excess = Math.max(-1, Math.min(1, got[j] / this.target - 1));
+        wt[j] -= 0.6 * excess * (scale[j] || avg) * (it < 24 ? 1 : 0.5);
+        if (it < 16 && mm[j]) {
+          cx[j] = mx[j] / mm[j]; cy[j] = my[j] / mm[j];
+        }
+      }
+      if (it < 15 && it % 3 === 2) nearest();
+      else if (it < 16) for (i = 0; i < n; i++) for (j = 0; j < K; j++) {
+        var z = cand[i * K + j];
+        dist[i * K + j] = (X[i] - cx[z]) * (X[i] - cx[z]) + (Y[i] - cy[z]) * (Y[i] - cy[z]);
+      }
+      if (it % 8 === 7) yield;
+    }
+  };
+
+  // Short borders: merge the two neighbours whose shared border is dearest to cut, until k groups remain.
+  Problem.prototype.agglomerate = function () {
+    var n = this.n, k = this.k, rng = this.rng, i, e;
+    var par = new Int32Array(n), mass = Float64Array.from(this.mass), links = [];
+    for (i = 0; i < n; i++) {
+      par[i] = i;
+      var map = new Map();
+      for (e = this.xadj[i]; e < this.xadj[i + 1]; e++) map.set(this.adj[e], (map.get(this.adj[e]) || 0) + this.w[e]);
+      links.push(map);
+    }
+    var find = function (u) { while (par[u] !== u) { par[u] = par[par[u]]; u = par[u]; } return u; };
+    var count = n, cap = this.target * 1.05, unit = this.target;
+    var alive = [];
+    for (i = 0; i < n; i++) alive.push(i);
+    var merge = function (a, b) {
+      if (links[a].size < links[b].size) { var t = a; a = b; b = t; }
+      par[b] = a; mass[a] += mass[b];
+      links[b].forEach(function (w, c) {
+        links[c].delete(b);
+        if (c === a) return;
+        links[a].set(c, (links[a].get(c) || 0) + w);
+        links[c].set(a, (links[c].get(a) || 0) + w);
+      });
+      links[a].delete(b); links[b] = null;
+      count--;
+    };
+    while (count > k) {
+      alive = alive.filter(function (u) { return par[u] === u; });
+      var order = alive.map(function (u) { return [mass[u] / unit + 0.3 * rng() * count / n, u]; });
+      order.sort(function (p, q) { return p[0] - q[0] || p[1] - q[1]; });
+      var touched = new Uint8Array(n), merged = 0;
+      for (i = 0; i < order.length && count > k; i++) {
+        var u = order[i][1];
+        if (par[u] !== u || touched[u]) continue;
+        var best = -1, bv = 0;
+        links[u].forEach(function (w, v) {
+          if (touched[v] || mass[u] + mass[v] > cap) return;
+          var s = w / Math.sqrt((mass[u] + unit * 0.02) * (mass[v] + unit * 0.02));
+          if (s > bv) { bv = s; best = v; }
+        });
+        if (best < 0) continue;
+        merge(u, best); touched[find(u)] = 1; merged++;
+      }
+      if (merged < 1 + count / 50) cap *= 1.15;
+    }
+    var id = new Map();
+    for (i = 0; i < n; i++) {
+      var r = find(i);
+      if (!id.has(r)) id.set(r, id.size);
+      this.lab[i] = id.get(r);
+    }
+  };
+
+  // Today's districts as the start, when there are exactly k of them here.
+  Problem.prototype.fromToday = function () {
+    var ids = Array.from(new Set(this.today)).sort(function (a, b) { return a - b; });
+    if (ids.length !== this.k) return false;
+    var at = new Map(ids.map(function (d, i) { return [d, i]; }));
+    for (var u = 0; u < this.n; u++) this.lab[u] = at.get(this.today[u]);
+    return true;
+  };
+
+  Problem.prototype.seed = function* () {
+    var alg = this.o.algorithm, W = this.o.weights;
+    if (this.k === 1) this.lab.fill(0);
+    else if (W.today >= 0.5 && this.today && this.fromToday()) { /* started from today's map */ }
+    else if (alg === 'power') yield* this.power();
+    else if (alg === 'short') this.agglomerate();
+    else if (alg === 'mesh') this.mesh();
+    else if (alg === 'straight') this.bisect('axis');
+    else if (alg === 'counties') this.bisect('axis');
+    else this.bisect('free');
+    this.repair();
+  };
+
+  Problem.prototype.improve = function* () {
+    var o = this.o, W = o.weights, alg = o.algorithm, k = this.k, i;
+    if (k < 2) return;
+    yield* this.balance(3);
+    var heaviest = 0;
+    WEIGHTS.forEach(function (name) { if (W[name] > heaviest) heaviest = W[name]; });
+    if (this.countyW > heaviest) heaviest = this.countyW;
+    // Cut pairs again: the state solver does this many times, the others only when a setting asks for it.
+    var per = alg === 'anneal' ? 14 : alg === 'short' ? 1.5 : 0;
+    var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
+    per += 5 * extra;
+    if (per > 0) {
+      var size = 2 * this.n / k;
+      var steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? 2.5e6 : 2e6) / size));
+      steps = Math.max(steps, alg === 'anneal' ? 200 : 30);
+      var edges = this.cutEdges(), every = Math.max(1, Math.floor(steps / 12)), since = 0;
+      var heat = alg === 'anneal' ? 6 * this.meanW : 0;
+      for (var s = 0; s < steps; s++) {
+        if (since > k / 2 + 10 || !edges.length) { edges = this.cutEdges(); since = 0; }
+        var j = 2 * Math.floor(this.rng() * (edges.length / 2)), u = edges[j], v = edges[j + 1];
+        if (this.lab[u] === this.lab[v]) { since += 1; continue; }
+        if (this.recom(u, v, 'cost', heat * (1 - s / steps) * (this.rng() < 0.5 ? 1 : 0))) since++;
+        if (s % every === every - 1) yield;
+      }
+    }
+    var passes = alg === 'short' || alg === 'counties' || heaviest > 0 ? 8 : alg === 'anneal' || alg === 'power' ? 4 : 0;
+    for (i = 0; i < passes; i++) {
+      if (!this.refinePass()) break;
+      if (i % 2) yield;
+    }
+    yield* this.balance(2);
+    if (heaviest > 0) { this.refinePass(); this.refinePass(); }
+  };
+
+  /* ---------------- the whole job ---------------- */
+
+  function clamp01(v) { v = +v; return v > 0 ? Math.min(1, v) : 0; }
+
+  function normalize(g, opt) {
+    opt = opt || {};
+    var o = {
+      k: Math.round(+opt.k || 435),
+      algorithm: ALGORITHMS.indexOf(opt.algorithm) >= 0 ? opt.algorithm : 'bisect',
+      weights: {}, size: clamp01(opt.size),
+      tolerance: opt.tolerance > 0 ? +opt.tolerance : 0.02,
+      seed: Math.round(+opt.seed || 0),
+      stateOnly: opt.stateOnly >= 0 ? Math.round(opt.stateOnly) : -1,
+      notes: []
+    };
+    WEIGHTS.forEach(function (name) { o.weights[name] = clamp01(opt.weights && opt.weights[name]); });
+    if (opt.algorithm && o.algorithm !== opt.algorithm) o.notes.push('There is no algorithm called "' + opt.algorithm + '", so recursive bisection was used.');
+    var k = Math.max(2, Math.min(1000, o.k));
+    if (k !== o.k) o.notes.push('The number of pieces must be from 2 to 1000, so ' + k + ' was used.');
+    o.k = k;
+    if (o.stateOnly >= 0 && !g.byState[o.stateOnly]) {
+      o.notes.push('That state has no units, so the whole country was used.');
+      o.stateOnly = -1;
+    }
+    return o;
+  }
+
+  function off(o, name, why) {
+    if (o.weights[name]) { o.weights[name] = 0; o.notes.push(why); }
+  }
+
+  function checkWeights(g, o, seatsHere) {
+    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, social: g.sci, flow: g.flow, today: g.today };
+    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', social: 'social ties', flow: 'commuting ties', today: "today's map" };
+    Object.keys(need).forEach(function (name) {
+      if (!need[name]) off(o, name, 'The data has nothing on ' + words[name] + ', so that setting has no effect.');
+    });
+    if (o.stateOnly >= 0) off(o, 'state', 'Only one state is being drawn, so keeping state lines has no effect.');
+    if (o.k !== seatsHere) off(o, 'today', "Today's map has " + seatsHere + (seatsHere === 1 ? ' district' : ' districts') + ' here and you asked for ' + o.k + ', so staying near it has no effect.');
+    if (o.weights.social && g.tieSource) {
+      o.notes.push(g.tieSource === 'sci' ? 'Social ties are friendship links between counties.' :
+        'Social ties are commuting between counties; the data has no friendship measure.');
+    }
+    if (o.algorithm === 'counties' && !g.county) o.notes.push('The data has no counties, so "counties first" works like straight cuts.');
+  }
+
+  // Huntington-Hill: every state gets one seat, then the next seat goes to the highest priority.
+  function apportion(pops, units, k) {
+    var seats = pops.map(function (p, s) { return units[s] ? 1 : 0; });
+    var given = seats.reduce(function (a, b) { return a + b; }, 0);
+    var heap = new Heap();
+    pops.forEach(function (p, s) { if (units[s] > 1) heap.push(-p / Math.sqrt(2), s); });
+    while (given < k && heap.k.length) {
+      var s = heap.pop();
+      seats[s]++; given++;
+      if (seats[s] < units[s]) heap.push(-pops[s] / Math.sqrt(seats[s] * (seats[s] + 1)), s);
+    }
+    return seats;
+  }
+
+  // The problem data for a list of units (all of them when ids is null).
+  function extract(g, ids, mass) {
+    var at = new Int32Array(g.n).fill(-1), i, n = ids.length;
+    for (i = 0; i < n; i++) at[ids[i]] = i;
+    var a = [], b = [], base = [], wat = [], rid = [], sci = [], flow = [], mean = 0, many = 0;
+    for (i = 0; i < g.m; i++) if (g.km[i] > 0) { mean += g.km[i]; many++; }
+    mean = mean / many || 1;
+    for (i = 0; i < g.m; i++) {
+      var u = at[g.a[i]], v = at[g.b[i]];
+      if (u < 0 || v < 0) continue;
+      a.push(u); b.push(v);
+      base.push(g.km[i] > 0 ? 0.2 + 0.8 * Math.min(6, g.km[i] / mean) : 0.4);
+      if (g.water) wat.push(g.water[i]);
+      if (g.ridge) rid.push(g.ridge[i]);
+      if (g.sci) sci.push(g.sci[i]);
+      if (g.flow) flow.push(g.flow[i]);
+    }
+    var take = function (arr, Type) {
+      if (!arr) return null;
+      var out = new Type(n);
+      for (var j = 0; j < n; j++) out[j] = arr[ids[j]];
+      return out;
+    };
+    return {
+      n: n, a: a, b: b, base: base, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
+      x: take(g.x, Float64Array), y: take(g.y, Float64Array), mass: take(mass, Float64Array), area: take(g.area, Float64Array),
+      county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.place, Int32Array),
+      today: take(g.today, Int32Array)
+    };
+  }
+
+  // The states as units, for fewer pieces than states that must stay whole.
+  function stateGraph(g, list, mass) {
+    var n = list.length, at = new Map(list.map(function (s, i) { return [s, i]; }));
+    var raw = { n: n, a: [], b: [], base: [], wat: null, rid: null, sci: null, flow: null, county: null, state: null, place: null, today: null };
+    raw.x = new Float64Array(n); raw.y = new Float64Array(n); raw.mass = new Float64Array(n); raw.area = new Float64Array(n);
+    list.forEach(function (s, i) {
+      g.byState[s].forEach(function (u) {
+        var m = g.pop[u] + 1;
+        raw.x[i] += m * g.x[u]; raw.y[i] += m * g.y[u]; raw.mass[i] += mass[u]; raw.area[i] += g.area[u];
+      });
+      var w = g.byState[s].reduce(function (t, u) { return t + g.pop[u] + 1; }, 0);
+      raw.x[i] /= w; raw.y[i] /= w;
+    });
+    var seen = new Map();
+    for (var e = 0; e < g.m; e++) {
+      var p = at.get(g.state[g.a[e]]), q = at.get(g.state[g.b[e]]);
+      if (p === q) continue;
+      var key = Math.min(p, q) * 1024 + Math.max(p, q), len = g.km[e];
+      if (seen.has(key)) raw.base[seen.get(key)] += len / 100;
+      else { seen.set(key, raw.a.length); raw.a.push(p); raw.b.push(q); raw.base.push(0.4 + len / 100); }
+    }
+    return raw;
+  }
+
+  // A share as a percentage, with enough digits to tell it from "not".
+  function pct(v, not) {
+    for (var d = v >= 0.1 ? 0 : 1; d < 12; d++) {
+      var s = (v * 100).toFixed(d);
+      if (+s > 0 && (not === undefined || s !== (not * 100).toFixed(d))) break;
+    }
+    return (v * 100).toFixed(Math.min(d, 12)).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "%";
+  }
+
+  function* solve(g, opt) {
+    var o = normalize(g, opt), i, n = g.n;
+    var ids = [];
+    if (o.stateOnly >= 0) ids = g.byState[o.stateOnly];
+    else for (i = 0; i < n; i++) ids.push(i);
+    var seatsHere = 435;
+    if (o.stateOnly >= 0) {
+      var st = g.states[o.stateOnly];
+      seatsHere = st && st[2] ? st[2] : g.today ? new Set(ids.map(function (u) { return g.today[u]; })).size : 0;
+    }
+    if (o.k > ids.length) {
+      o.notes.push('There are only ' + ids.length + ' units here, so only ' + ids.length + ' pieces could be made.');
+      o.k = ids.length;
+    }
+    checkWeights(g, o, seatsHere);
+    var k = o.k, P = 0, A = 0;
+    ids.forEach(function (u) { P += g.pop[u]; A += g.area[u]; });
+    var mass = new Float64Array(n);
+    ids.forEach(function (u) { mass[u] = (1 - o.size) * g.pop[u] + o.size * g.area[u] * (P / (A || 1)); });
+    var labels = new Int16Array(n).fill(-1);
+    var jobs = [], grouped = null;
+    var present = [];
+    g.byState.forEach(function (l, s) { if (l && o.stateOnly < 0) present.push(s); });
+
+    if (o.weights.state >= 1 && present.length > 1) {
+      if (k >= present.length) {
+        var pops = [], units = [];
+        present.forEach(function (s) {
+          var l = g.byState[s];
+          pops.push(l.reduce(function (t, u) { return t + mass[u]; }, 0)); units.push(l.length);
+        });
+        var seats = apportion(pops, units, k), base = 0;
+        present.forEach(function (s, j) {
+          jobs.push({ ids: g.byState[s], k: seats[j], base: base, seed: o.seed * 131 + s + 1 });
+          base += seats[j];
+        });
+        o.notes.push('No piece crosses a state line. Seats are shared among the states by Huntington-Hill, so pieces are equal within a state but not between states.');
+      } else {
+        grouped = present;
+        jobs.push({ raw: stateGraph(g, present, mass), k: k, base: 0, seed: o.seed });
+        o.notes.push('With fewer pieces than states, each piece is a group of whole states.');
+      }
+    } else jobs.push({ ids: ids, k: k, base: 0, seed: o.seed });
+
+    var write = function (job) {
+      var lab = job.p.lab;
+      if (grouped) grouped.forEach(function (s, j) { g.byState[s].forEach(function (u) { labels[u] = lab[j]; }); });
+      else for (var j = 0; j < job.ids.length; j++) labels[job.ids[j]] = job.base + lab[j];
+    };
+    // stats are worked out when first read, so a caller that only draws the map does not pay for them.
+    var emit = function (progress, notes) {
+      var copy = labels.slice(), said = notes.slice(), done = null;
+      return {
+        labels: copy, progress: progress,
+        get stats() {
+          if (!done) { done = stats(g, copy, k, o); done.notes = said; }
+          return done;
+        }
+      };
+    };
+
+    // First a quick valid map (connected, k pieces), then balance and refine.
+    for (var j = 0; j < jobs.length; j++) {
+      var job = jobs[j];
+      var raw = job.raw || extract(g, job.ids, mass);
+      job.p = new Problem(raw, job.k, o, makeRng(job.seed));
+      var seeding = job.p.seed();
+      while (!seeding.next().done) { /* quiet: the labels are not yet valid */ }
+      write(job);
+    }
+    var progress = 0.2;
+    yield emit(progress, o.notes);
+    for (j = 0; j < jobs.length; j++) {
+      job = jobs[j];
+      var work = job.p.improve();
+      var steps = 0;
+      while (!work.next().done) {
+        job.p.tally();
+        write(job);
+        steps++;
+        progress = Math.max(progress, 0.2 + 0.79 * (j + 1 - 1 / (1 + steps / 12)) / jobs.length);
+        yield emit(progress, o.notes);
+      }
+      job.p.tally();
+      write(job);
+    }
+
+    var notes = o.notes.slice();
+    var final = emit(1, notes), off2 = 0;
+    jobs.forEach(function (job) { off2 = Math.max(off2, job.p.dev()); });
+    var what = o.size === 0 ? 'People' : o.size === 1 ? 'Land area' : 'The blend of people and area';
+    if (off2 > o.tolerance + 1e-9) {
+      var huge = 0, most = 0, out = 0;
+      jobs.forEach(function (job) {
+        var p = job.p;
+        for (var u = 0; u < p.n; u++) if (p.mass[u] > p.target * (1 + o.tolerance)) { huge++; most = Math.max(most, p.mass[u] / p.target); }
+        for (var q = 0; q < p.k; q++) if (Math.abs(p.pops[q] / p.target - 1) > o.tolerance + 1e-9) out++;
+      });
+      var why = grouped ? ' Whole states cannot be split.' : !huge ? ' The units are too big or too tightly joined for this many pieces.' :
+        ' ' + (huge === 1 ? '1 unit is' : huge + ' units are each') + ' bigger than one piece (the largest is ' + +most.toFixed(1) +
+        ' times a piece) and units cannot be cut.';
+      final.stats.notes.push(what + ' could only be balanced to within ' + pct(off2, o.tolerance) + ' of an equal share, not ' +
+        pct(o.tolerance) + '. ' + out + ' of ' + k + ' pieces are outside that.' + why);
+    }
+    if (jobs.length > 1 && final.stats.max_dev > o.tolerance) {
+      final.stats.notes.push('Across state lines the pieces differ by up to ' + pct(final.stats.max_dev) + ' from the national share.');
+    }
+    if (o.size > 0) final.stats.notes.push('Pieces are sized partly by land area, so they do not hold equal numbers of people.');
+    if (g.county && (o.weights.county > 0 || o.algorithm === 'counties')) {
+      // A piece is sized within its job: the whole area, or one state when no piece crosses a state line.
+      var big = 0;
+      jobs.forEach(function (job) {
+        if (!job.ids) return;
+        var by = new Map();
+        job.ids.forEach(function (u) { by.set(g.county[u], (by.get(g.county[u]) || 0) + mass[u]); });
+        by.forEach(function (m) { if (m > job.p.target * (1 + o.tolerance)) big++; });
+      });
+      if (big) final.stats.notes.push(big + (big === 1 ? ' county is' : ' counties are') + ' bigger than one piece and must be split.');
+    }
+    yield final;
+  }
+
+  var api = { load: load, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  root.PlayEngine = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);
