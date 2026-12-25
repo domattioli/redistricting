@@ -1,6 +1,7 @@
 # Status
 
 ## Works
+- Whole-US playground (`site/play/`): switch rules on and off and the map redraws. It and Draw your own are the two demos on the landing page.
 - State solver for all 50 states (not DC, which has no voting House seat), 2020 block groups, contiguous plans, runs in about a minute for the whole country.
 - Least-change slider against the official 2026 maps.
 - Borderless 435-district US plan.
@@ -9,7 +10,7 @@
 - Optional edge penalties in the draw tool: state lines, rivers and lakes, commuting zones.
 
 ## Site
-- `site/` is a self-contained static prototype (copy the folder; no hosting service assumed) (landing, State solver, Draw, Re-draw the states, Mesh to map), first copied from SegmentAnyMesh (last copied commit in `site/SYNC.json`) and now edited here. Smoke-tested with Playwright (`scripts/verify_site.py`): zero console errors, PA solve and draw Finish both run.
+- `site/` is a self-contained static prototype (copy the folder; no hosting service assumed) (landing, whole-US playground, State solver, Draw, Re-draw the states, Mesh to map), first copied from SegmentAnyMesh (last copied commit in `site/SYNC.json`) and now edited here. Smoke-tested with Playwright (`scripts/verify_site.py`): zero console errors, PA solve and draw Finish both run.
 - Embedding: `site/` copies as a unit under any subpath; all toys read shared data from `site/data/` by default and from `window.REDISTRICTING_DATA_BASE` when set (for example a jsDelivr URL). See `embed/README.md` and `embed/manifest.json`. The jsDelivr URL could not be fetched from the build sandbox (proxy 403), so only a stand-in CORS server was tested.
 - Draw page only ships constraint layers (`site/data/layers/`) for states present in SegmentAnyMesh `layers/`; the "region" datasets (`?region=XX`) ship only for CA, TX and PA (`site/data/regions/`) because the rest are gitignored upstream.
 

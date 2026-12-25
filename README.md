@@ -20,9 +20,13 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 ## Embed in your site (see embed/README.md)
 
-`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `state/`, `regions/`, `draw/` and `fair-lines/`; or skip the 61 MB of data and point the toys at jsDelivr with `window.REDISTRICTING_DATA_BASE`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
+`site/` is self-contained and copies as a unit into any static site, under any subpath. Copy it, then link or iframe `play/`, `state/`, `regions/`, `draw/` and `fair-lines/`; or skip the 69.0 MB of data and point the toys at jsDelivr with `window.REDISTRICTING_DATA_BASE`. Copy-paste iframe snippets, the CSP notes and the three recipes are in [embed/README.md](embed/README.md); a machine-readable description is in [embed/manifest.json](embed/manifest.json).
 
 ## Toys
+
+The landing page shows two: the whole-US playground and Draw your own. The other pages keep their addresses as older demos.
+
+**The whole US playground** ([`site/play/index.html`](site/play/index.html)). Switch rules on and off (state lines, counties, cities, water, ridges, commuting and friendship ties) and watch the map of the country answer. Data: `scripts/build_play_graph.py`; plan: [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
 
 **1. One state, many maps** ([`site/state/index.html`](site/state/index.html)). The official map and five computed ones for each of the 44 states with two or more districts: State solver, Short borders, Counties first, Straight cuts and From a mesh. Run an algorithm live, compare the maps, and combine the ones you tick with STAPLE ([docs/STAPLE.md](docs/STAPLE.md)). Data: `scripts/build_state_maps.py`. The study behind the mesh map ([docs/mesh-size/result.md](docs/mesh-size/result.md)) found that a mesh as the start gives no better maps on average.
 
@@ -46,7 +50,7 @@ Equal population, contiguous, compact and county-respecting. Contiguous means in
 
 ## Site layout
 
-`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/state/`, `site/regions/`, `site/draw/`, `site/fair-lines/` (one `index.html` each), `site/data/` (all shared JSON, about 61 MB: the 50 state files, `graphs/` with the real borders between block groups, `shapes/`, `national.json` at 9.3 MB, `national_borders.json`, `national_counties.json`, `borderless*.json`, `cities.json`, `us.json`, `us_sizefn.json`, `layers/`, `regions/`, `mesh/`, `maps/`, `us_districts.json`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `../data/`; a link cannot change the address. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
+`site/` is a static, framework-free prototype site (landing page plus the toys). Layout: `site/state/`, `site/regions/`, `site/draw/`, `site/fair-lines/` (one `index.html` each), `site/data/` (all shared JSON, about 69 MB: the 50 state files, `graphs/` with the real borders between block groups, `shapes/`, `national.json` at 9.3 MB, `national_borders.json`, `national_counties.json`, `borderless*.json`, `cities.json`, `us.json`, `us_sizefn.json`, `layers/`, `regions/`, `mesh/`, `maps/`, `us_districts.json`) and `site/img/`. Pages read data from `window.REDISTRICTING_DATA_BASE`, else `../data/`; a link cannot change the address. No file is near GitHub's 50 MB warning size, so no Git LFS is used; if a future data file passes it, keep it out of git and fetch it at build time.
 
 This repository is the source of the pages, the data and the solver package: edit them here. They were first copied from the SegmentAnyMesh research repo, and `site/SYNC.json` records the commit of the last copy. The scripts in `scripts/` build the borders, shapes, cities, stored plans and borderless districts; those for the older data files are still in SegmentAnyMesh.
 

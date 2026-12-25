@@ -31,12 +31,14 @@ def files_of(entry):
     return [ROOT / path]
 
 
-def policy(landing=False):
+def policy(landing=False, play=False):
     """The Content-Security-Policy that the README lists, as {directive: sources}."""
     section = README.split("## Content-Security-Policy")[1].split("\n## ")[0]
     found = {}
     for bullet in re.findall(r"^- (.*)$", section, re.M):
         if bullet.startswith("landing page") and not landing:
+            continue
+        if bullet.startswith("`play/`") and not play:
             continue
         for directive, sources in re.findall(r"`((?:script|style|font|worker|img|connect)-src) ([^`]+)`", bullet):
             found.setdefault(directive, set()).update(sources.split())
@@ -87,7 +89,7 @@ def strict_site():
             pass
 
         def end_headers(self):
-            rules = policy(landing=self.path == "/")
+            rules = policy(landing=self.path == "/", play=self.path.startswith("/play/"))
             text = "; ".join(f"{name} {' '.join(sorted(sources))}" for name, sources in rules.items())
             self.send_header("Content-Security-Policy", "default-src 'none'; " + text)
             super().end_headers()
@@ -115,6 +117,7 @@ def until(page, test):
 @pytest.mark.parametrize("path, ready, data", [
     ("", "document.readyState === 'complete'", []),
     ("fair-lines/#WY", "document.getElementById('loading').hidden", ["data/us.json", "data/WY.json", "data/graphs/WY.json", "data/shapes/WY.json"]),
+    ("play/", "window.__ready === true", ["data/play/us.json", "data/play/shapes.json", "data/play/presets.json"]),
     ("draw/", "window.__ready === true", []),
     ("draw/?state=WY", "window.__ready === true", ["data/WY.json", "data/graphs/WY.json", "data/layers/WY.json", "data/shapes/WY.json"]),
     ("regions/", "window.__ready === true", ["data/borderless.json", "data/us_districts.json"]),
@@ -135,8 +138,8 @@ def test_page_works_under_the_documented_policy(strict_site, path, ready, data):
     assert problems == []
     fetched = [r.removeprefix(url) for r in requests if r.startswith(url + "data/")]
     assert sorted(fetched) == sorted(data)
+    assert all(r.startswith((url, "data:", "blob:")) for r in requests), requests
     if path:
-        assert all(r.startswith((url, "data:", "blob:")) for r in requests), requests
         assert page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').length") > 0
     if path.startswith("fair-lines"):  # the size overlay is a data: image, the national solve a blob: worker
         page.click("#natSize")

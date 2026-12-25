@@ -10,7 +10,7 @@
       "../data/"
     ],
     "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
-    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 61.0 MB (58.2 MiB); the toys only fetch what the visitor opens."
+    "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 69.0 MB (65.8 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
     {
@@ -23,9 +23,9 @@
     }
   ],
   "totals": {
-    "site_mb": 63.5,
-    "site_data_mb": 61.0,
-    "site_without_data_mb": 2.5
+    "site_mb": 71.8,
+    "site_data_mb": 69.0,
+    "site_without_data_mb": 2.9
   },
   "toys": [
     {
@@ -312,10 +312,61 @@
         "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
+    },
+    {
+      "id": "play",
+      "title": "The whole US playground",
+      "description": "Switch rules on and off and watch the map of the United States answer.",
+      "entry": "site/play/index.html",
+      "data": {
+        "base_relative_to_entry": "../data/",
+        "files": [
+          {
+            "path": "site/data/play/us.json",
+            "mb": 4.02,
+            "required": true,
+            "note": "the units and their ties; fetched at load"
+          },
+          {
+            "path": "site/data/play/shapes.json",
+            "mb": 3.83,
+            "required": true,
+            "note": "outlines; fetched at load"
+          },
+          {
+            "path": "site/data/play/presets.json",
+            "mb": 0.05,
+            "required": true,
+            "note": "stored maps; fetched at load"
+          }
+        ],
+        "total_mb": 7.91,
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/play/{us,shapes,presets}.json"
+      },
+      "iframe": {
+        "width": "100%",
+        "aspect_ratio": "4 / 3",
+        "min_height_px": 720,
+        "sandbox": "allow-scripts allow-same-origin allow-downloads",
+        "referrerpolicy": "no-referrer",
+        "allow": "clipboard-write (for the Share link button)",
+        "loading": "lazy"
+      },
+      "needs_web_worker": true,
+      "needs_files": [
+        "site/play/engine.js",
+        "site/play/worker.js"
+      ],
+      "csp": "script-src 'self' 'unsafe-inline' (engine.js plus inline script), worker-src 'self' (worker.js), style-src 'self' 'unsafe-inline', font-src 'self', connect-src 'self' plus the CDN origin if used.",
+      "screenshot": "site/img/play.webp",
+      "data_base_config": {
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "default": "../data/ (relative to the toy page, i.e. site/data/)"
+      }
     }
   ],
   "landing": {
     "entry": "site/index.html",
-    "note": "Optional index linking the toys; not needed when embedding individually."
+    "note": "Optional index: two demos (play, draw) and links to the older ones; not needed when embedding individually."
   }
 }

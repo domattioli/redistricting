@@ -173,10 +173,7 @@ def test_page_loads_without_errors(visit, site_url, path, size, scheme):
     page.wait_for_load_state("networkidle")
     assert page.problems == []
     outside = [u for u in page.urls if not u.startswith((site_url, "data:", "blob:"))]
-    if path:
-        assert outside == [], "the toys load nothing from another host"
-    else:
-        assert all(u.startswith(FONT_HOSTS) for u in outside)
+    assert outside == [], "no page loads anything from another host"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "scrolls sideways"
     brightness = page.evaluate(
         "getComputedStyle(document.body).backgroundColor.match(/\\d+/g).slice(0, 3)"
@@ -187,7 +184,7 @@ def test_page_loads_without_errors(visit, site_url, path, size, scheme):
 def test_landing_page_links_and_pictures_resolve(visit, site_url):
     page = visit("")
     cards = page.eval_on_selector_all("a.card", "cards => cards.map(a => a.href)")
-    assert [c.removeprefix(site_url) for c in cards] == ["state/", "regions/", "draw/"]
+    assert [c.removeprefix(site_url) for c in cards] == ["play/", "draw/"]
     for i, url in enumerate(cards):
         page.locator("a.card").nth(i).click()
         page.wait_for_url(url + "*")
@@ -197,8 +194,13 @@ def test_landing_page_links_and_pictures_resolve(visit, site_url):
         picture.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=picture.element_handle())
         assert picture.get_attribute("alt")
-    # The footer links lead to files of this repository.
-    footer = page.eval_on_selector_all("footer a", "links => links.map(a => a.href)")
+    # The older demos keep their addresses and stay linked.
+    older = page.eval_on_selector_all("footer p a", "links => links.map(a => a.href)")
+    assert [u.removeprefix(site_url) for u in older] == ["state/", "regions/", "fair-lines/"]
+    for url in older:
+        assert page.request.get(url).ok, url
+    # The other footer links lead to files of this repository.
+    footer = page.eval_on_selector_all("footer nav a", "links => links.map(a => a.href)")
     repository = "https://github.com/domattioli/redistricting"
     assert footer[0] == repository + "#readme" and (ROOT / "README.md").is_file()
     for url in footer[1:]:
@@ -497,7 +499,18 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
             break
     assert wanted <= reached, wanted - reached
     if not path:
-        assert {MOUNT + "state/", MOUNT + "regions/", MOUNT + "draw/"} <= links
+        assert {MOUNT + p for p in ("play/", "draw/", "state/", "regions/", "fair-lines/")} <= links
+
+
+def test_landing_says_the_problem_and_shows_the_first_demo_on_a_phone(visit):
+    page = visit("", **PHONE)
+    assert "voting district" in page.inner_text(".lede") and "redrawn" in page.inner_text(".lede")
+    first = page.locator("a.card").first.bounding_box()
+    assert first["y"] + first["height"] <= PHONE["viewport"]["height"]
+    second = page.locator("a.card h2").nth(1).bounding_box()
+    assert second["y"] + second["height"] <= PHONE["viewport"]["height"]
+    for picture in page.locator("img").all():
+        assert picture.get_attribute("width") == "800" and picture.get_attribute("height") == "400"
 
 
 def test_a_focused_button_works_with_the_enter_key(visit):
@@ -508,7 +521,7 @@ def test_a_focused_button_works_with_the_enter_key(visit):
     assert page.get_attribute("#showNew", "aria-pressed") == "true"
 
 
-@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html", "state/index.html"])
+@pytest.mark.parametrize("name", ["index.html", "play/index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html", "state/index.html"])
 def test_every_page_starts_with_its_doctype(name):
     """Without this line a browser lays the page out by its old rules."""
     assert re.match(r'<!doctype html>\s*<html lang="en">', (SITE / name).read_text(encoding="utf-8"), re.I)
