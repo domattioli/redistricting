@@ -245,7 +245,7 @@ def main():
             dr.wait_for_function("window.__ready === true", timeout=120000)
             ended = solve(fl)
             pg.wait_for_timeout(1500)
-            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all four load, PA solves in the sandbox {errs}")
+            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all load, PA solves in the sandbox {errs}")
             data = [u for u in reqs if u.endswith(("/PA.json", "/OH.json"))]
             check(data and all(u.startswith(dorigin if setting else origin) for u in data), f"iframe {label}: the map data comes from the right server")
             pg.close()

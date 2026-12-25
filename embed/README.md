@@ -1,6 +1,6 @@
 # Embedding the toys in your own site
 
-The four toys are static pages under `site/`. They need no build step, no server code and no GitHub Pages. Machine-readable details are in [`manifest.json`](manifest.json).
+The toys are static pages under `site/`. They need no build step, no server code and no GitHub Pages. Machine-readable details are in [`manifest.json`](manifest.json).
 
 ```
 site/
@@ -11,8 +11,8 @@ site/
                                                      when a visitor opens the votes)
   mesh/index.html       mesh to map                   (one state file and one mesh file per state opened)
   compare/index.html    compare the maps              (numbers of all states; two files per state opened)
-  skin.css, fonts/      shared colours and web fonts, loaded by the four toys as ../skin.css
-  data/                 shared JSON, 61.8 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+  skin.css, fonts/      shared colours and web fonts, loaded by the toys as ../skin.css
+  data/                 shared JSON, 63.4 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
                         national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
                         borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw),
                         mesh/<ST>.json x44 (mesh), compare/numbers.json and compare/<ST>.json x44 (compare).
@@ -77,7 +77,7 @@ If your generator rewrites or hashes static files, exclude this folder from proc
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 62 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
+Host the pages yourself but leave out the 63 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
 
 ```html
 <script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
@@ -125,11 +125,11 @@ If your site sets a CSP, the framed pages need:
 - `worker-src blob:` (fair-lines only; the other toys use no workers)
 - `img-src data:` (fair-lines national size overlay is a data URI)
 - `connect-src 'self'` plus `https://cdn.jsdelivr.net` if you use the CDN base
-- landing page (`site/index.html`) only: `img-src 'self'` for its pictures and, optional, `style-src https://fonts.googleapis.com` with `font-src https://fonts.gstatic.com` for its web fonts; without them it falls back to system fonts. The four toys make no request to another host unless you point the data base at one. There is no analytics or tracking.
+- landing page (`site/index.html`) only: `img-src 'self'` for its pictures and, optional, `style-src https://fonts.googleapis.com` with `font-src https://fonts.gstatic.com` for its web fonts; without them it falls back to system fonts. The toys make no request to another host unless you point the data base at one. There is no analytics or tracking.
 - `frame-src` / `child-src` on the host page allowing the origin that serves the toys; the toys set no `X-Frame-Options` or `frame-ancestors`, so do not add one on the server that hosts them.
 
 ## Notes
 
-- Sizes: `site/` is 65.0 MB, of which `site/data/` is 61.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania), 0.1 MB (regions), 0.03 MB (mesh) and 0.02 MB (compare).
+- Sizes: `site/` is 66.7 MB, of which `site/data/` is 63.4 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania), 0.1 MB (regions), 0.03 MB (mesh) and 0.02 MB (compare).
 - Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. `mesh/#PA&step=3` opens the last step for a state with two or more districts; `&blocks=100` and `&cross=1` choose another mesh. `compare/#PA&map=county` opens one state and one kind of map. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.
