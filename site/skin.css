@@ -35,3 +35,7 @@ h1{font-size:clamp(22px,3vw,30px)}
 /* Latin Modern is wider: give the whole-US table of four maps room for its last column. */
 table#ways th,table#ways td{padding-inline:3px}
 @media (min-width:1001px){body .wrap:has(#ways){grid-template-columns:minmax(0,1fr) 400px}}
+/* Latin Modern is taller and wider than the toys were laid out for: keep the map on the first screen and chart names apart. */
+h1{line-height:1.1}
+@media (max-width:600px){body .bar{padding-top:1px;padding-bottom:1px}body .wrap:has(#ways){padding-top:2px}}
+#plot .name{font-size:13px}
