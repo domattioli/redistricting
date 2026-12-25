@@ -80,4 +80,4 @@ def test_a_solve_started_during_the_download_does_not_draw_on_the_new_state(held
     page.wait_for_timeout(1500)
     assert_shows(page, "OH", "Ohio")
     assert "Stop" not in page.inner_text("#btnGen")
-    assert page.text_content("#mapState") == "fair map"
+    assert page.text_content("#mapState") == "solver map"

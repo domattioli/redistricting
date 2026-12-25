@@ -154,6 +154,8 @@ def test_data_folder_holds_exactly_the_expected_files():
     expected |= {f"graphs/{s}.json" for s in STATES} | {f"shapes/{s}.json" for s in STATES}
     expected |= {"us.json", "national.json", "national_borders.json", "national_counties.json", "us_sizefn.json", "cities.json"}
     expected |= {"borderless.json", "borderless_plan.json", "borderless_votes.json"}
+    many = [s for s in STATES if OFFICIAL[s][3] > 1]  # the maps of the page site/state/ need two or more districts
+    expected |= {f"mesh/{s}.json" for s in many} | {f"maps/{s}.json" for s in many} | {"maps/numbers.json", "us_districts.json"}
     assert found == expected
 
 

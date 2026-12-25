@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One state, many maps</title>
+<meta name="description" content="Draw one state with different algorithms, compare the maps, and let STAPLE combine them.">
+<style>
+/* Same visual language as ../regions/. The colours of the chrome come from ../skin.css. */
+:root {
+  --bg: #12171c; --panel: #181f26; --panel-2: #1f2832; --map-bg: #0e1318;
+  --ink: #dde4ea; --ink-2: #8c9aa7; --rule: #2b3640; --accent: #5fd0c0; --accent-ink: #0c1a18; --line: #f4f7f9; --line-county: #ffd166;
+  --d0: #4d7f8c; --d1: #8f7f55; --d2: #7b6f9e; --d3: #628a6a; --d4: #a0707a; --d5: #6f86a8; --d6: #a58a62; --d7: #7d9a8c;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace; --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --line: #141b21; --line-county: #8a2b00; color-scheme: light;
+    --d0: #9cc3cc; --d1: #d9c995; --d2: #c3b8de; --d3: #aed0b3; --d4: #e0b8bf; --d5: #b3c6e0; --d6: #dcc7a2; --d7: #bcd6cb; }
+}
+:root[data-theme="light"] { --line: #141b21; --line-county: #8a2b00; color-scheme: light;
+  --d0: #9cc3cc; --d1: #d9c995; --d2: #c3b8de; --d3: #aed0b3; --d4: #e0b8bf; --d5: #b3c6e0; --d6: #dcc7a2; --d7: #bcd6cb; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font-body); }
+header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 4px 16px; }
+header h1 { flex: 1; margin: 0; }
+button, select { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 12px; min-height: 38px; }
+button { cursor: pointer; }
+button:disabled, select:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; font-size: 17px; min-height: 46px; padding: 6px 20px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button:focus-visible { position: relative; z-index: 1; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 16px; }
+.field { display: inline-flex; gap: 8px; align-items: center; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); } label { cursor: pointer; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; padding: 6px 16px 20px; align-items: start; }
+.stage { position: relative; background: var(--map-bg); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; height: min(66vh, 640px); min-height: 300px; }
+#map { display: block; width: 100%; height: 100%; }
+.over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--map-bg); }
+#tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 8px; font-size: 13.5px; max-width: 220px; box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
+#say { min-height: 44px; margin: 8px 0; font-weight: 700; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tile { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; }
+.tile b { display: block; font: 700 23px/1.15 var(--font-body); font-variant-numeric: tabular-nums; } .tile span, .tile small { display: block; font-size: 13.5px; color: var(--ink-2); }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.card h2, summary { font-size: 16px; margin: 0 0 6px; } summary { cursor: pointer; font-weight: 700; min-height: 32px; margin: 0; }
+.card p { margin: 6px 0; } .card a { color: var(--accent); } ul { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+@media (max-width: 1000px) { .wrap { grid-template-columns: minmax(0, 1fr); } .stage { height: min(60vh, 560px); } .tiles { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 600px) {
+  header, .bar { padding-left: 10px; padding-right: 10px; } .wrap { padding: 4px 10px 16px; } .stage { height: 78vw; min-height: 0; }
+  button.main { flex: 1 1 100%; } .steps { display: flex; flex: 1 1 100%; } .steps button { flex: 1; padding: 4px 6px; } .tiles { grid-template-columns: 1fr 1fr; }
+}
+@media (pointer: coarse) { button, select, .check, summary { min-height: 44px; } summary { padding-top: 10px; } }
+
+/* the comparison: one row per map, one column per measure, a dot on a line in every cell */
+table { width: 100%; table-layout: fixed; border-collapse: collapse; } th, td { text-align: left; padding: 6px 8px; vertical-align: middle; border-top: 1px solid var(--rule); font-weight: 400; }
+thead th:first-child { width: 40px; } thead th:nth-child(2) { width: 27%; } thead th { border: 0; font-size: 13.5px; color: var(--ink-2); vertical-align: bottom; line-height: 1.25; }
+tbody th { padding-left: 0; } td:first-child { padding-right: 0; } tbody button { width: 100%; text-align: left; background: none; border-color: transparent; padding: 4px 10px; }
+tbody button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); border-color: var(--accent); font-weight: 700; }
+td b { font-weight: 400; font-variant-numeric: tabular-nums; } td.best b { font-weight: 700; } td.best b::after { content: " \2605"; color: var(--accent); }
+.dot { position: relative; height: 12px; margin-right: 12px; } .dot::before { content: ""; position: absolute; left: 0; right: -10px; top: 5px; height: 2px; background: var(--rule); }
+.dot i { position: absolute; top: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-2); transition: left .4s; } tr.on .dot i { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+@media (prefers-reduced-motion: reduce) { .dot i { transition: none; } }
+#plot { width: 100%; height: 100%; display: block; } #plot text { fill: var(--ink-2); font: 13px var(--font-body); } #plot .name { fill: var(--ink); font-size: 14px; } #plot .axis { stroke: var(--rule); stroke-width: 1; }
+#plot circle { fill: var(--ink-2); } #plot .on circle { fill: var(--accent); } #plot .on .name { font-weight: 700; }
+.wrap.nomap .stage { background: var(--panel); }
+#grid { display: grid; gap: 6px; padding: 6px; height: 100%; } #grid button { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 2px; background: none; border: 2px solid transparent; font-size: 13.5px; line-height: 1.2; } #grid button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); font-weight: 700; } #grid canvas { flex: 1; min-height: 0; width: 100%; }
+.note { font-size: 12.5px; color: var(--ink-2); display: block; font-weight: 400; } .soft { color: var(--ink-2); font-size: 14px; }
+@media (max-width: 600px) { th, td { padding: 5px 4px; } thead th { font-size: 12px; } thead th:first-child { width: 30px; } thead th:nth-child(2) { width: 30%; } tbody button { padding: 4px 6px; font-size: 14px; } td b { font-size: 13.5px; } .dot { margin-right: 10px; } }
+</style>
+<link rel="stylesheet" href="../skin.css">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header>
+  <a class="site-back" href="../">&larr; Redistricting</a><script>(function(a){if(location.pathname.indexOf("/projects/redistricting/")===0)a.href="/projects/redistricting/"})(document.currentScript.previousElementSibling)</script>
+  <h1>One state, many maps</h1>
+  <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
+</header>
+<main>
+<div class="bar"><label class="field">State <select id="state" disabled><option value="">All 44 states</option></select></label>
+  <button class="main" id="go" type="button" disabled>Run it live</button><button id="back" type="button" hidden>Back to the stored map</button></div>
+<div class="wrap" id="wrap">
+  <section aria-label="Picture">
+    <div class="stage" id="stage">
+      <svg id="plot" role="img" aria-label="Borders against split counties"></svg>
+      <canvas id="map" role="img" aria-label="Map" hidden></canvas>
+      <div id="grid" hidden></div>
+      <div id="tip" hidden aria-hidden="true"></div>
+      <div class="over" id="loading"><span id="loadText" role="status">Loading&hellip;</span><button id="again" type="button" hidden>Try again</button></div>
+      <noscript><div class="over">This page needs JavaScript.</div></noscript>
+    </div>
+    <div class="bar" id="views" style="padding:8px 0 0"><span class="seg" role="group" aria-label="View"><button id="v-one" type="button" aria-pressed="true">One map</button><button id="v-all" type="button" aria-pressed="false">All maps</button><button id="v-agree" type="button" aria-pressed="false">Where they agree</button></span></div>
+    <p id="under" class="soft"></p>
+  </section>
+  <section aria-label="Numbers">
+    <table><caption hidden>Seven maps and three measures. A star marks the lowest number of the computed maps.</caption>
+      <thead><tr><th scope="col">Mix</th><th scope="col"><span hidden>Map</span></th><th scope="col">Borders between districts</th><th scope="col">Counties split</th><th scope="col">People who change district</th></tr></thead>
+      <tbody id="rows"></tbody></table>
+    <p id="say" role="status"></p>
+    <details class="card"><summary>Method and sources</summary><ul>
+      <li>Every computed map has equal people (0.1%) and districts in one piece.</li>
+      <li>Combined: STAPLE (Warfield, Zou and Wells, 2004) was made to merge the outlines that several doctors draw of one organ. It guesses the true outline and how far to trust each doctor. Here each ticked map is a doctor. The guess has loose pieces and unequal people, so the search of the State solver repairs it.</li>
+      <li>A combined map is a middle, not a better map. Over all 44 states its borders are longer than those of State solver, Short borders and From a mesh, and shorter than those of Counties first and Straight cuts.</li>
+      <li>State solver, Short borders, Counties first and Straight cuts: the stored maps are the best of eight tries, each under its own goal. &ldquo;Run it live&rdquo; is one try, on your computer.</li>
+      <li>From a mesh: one try. The state is cut into about 30 blocks per district, small where many people live, and the blocks are joined. In a <a href="https://github.com/domattioli/redistricting/blob/development/docs/mesh-size/result.md">test on 32 states</a> this start was on average no better than a standard one.</li>
+      <li>People who change district: against the official map, with the districts numbered so that this is as low as possible.</li>
+      <li>The official maps (120th Congress, as of 2026) follow rules that are not counted here, such as state law and the Voting Rights Act. A higher number does not make a map wrong. They are counted on whole Census block groups, so their numbers can be slightly off.</li>
+      <li>Small gaps between the computed maps can be the luck of the tries.</li>
+      <li>No votes, parties or race were used, to draw or to compare.</li>
+      <li>People and borders: 2020 Census. Six states have one district and are left out.</li>
+      <li>More settings for one map: <a href="../fair-lines/">the full State solver</a>.</li>
+    </ul></details>
+  </section>
+</div>
+</main>
+<script id="combineSrc">
+'use strict';
+// ---- Put several maps together. Used by this page (in a worker) and by scripts/build_state_maps.py (in Node).
+// STAPLE (Warfield, Zou and Wells 2004) was made to merge the outlines that several doctors drew of one organ. It guesses the true
+// outline and how reliable each doctor is, in turns, until both stop changing. Here a map takes the place of a doctor.
+// The same sums as mapstaple/core.py; tests/test_site_state.py compares the two. No votes, parties or race.
+const Combine = (() => {
+  // The one-to-one pairing with the highest total: worth[k * a + b] is the value of pairing a with b. Returns b for every a.
+  function pairUp(worth, k) {
+    const u = new Float64Array(k + 1), v = new Float64Array(k + 1), at = new Int32Array(k + 1), way = new Int32Array(k + 1);
+    for (let i = 1; i <= k; i++) {
+      at[0] = i; let j0 = 0; const low = new Float64Array(k + 1).fill(Infinity), used = new Uint8Array(k + 1);
+      do {
+        used[j0] = 1; const i0 = at[j0]; let d = Infinity, j1 = 0;
+        for (let j = 1; j <= k; j++) if (!used[j]) { const c = -worth[(i0 - 1) * k + j - 1] - u[i0] - v[j]; if (c < low[j]) { low[j] = c; way[j] = j0; } if (low[j] < d) { d = low[j]; j1 = j; } }
+        for (let j = 0; j <= k; j++) if (used[j]) { u[at[j]] += d; v[j] -= d; } else low[j] -= d;
+        j0 = j1;
+      } while (at[j0] !== 0);
+      do { const j1 = way[j0]; at[j0] = at[j1]; j0 = j1; } while (j0);
+    }
+    const out = new Int32Array(k); for (let j = 1; j <= k; j++) out[at[j] - 1] = j - 1; return out;
+  }
+  // `lab` with the district numbers that keep the most people in the district they have in `ref`
+  function align(lab, ref, pop, k) {
+    const both = new Float64Array(k * k); for (let i = 0; i < lab.length; i++) both[lab[i] * k + ref[i]] += pop[i];
+    const to = pairUp(both, k); return Uint8Array.from(lab, d => to[d]);
+  }
+  const same = (a, b, pop) => { let s = 0, t = 0; for (let i = 0; i < a.length; i++) { t += pop[i]; if (a[i] === b[i]) s += pop[i]; } return s / t; };
+
+  // One run of STAPLE on maps with matching numbers. Units with the same answers in every map are summed first: the result is the same.
+  function staple(D, k, pop) {
+    const M = D.length, n = pop.length, EPS = 1e-6, total = pop.reduce((a, b) => a + b, 0), key = new Map(), row = new Int32Array(n), said = [], weight = [];
+    for (let i = 0; i < n; i++) { let s = ''; for (let j = 0; j < M; j++) s += String.fromCharCode(D[j][i]); let r = key.get(s); if (r === undefined) { r = said.length; key.set(s, r); said.push(D.map(m => m[i])); weight.push(0); } row[i] = r; weight[r] += pop[i] * n / total; }
+    const R = said.length; let W = new Float64Array(R * k); said.forEach((s, r) => s.forEach(d => { W[r * k + d] += 1 / M; }));
+    const vote = W.slice(), trust = new Float64Array(M * k * k);                  // trust[j, true, said]: how often map j says `said` where the truth is `true`
+    const learn = () => {
+      trust.fill(EPS);
+      for (let r = 0; r < R; r++) for (let j = 0; j < M; j++) { const s = said[r][j]; for (let l = 0; l < k; l++) trust[(j * k + l) * k + s] += W[r * k + l] * weight[r]; }
+      for (let q = 0; q < M * k; q++) { let s = 0; for (let c = 0; c < k; c++) s += trust[q * k + c]; for (let c = 0; c < k; c++) trust[q * k + c] /= s; }
+    };
+    for (let it = 0; it < 200; it++) {
+      learn(); const lt = trust.map(Math.log), prior = new Float64Array(k), next = new Float64Array(R * k); let change = 0;
+      for (let r = 0; r < R; r++) for (let l = 0; l < k; l++) prior[l] += W[r * k + l] * weight[r] / n;
+      for (let l = 0; l < k; l++) prior[l] = Math.log(prior[l] + 1e-12);
+      for (let r = 0; r < R; r++) {
+        let top = -Infinity, sum = 0;
+        for (let l = 0; l < k; l++) { let v = prior[l]; for (let j = 0; j < M; j++) v += lt[(j * k + l) * k + said[r][j]]; next[r * k + l] = v; if (v > top) top = v; }
+        for (let l = 0; l < k; l++) sum += next[r * k + l] = Math.exp(next[r * k + l] - top);
+        for (let l = 0; l < k; l++) { next[r * k + l] /= sum; change = Math.max(change, Math.abs(next[r * k + l] - W[r * k + l])); }
+      }
+      W = next; if (it > 2 && change < 1e-7) break;
+    }
+    const best = Uint8Array.from({ length: R }, (_, r) => { let b = 0; for (let l = 1; l < k; l++) if (W[r * k + l] > W[r * k + b]) b = l; return b; });
+    return { labels: Uint8Array.from(row, r => best[r]), W, vote, row };
+  }
+  // Numbers are matched to the current guess and STAPLE runs again, until the guess stays. It starts from the map most like the others.
+  function fuse(maps, k, pop) {
+    const like = maps.map((a, i) => maps.reduce((s, b, j) => i === j ? s : s + same(align(b, a, pop, k), a, pop), 0));
+    let now = Uint8Array.from(maps[like.indexOf(Math.max(...like))]), D, got;
+    for (let round = 0; round < 10; round++) { D = maps.map(m => align(m, now, pop, k)); got = staple(D, k, pop); if (got.labels.every((d, i) => d === now[i])) break; now = got.labels; }
+    return { D, ...got };
+  }
+  // People within 0.1% of equal. The search nearly always gets there by itself; if not, it goes on from where it stopped.
+  function legal(E, prep, k, lab) {
+    for (let t = 0; t < 12 && E.stats(prep, lab, k).maxAbsDevPct > .1; t++) { const it = E.tidySteps(prep, lab, k, { rounds: 1, pairs: k, heat: .02 * t, evenSteps: 400 }); let r; while (!(r = it.next()).done); lab = r.value; }
+    const s = E.stats(prep, lab, k); if (s.maxAbsDevPct > .1 || !s.allContiguous) throw new Error('no legal map'); return Uint8Array.from(lab);
+  }
+  // The guess has loose pieces and unequal people. The search of the State solver makes it a real map; leaving the guess costs.
+  const HOLD = 1.5;                                                                // km of border that it is worth to keep an average block group where all maps put it
+  function finish(E, prep, k, f) {
+    const mean = prep.totalPop / prep.n, price = (i, d) => { const r = f.row[i] * k + d; return HOLD * prep.w[i] / mean * (1 - (f.vote[r] + f.W[r]) / 2); };
+    const it = E.tidySteps(prep, E.repair(prep, f.labels, k), k, { pull: price, rounds: 12, pairs: 6 * k, evenSteps: 200 }); let r; while (!(r = it.next()).done);
+    return legal(E, prep, k, r.value);
+  }
+  // For every unit: the share of the maps that put it where `lab` does
+  const agree = (D, lab) => Float32Array.from(lab, (d, i) => D.reduce((s, m) => s + (m[i] === d), 0) / D.length);
+  // The searches that this page can run again. price: how many times the normal price of a split county.
+  const PRICE = { solver: 1, short: 0, county: 6 };
+  function* search(E, prep, k, method, seed) {
+    const rng = E.makeRng(seed);
+    if (method === 'cuts') {                                                       // straight cuts: halves of halves, then only what makes it a legal map
+      const it = E.run(prep, k, { initialLabels: E.bisect(prep, k, rng), rng, tidyRounds: 0 }); let r, last; while (!(r = it.next()).done) { if (!r.value.partial) yield r.value.labels; last = r.value; }
+      const even = E.tidySteps(prep, last.labels, k, { rounds: 1, pairs: 0, heat: 0, evenSteps: 200 }); while (!(r = even.next()).done); return legal(E, prep, k, r.value);
+    }
+    const it = E.run(prep, k, { initialCenters: E.randomCenters(prep, k, rng), rng, tidyRounds: 0 }); let r, last;
+    while (!(r = it.next()).done) { if (!r.value.partial) yield r.value.labels; last = r.value; }
+    const tidy = E.tidySteps(prep, last.labels, k, { rounds: 30, pairs: 10 * k, heat: .1, evenSteps: 200, countyKm: PRICE[method] * E.countyKm(prep, k) }); while (!(r = tidy.next()).done); return legal(E, prep, k, r.value);
+  }
+  return { align, same, staple, fuse, finish, agree, search };
+})();
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const BASE = String(window.REDISTRICTING_DATA_BASE || '../data/').replace(/\/?$/, '/'), CALM = matchMedia('(prefers-reduced-motion: reduce)');
+const MAPS = [
+  ['official', 'Official map', 'The House districts of the 120th Congress, as of 2026.'],
+  ['solver', 'State solver', 'Looks for short borders and few split counties.'],
+  ['short', 'Short borders', 'The same search, but a split county costs nothing.'],
+  ['county', 'Counties first', 'The same search, but a split county costs six times as much.'],
+  ['cuts', 'Straight cuts', 'Cuts the state in half, then the halves in half, along straight lines.'],
+  ['mesh', 'From a mesh', 'Cuts the state into small blocks with equal people, joins them, then searches.'],
+  ['mix', 'Combined', 'STAPLE puts the ticked maps together.']];
+const LIVE = ['solver', 'short', 'county', 'cuts'], USUAL = ['solver', 'short', 'county', 'cuts', 'mesh'], NAME = Object.fromEntries(MAPS);
+// lab: the maps in view, by name; num: their numbers; mine: the maps that the visitor made; mix: the ticked maps
+const S = { state: '', pick: 'mix', show: 'one', mix: [...USUAL], all: null, d: null, lab: null, num: null, mine: {}, view: null, run: 0, load: 0, job: null, frame: null };
+window.S = S;
+const num = x => Math.round(x).toLocaleString('en-US'), COLS = 3;
+const SHOW = [x => num(x) + ' km', num, x => x.toFixed(x < 10 ? 1 : 0) + '%'];
+async function get(path) { const r = await fetch(BASE + path); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+
+function numbers() {                                 // name -> three numbers, for one state or for all of them together. The mesh map is one try, so it is left out of the sum.
+  if (S.state) return S.num;
+  const st = S.all.states, out = {}; let seats = 0; for (const a in st) seats += S.names[a].seats;
+  for (const [name] of MAPS) if (name !== 'mesh') { const v = [0, 0, 0]; for (const a in st) st[a][name].forEach((x, i) => { v[i] += i < 2 ? x : S.names[a].seats / seats * x; }); out[name] = v; }
+  return out;
+}
+const isUsual = () => S.mix.length === USUAL.length && USUAL.every(m => S.mix.includes(m));
+function rows() {
+  const n = numbers();
+  for (let c = 0; c < COLS; c++) {
+    const used = MAPS.map(([m]) => m).filter(m => n[m] && (c < 2 || m !== 'official')).map(m => n[m][c]), made = MAPS.map(([m]) => m).filter(m => n[m] && m !== 'official').map(m => n[m][c]), low = Math.min(...used), high = Math.max(...used), best = Math.min(...made);
+    for (const [m] of MAPS) {
+      const cell = $('c-' + m + c), none = !n[m] || c === 2 && m === 'official', x = none ? 0 : n[m][c];
+      cell.innerHTML = cell.innerHTML || '<div class="dot"><i></i></div><b></b>';
+      cell.querySelector('.dot').style.visibility = none ? 'hidden' : ''; cell.querySelector('i').style.left = `calc(${high > low ? 100 * (x - low) / (high - low) : 50}%)`;
+      cell.querySelector('b').textContent = none ? '–' : SHOW[c](x); cell.classList.toggle('best', !none && m !== 'official' && high > low && x === best);
+    }
+  }
+  for (const [m] of MAPS) {
+    const on = m === S.pick; $('b-' + m).setAttribute('aria-pressed', on); $('r-' + m).classList.toggle('on', on); $('m-' + m).hidden = !S.mine[m];
+    if (m !== 'mix') { const box = $('x-' + m); box.checked = S.mix.includes(m); box.disabled = !S.state || !!S.job || box.checked && S.mix.length < 3; }
+  }
+}
+function words() {
+  const n = numbers(), name = NAME[S.pick], goal = MAPS.find(m => m[0] === S.pick)[2], a = n[S.pick], o = n.official, st = S.all.states, busy = S.job && S.job.text;
+  let text = `${name}: ${/^STAPLE/.test(goal) ? goal : goal[0].toLowerCase() + goal.slice(1)} `;
+  if (busy) text = busy;
+  else if (S.pick === 'official') text += 'Nobody has to change district.';
+  else if (!a) text += 'Pick a state to see it.';
+  else {
+    const p = Math.round(100 * (a[0] / o[0] - 1)), d = a[1] - o[1];
+    text += `Its borders are ${p ? Math.abs(p) + '% ' + (p < 0 ? 'shorter than' : 'longer than') : 'about as long as'} those of the official ${S.state ? 'map' : 'maps'}, and it splits ${d ? num(Math.abs(d)) + (d < 0 ? ' fewer' : ' more') : 'as many'} ${Math.abs(d) === 1 ? 'county' : 'counties'}.`;
+    if (S.pick === 'mix' && S.state) { const like = liking(), far = like[like.length - 1]; text += ` It is most like ${NAME[like[0][0]]} (${Math.round(100 * like[0][1])}% of people in the same district) and least like ${NAME[far[0]]} (${Math.round(100 * far[1])}%).`; }
+    if (!S.state) text += ` Shorter borders in ${Object.values(st).filter(v => v[S.pick][0] < v.official[0]).length} of ${Object.keys(st).length} states.`;
+  }
+  $('say').textContent = text;
+  const go = $('go'), can = S.state && S.pick !== 'official'; go.hidden = !can; go.disabled = !S.d; go.textContent = S.job ? 'Stop' : S.pick === 'mix' ? '\u25B6 Show the steps' : S.pick === 'mesh' ? '\u25B6 Watch it happen' : S.mine[S.pick] ? '\u25B6 Run it again' : '\u25B6 Run it live';
+  $('back').hidden = !S.state || !!S.job || !Object.keys(S.mine).some(m => m !== 'mix'); $('views').hidden = !S.state;
+  for (const v of ['one', 'all', 'agree']) $('v-' + v).setAttribute('aria-pressed', S.show === v);
+  const link = '#' + S.state + '&map=' + S.pick + (S.show === 'one' || !S.state ? '' : '&view=' + S.show) + (isUsual() ? '' : '&mix=' + S.mix.join('.')); if (location.hash !== link) history.replaceState(null, '', link);
+}
+function liking() { const p = S.d.pop, mix = S.lab.mix; return S.mix.map(m => [m, Combine.same(Combine.align(S.lab[m], mix, p, S.k), mix, p)]).sort((a, b) => b[1] - a[1]); }
+function plot() {                                    // all states: short borders against whole counties
+  const n = numbers(), box = $('stage'), W = box.clientWidth, H = box.clientHeight, L = 64, R = 24, T = 30, B = 52, ALL = MAPS.filter(([m]) => n[m]), X = ALL.map(([m]) => n[m][1]), Y = ALL.map(([m]) => n[m][0]);
+  const span = v => { const a = Math.min(...v), b = Math.max(...v), p = .14 * (b - a); return [a - p, b + p]; }, [x0, x1] = span(X), [y0, y1] = span(Y);
+  const px = x => L + (W - L - R) * (x - x0) / (x1 - x0), py = y => H - B - (H - T - B) * (y - y0) / (y1 - y0), svg = $('plot'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const tick = (a, b) => { const raw = (b - a) / 4, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(q => q * p).find(q => q >= raw); const out = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) out.push(v); return out; };
+  svg.innerHTML = tick(x0, x1).map(v => `<line class="axis" x1="${px(v)}" x2="${px(v)}" y1="${T}" y2="${H - B}"/><text x="${px(v)}" y="${H - B + 18}" text-anchor="middle">${num(v)}</text>`).join('')
+    + tick(y0, y1).map(v => `<line class="axis" x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}"/><text x="${L - 8}" y="${py(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')
+    + `<text x="${L}" y="18">Borders, km</text><text x="${W - R}" y="${H - 12}" text-anchor="end">Counties split</text>`
+    + ALL.map(([m, name], i) => { const right = px(X[i]) < W * .62; return `<g class="${m === S.pick ? 'on' : ''}"><circle cx="${px(X[i])}" cy="${py(Y[i])}" r="${m === S.pick ? 8 : 6}"/><text class="name" x="${px(X[i]) + (right ? 13 : -13)}" y="${py(Y[i]) + 5}" text-anchor="${right ? 'start' : 'end'}">${name}</text></g>`; }).join('');
+  svg.setAttribute('aria-label', 'Plot of borders against split counties for six maps. The numbers are in the table.');
+  $('under').textContent = 'All 44 states together. Lower left is short borders and whole counties. Pick a state to see its maps.';
+}
+function bytes(text) { const s = atob(text), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+function colours(maps, k) {                                 // one colour per district number, the same in all maps
+  const near = Array.from({ length: k }, () => new Map()), e = S.d.edges, out = new Int8Array(k).fill(-1);
+  for (const m in maps) { const l = maps[m]; for (let i = 0; i < e.length; i += 2) { const a = l[e[i]], b = l[e[i + 1]]; if (a !== b) { near[a].set(b, (near[a].get(b) || 0) + 1); near[b].set(a, (near[b].get(a) || 0) + 1); } } }
+  for (const v of [...Array(k).keys()].sort((a, b) => near[b].size - near[a].size || a - b)) { const c = new Float64Array(8); near[v].forEach((x, w) => { if (out[w] >= 0) c[out[w]] += x; }); out[v] = c.indexOf(Math.min(...c)); }
+  return out;
+}
+function nearestGrid(ux, uy, n, w, h) {
+  const cell = Math.max(4, Math.sqrt(w * h / n) * 1.2), gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1, head = new Int32Array(gw * gh).fill(-1), next = new Int32Array(n);
+  const at = (v, top) => Math.min(top - 1, Math.max(0, Math.floor(v / cell)));
+  for (let i = 0; i < n; i++) { const g = at(uy[i], gh) * gw + at(ux[i], gw); next[i] = head[g]; head[g] = i; }
+  return (px, py) => {
+    const gx = Math.floor(px / cell), gy = Math.floor(py / cell); let best = -1, bd = Infinity;
+    for (let r = 0; r < Math.max(gw, gh); r++) {
+      for (let y = Math.max(0, gy - r); y <= Math.min(gh - 1, gy + r); y++) for (let x = gx - r; x <= gx + r; x++) {
+        if (x < 0 || x >= gw || (Math.abs(y - gy) !== r && Math.abs(x - gx) !== r)) continue;
+        for (let i = head[y * gw + x]; i >= 0; i = next[i]) { const dx = ux[i] - px, dy = uy[i] - py, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = i; } }
+      }
+      if (best >= 0 && r * cell * r * cell > bd) break;
+    }
+    return best;
+  };
+}
+function buildView() {                               // which block group is under every pixel
+  const d = S.d, box = $('stage'), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(box.clientWidth * dpr), h = Math.round(box.clientHeight * dpr);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const part of d.outline) for (const ring of part) for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const pad = 12 * dpr, sc = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0)), ox = (w - sc * (x0 + x1)) / 2, oy = (h + sc * (y0 + y1)) / 2;
+  const cv = $('map'); cv.width = w; cv.height = h;
+  const path = new Path2D();
+  for (const part of d.outline) for (const ring of part) { ring.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](ox + sc * x, oy - sc * y)); path.closePath(); }
+  const m = document.createElement('canvas'); m.width = w; m.height = h; const mc = m.getContext('2d'); mc.fill(path, 'evenodd');
+  const mask = mc.getImageData(0, 0, w, h).data, near = nearestGrid(d.x.map(x => ox + sc * x), d.y.map(y => oy - sc * y), d.n, w, h), pix = new Int32Array(w * h).fill(-1);
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) if (mask[4 * p + 3] > 100) pix[p] = near(x + .5, y + .5);
+  S.view = { w, h, dpr, pix, path, lines: new Map(), box: [ox + sc * x0, oy - sc * y1, ox + sc * x1, oy - sc * y0], img: cv.getContext('2d').createImageData(w, h), wide: box.clientWidth, tall: box.clientHeight };
+}
+function lines(lab, wide) {                          // 1 where a border runs
+  const V = S.view; if (V.lines.has(lab)) return V.lines.get(lab); if (V.lines.size > 8) V.lines.clear();
+  const { w, h, pix } = V, on = new Uint8Array(w * h), reach = Math.max(1, Math.round(wide * V.dpr));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, u = pix[p]; if (u < 0) continue;
+    const r = x + 1 < w ? pix[p + 1] : -1, b = y + 1 < h ? pix[p + w] : -1;
+    const side = r >= 0 && lab[r] !== lab[u], below = b >= 0 && lab[b] !== lab[u]; if (!side && !below) continue;
+    for (let j = 1 - (reach >> 1); j <= (reach + 1) >> 1 && reach > 1; j++) {
+      if (side && x + j >= 0 && x + j < w) on[p + j] = 1;
+      if (below && y + j >= 0 && y + j < h) on[p + j * w] = 1;
+    }
+    if (reach === 1) on[p] = 1;
+  }
+  V.lines.set(lab, on); return on;
+}
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function paint(A, B, t) {                            // A, B: labels; t runs from A to B
+  const V = S.view, { pix } = V, a = V.img.data, ink = rgb(css('--line')), pal = [...Array(8).keys()].map(i => rgb(css('--d' + i))), la = lines(A, 2), lb = lines(B, 2);
+  for (let p = 0; p < pix.length; p++) {
+    const u = pix[p], o = 4 * p; if (u < 0) { a[o + 3] = 0; continue; }
+    const ca = pal[S.col[A[u]]], cb = pal[S.col[B[u]]], k = Math.min(1, (la[p] ? 1 - t : 0) + (lb[p] ? t : 0));
+    for (let c = 0; c < 3; c++) { const f = ca[c] * (1 - t) + cb[c] * t; a[o + c] = f + (ink[c] - f) * k; }
+    a[o + 3] = 255;
+  }
+  stamp();
+}
+function stamp() { const V = S.view, g = $('map').getContext('2d'); g.putImageData(V.img, 0, 0); g.lineWidth = 1.3 * V.dpr; g.strokeStyle = css('--ink-2'); g.stroke(V.path); }
+function paintAgree() {                              // a line for every border: the more ticked maps have it, the stronger. Darker land: fewer maps agree there
+  const V = S.view, { pix, w, h } = V, a = V.img.data, ink = rgb(css('--line')), low = rgb(css('--accent')), high = rgb(css('--panel-2')), L = S.mix.map(m => S.lab[m]), M = L.length;
+  const with_ = Combine.agree(L.map(l => Combine.align(l, S.lab.mix, S.d.pop, S.k)), S.lab.mix), count = new Uint8Array(w * h);
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+    const u = pix[p]; if (u < 0) continue; const r = x + 1 < w ? pix[p + 1] : -1, b = y + 1 < h ? pix[p + w] : -1; if ((r < 0 || r === u) && (b < 0 || b === u)) continue;
+    let c = 0; for (const l of L) if (r >= 0 && l[r] !== l[u] || b >= 0 && l[b] !== l[u]) c++; if (!c) continue;
+    for (const q of c === M || V.dpr > 1 ? [p, p + 1, p + w, p + w + 1] : [p]) if (q < count.length && c > count[q]) count[q] = c;
+  }
+  for (let p = 0; p < pix.length; p++) {
+    const u = pix[p], o = 4 * p; if (u < 0) { a[o + 3] = 0; continue; }
+    const s = .75 * (1 - with_[u]), k = count[p] ? .12 + .88 * (count[p] / M) ** 1.6 : 0;
+    for (let c = 0; c < 3; c++) { const f = high[c] + (low[c] - high[c]) * s; a[o + c] = f + (ink[c] - f) * k; }
+    a[o + 3] = 255;
+  }
+  stamp(); const all = S.d.pop.reduce((s, x, i) => s + (with_[i] > .999 ? x : 0), 0) / S.d.pop.reduce((s, x) => s + x, 0);
+  $('under').textContent = `A strong line: a border in all ${M} ticked maps. A faint line: in one of them. Coloured land: the maps disagree. ${Math.round(100 * all)}% of people live where all agree.`;
+  S.sure = with_;
+}
+function paintGrid() {                               // all maps side by side
+  const box = $('grid'), stage = $('stage'), names = MAPS.map(([m]) => m), V = S.view, [x0, y0, x1, y1] = V.box;
+  const space = c => [(stage.clientWidth - 12) / c - 12, (stage.clientHeight - 12) / Math.ceil(names.length / c) - 30], size = c => { const [a, b] = space(c); return Math.min(a / (x1 - x0), b / (y1 - y0)); };
+  const cols = [2, 3, 4].reduce((a, b) => size(b) > size(a) ? b : a), down = Math.ceil(names.length / cols); box.style.gridTemplate = `repeat(${down}, minmax(0, 1fr)) / repeat(${cols}, minmax(0, 1fr))`;
+  if (!box.children.length) for (const m of names) { const b = document.createElement('button'); b.type = 'button'; b.id = 'g-' + m; b.innerHTML = `<canvas aria-hidden="true"></canvas><span>${NAME[m]}</span>`; b.onclick = () => pick(m); box.append(b); }
+  const ink = rgb(css('--line')), pal = [...Array(8).keys()].map(i => rgb(css('--d' + i)));
+  const room = space(cols), f = Math.max((x1 - x0) / (room[0] * V.dpr), (y1 - y0) / (room[1] * V.dpr)), w = Math.max(1, Math.floor((x1 - x0) / f)), h = Math.max(1, Math.floor((y1 - y0) / f));
+  const at = new Int32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) at[y * w + x] = V.pix[Math.min(V.h - 1, Math.floor(y0 + (y + .5) * f)) * V.w + Math.min(V.w - 1, Math.floor(x0 + (x + .5) * f))];
+  for (const m of names) {
+    const cv = $('g-' + m).firstChild, l = S.lab[m]; cv.width = w; cv.height = h; cv.style.objectFit = 'contain'; const g = cv.getContext('2d'), img = g.createImageData(w, h), a = img.data;
+    for (let p = 0; p < at.length; p++) { const u = at[p]; if (u < 0) continue; const r = (p + 1) % w ? at[p + 1] : -1, b = p + w < at.length ? at[p + w] : -1, line = r >= 0 && l[r] !== l[u] || b >= 0 && l[b] !== l[u]; a.set(line ? ink : pal[S.col[l[u]]], 4 * p); a[4 * p + 3] = 255; }
+    g.putImageData(img, 0, 0); $('g-' + m).setAttribute('aria-pressed', m === S.pick);
+  }
+  $('under').textContent = 'Seven maps of the same state. Pick one to look closer.';
+}
+function picture(from) {                             // from: labels to blend from
+  const run = ++S.run; $('tip').hidden = true; if (!S.state) return plot();
+  const grid = S.show === 'all' && !S.job, to = S.job && S.job.lab || S.lab[S.pick]; $('grid').hidden = !grid; $('map').hidden = grid;
+  $('map').setAttribute('aria-label', S.show === 'agree' && !S.job ? `Where ${S.mix.length} maps of ${S.names[S.state].name} agree` : `${NAME[S.pick]}, ${S.names[S.state].name}, ${S.k} districts`);
+  if (grid) return paintGrid(); if (S.show === 'agree' && !S.job) return paintAgree();
+  $('under').textContent = S.job && S.job.blocks ? 'Every colour is a block. Blocks are small in cities and large in the country.' : 'A colour stands for the same district number in every map.';
+  if (!from || from === to || CALM.matches) return paint(to, to, 0);
+  const t0 = performance.now();
+  (function frame(now) { if (run !== S.run) return; const t = Math.min(1, Math.max(0, (now - t0) / 450)); t < 1 ? paint(from, to, t) : paint(to, to, 0); if (t < 1) requestAnimationFrame(frame); })(t0);
+}
+const refresh = from => { rows(); words(); picture(from); };
+function pick(m) { stop(); const from = S.lab && S.show === 'one' ? S.lab[S.pick] : null; S.pick = m; if (S.show === 'all') S.show = 'one'; refresh(from); }
+
+// ---- work in the background: the solver comes from the page of the full State solver, so there is one solver on this site
+function workerMain() {
+  let prep, k, official; const E = self.DistrictEngine;
+  const facts = lab => { const s = E.stats(prep, lab, k); return { num: [s.cutKm, s.countiesSplit, 100 * (1 - Combine.same(lab, official, prep.w))], gap: s.maxAbsDevPct, loose: s.piecesPerDistrict.filter(c => c !== 1).length }; };
+  const own = lab => Combine.align(lab, official, prep.w, k);
+  self.onmessage = ({ data: m }) => {
+    try {
+      if (m.load) { prep = E.prepare(m.load, m.load.graph); k = m.load.k; official = Uint8Array.from(m.load.official); return; }
+      let lab;
+      if (m.mix) { const f = Combine.fuse(m.mix, k, prep.w); if (m.steps) { const raw = own(f.labels); self.postMessage({ id: m.id, raw, ...facts(raw) }); } lab = Combine.finish(E, prep, k, f); }
+      else { const it = Combine.search(E, prep, k, m.method, m.seed); let r; while (!(r = it.next()).done) self.postMessage({ id: m.id, step: own(r.value) }); lab = r.value; }
+      lab = own(lab); self.postMessage({ id: m.id, done: lab, ...facts(lab) });
+    } catch (e) { self.postMessage({ id: m.id, error: String(e && e.message || e) }); }
+  };
+}
+async function helper() {                            // the worker of the state in view, started when first needed
+  if (S.worker) return S.worker; const mine = S.load, d = S.d;
+  S.engine = S.engine || fetch('../fair-lines/index.html').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(t => t.split('<script id="engineSrc">')[1].split('</scr' + 'ipt>')[0]);
+  let engine, graph; try { [engine, graph] = await Promise.all([S.engine, get('graphs/' + S.state + '.json')]); } catch (e) { S.engine = null; throw e; }
+  if (mine !== S.load) throw new Error('left'); if (S.worker) return S.worker;
+  const url = URL.createObjectURL(new Blob([engine, '\n', $('combineSrc').textContent, '\n(', workerMain.toString(), ')();'], { type: 'text/javascript' }));
+  const w = S.worker = new Worker(url); w.postMessage({ load: { n: d.n, x: d.x, y: d.y, pop: d.pop, cty: d.cty, edges: d.edges, bridges: d.bridges, graph, k: S.k, official: S.lab.official } });
+  w.onerror = () => { if (S.worker === w) { fail(); } }; w.onmessage = e => { URL.revokeObjectURL(url); if (S.job && e.data.id === S.job.id) S.job.hear(e.data); }; return w;
+}
+function fail() { stop(); $('say').textContent = 'That did not work. Press the button to try again.'; }
+function stop() { clearTimeout(S.timer); if (!S.job) return; const back = S.job.before; S.job = null; if (S.worker) { S.worker.terminate(); S.worker = null; } if (back) { S.mix = back; } $('go').blur(); }
+let JOBS = 0;
+async function ask(message, text, hear) {
+  const job = S.job = { id: ++JOBS, text, hear, lab: null, before: message.before }; delete message.before; refresh();
+  try { const w = await helper(); if (S.job !== job) return; w.postMessage({ id: job.id, ...message }); } catch (e) { if (S.job === job) fail(); }
+}
+const pause = (ms, then) => { const job = S.job; S.timer = setTimeout(() => { if (S.job === job) then(); }, CALM.matches ? 2 * ms : ms); };
+function runLive() {
+  const m = S.pick; S.show = 'one'; let last = S.lab[m];
+  ask({ method: m, seed: 1 + Math.floor(Math.random() * 1e6) }, `Drawing ${S.names[S.state].name} with ${NAME[m]}…`, a => {
+    if (a.error) return fail();
+    if (a.step) { S.job.lab = a.step; picture(); return; }
+    last = S.job.lab || last; S.job = null; S.lab[m] = a.done; S.num[m] = a.num; S.mine[m] = true; S.view.lines = new Map();
+    if (S.mix.includes(m)) remix(last); else refresh(last);
+  });
+}
+function remix(from, before) {                       // the ticked maps or one of them changed: combine again
+  if (isUsual() && !S.mix.some(m => S.mine[m])) { S.lab.mix = S.stored.mix; S.num.mix = S.kept.mix; delete S.mine.mix; return refresh(from); }
+  ask({ mix: S.mix.map(m => S.lab[m]), before }, 'Combining the ticked maps…', a => { if (a.error) return fail(); S.job = null; S.lab.mix = a.done; S.num.mix = a.num; S.mine.mix = true; refresh(from); });
+}
+function mixSteps() {
+  S.show = 'one'; const old = S.lab.mix;
+  ask({ mix: S.mix.map(m => S.lab[m]), steps: true }, 'STAPLE compares the ticked maps…', a => {
+    if (a.error) return fail();
+    if (a.raw) { S.job.shown = performance.now(); S.job.lab = a.raw; S.job.text = `The guess of STAPLE. People are off by up to ${a.gap < 1 ? a.gap.toFixed(1) : Math.round(a.gap)}%${a.loose ? `, and ${a.loose} of ${S.k} districts are not in one piece` : ''}. Now it is repaired.`; return refresh(old); }
+    const raw = S.job.lab; pause(Math.max(0, 3200 - (performance.now() - S.job.shown)), () => { S.job = null; S.lab.mix = a.done; S.num.mix = a.num; refresh(raw); });
+  });
+}
+async function meshSteps() {
+  S.show = 'one'; const job = S.job = { text: 'Cutting the state into blocks…', lab: null }; refresh();
+  try {
+    const m = S.mesh || (S.mesh = (await get('mesh/' + S.state + '.json')).kinds['30c']); if (S.job !== job) return;
+    const block = new Uint16Array(bytes(m.block).buffer); job.blocks = true; job.lab = block; job.text = `${num(m.blocks)} blocks with about equal people.`;
+    const near = colours({ block }, m.blocks); S.col = near; refresh();
+    pause(2600, () => { S.col = colours(S.lab, S.k); job.blocks = false; job.lab = Combine.align(Uint8Array.from(block, b => m.first[b]), S.lab.official, S.d.pop, S.k); job.text = `The blocks are joined to ${S.k} districts. People are not equal yet.`; refresh();
+      pause(2600, () => { const from = job.lab; S.job = null; refresh(from); }); });
+  } catch (e) { if (S.job === job) fail(); }
+}
+async function open(abbr) {
+  stop(); const mine = ++S.load; S.run++; S.want = abbr; $('again').hidden = true; $('loadText').textContent = 'Loading…'; $('loading').hidden = !abbr;
+  try {
+    if (abbr) {
+      const [d, m] = await Promise.all([get(abbr + '.json'), get('maps/' + abbr + '.json')]); if (mine !== S.load) return;
+      S.d = d; S.k = m.k; S.stored = {}; for (const name in m.maps) S.stored[name] = bytes(m.maps[name]); S.lab = { ...S.stored }; S.kept = { ...S.all.states[abbr] }; S.num = { ...S.kept }; S.mine = {}; S.mesh = null;
+      if (S.worker) { S.worker.terminate(); S.worker = null; } S.col = colours(S.lab, S.k);
+    }
+    S.state = abbr; $('state').value = abbr; $('plot').toggleAttribute('hidden', !!abbr); $('plot').style.display = abbr ? 'none' : ''; $('map').hidden = !abbr; $('grid').hidden = true; $('wrap').classList.toggle('nomap', !abbr);
+    if (abbr) buildView(); else S.view = null;
+    $('loading').hidden = true; if (abbr && !isUsual()) remix(); else refresh(); window.__ready = true;
+  } catch (e) { if (mine !== S.load) return; $('state').value = S.state; $('loading').hidden = false; $('loadText').textContent = `The map of ${S.names[abbr].name} did not load.`; $('again').hidden = false; }
+}
+function fromLink() {
+  const [a, ...rest] = location.hash.slice(1).split('&'), has = new Map(rest.map(p => p.split('='))), first = !location.hash, want = first ? 'PA' : a.toUpperCase(), mix = (has.get('mix') || '').split('.').filter((m, i, l) => m !== 'mix' && NAME[m] && l.indexOf(m) === i);
+  S.pick = NAME[has.get('map')] ? has.get('map') : 'mix'; S.show = ['all', 'agree'].includes(has.get('view')) ? has.get('view') : first ? 'all' : 'one'; S.mix = mix.length > 1 ? MAPS.map(([m]) => m).filter(m => mix.includes(m)) : [...USUAL];
+  return first || Object.hasOwn(S.all.states, want) ? want : '';
+}
+async function start() {
+  try {
+    if (!S.all) {
+      const [us, all] = await Promise.all([get('us.json'), get('maps/numbers.json')]); S.names = us.states; S.all = all;
+      for (const a of Object.keys(all.states).sort((p, q) => S.names[p].name.localeCompare(S.names[q].name))) $('state').add(new Option(S.names[a].name, a));
+      $('rows').innerHTML = MAPS.map(([m, name]) => `<tr id="r-${m}"><td>${m === 'mix' ? '' : `<input type="checkbox" id="x-${m}" aria-label="${name} in the mix">`}</td><th scope="row"><button id="b-${m}" type="button" aria-pressed="false">${name}<span class="note" id="m-${m}" hidden>yours</span></button></th>${[0, 1, 2].map(c => `<td id="c-${m}${c}"></td>`).join('')}</tr>`).join('');
+      for (const [m] of MAPS) { $('b-' + m).onclick = () => pick(m); if (m !== 'mix') $('x-' + m).onchange = () => { const before = [...S.mix]; S.mix = MAPS.map(([a]) => a).filter(a => a !== 'mix' && $('x-' + a).checked); if (S.show !== 'agree') { S.show = 'one'; S.pick = 'mix'; } remix(S.lab.mix, before); }; }
+      $('state').disabled = false;
+    }
+    await open(fromLink());
+  } catch (e) { S.all = null; $('loading').hidden = false; $('loadText').textContent = 'The numbers did not load.'; $('again').hidden = false; }
+}
+$('again').onclick = () => S.all ? open(S.want) : start();
+$('state').onchange = e => open(e.target.value);
+$('go').onclick = () => { if (S.job) { stop(); refresh(); } else if (S.pick === 'mix') mixSteps(); else if (S.pick === 'mesh') meshSteps(); else runLive(); };
+$('back').onclick = () => { for (const m in S.mine) { S.lab[m] = S.stored[m]; S.num[m] = S.kept[m]; } S.mine = {}; if (isUsual()) refresh(); else remix(); };
+for (const v of ['one', 'all', 'agree']) $('v-' + v).onclick = () => { if (S.job) stop(); S.show = v; refresh(); };
+$('theme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', r.dataset.theme); } catch (e) { /* private window */ }
+  if (S.view) picture();
+};
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S.view) picture(); });
+addEventListener('hashchange', () => { if (!S.all) return; const want = fromLink(); if (want !== S.state) open(want); else { stop(); remix(); } });
+new ResizeObserver(() => { const V = S.view, box = $('stage'); if (!S.all || !$('loading').hidden) return; if (!S.state) plot(); else if (V && (V.wide !== box.clientWidth || V.tall !== box.clientHeight)) { buildView(); picture(); } }).observe($('stage'));
+function point(e) {
+  const V = S.view, tip = $('tip'); if (!V || !$('loading').hidden) return;
+  const r = $('map').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, u = V.pix[Math.min(V.h - 1, Math.max(0, Math.floor(y * V.dpr))) * V.w + Math.min(V.w - 1, Math.max(0, Math.floor(x * V.dpr)))];
+  if (u === undefined || u < 0) { tip.hidden = true; return; }
+  if (S.job) { tip.hidden = true; return; }
+  const county = S.d.counties[S.d.cty[u]].name; tip.textContent = S.show === 'agree' ? `${Math.round(S.sure[u] * S.mix.length)} of ${S.mix.length} maps agree. ${county}` : `District ${S.lab[S.pick][u] + 1}. ${county}`;
+  tip.hidden = false; tip.style.left = Math.min(x + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(4, y - tip.offsetHeight - 10) + 'px';
+}
+$('map').addEventListener('pointermove', point); $('map').addEventListener('pointerdown', point); $('map').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+start();
+</script>
+</body>
+</html>

@@ -1,25 +1,25 @@
 # Redistricting Constitution
 
-**Version**: 2.0.0  
+**Version**: 2.0.1  
 **Ratification Date**: 2026-12-12  
-**Last Amended**: 2026-12-24  
+**Last Amended**: 2026-12-25  
 **Status**: Ratified
 
 ---
 
 ## Purpose
 
-Redistricting builds fair-lines toys: equal-population, contiguous, compact districts from Census block groups, shipped as a static site in `site/` plus a Python solver package.
+Redistricting builds map toys: equal-population, contiguous, compact districts from Census block groups, shipped as a static site in `site/` plus a Python solver package.
 
 ---
 
-## Principle I — Fairness Is Defined and Party-Blind
+## Principle I — The Rules Are Fixed and Party-Blind
 
 The solver MUST optimize equal population, contiguity, compactness and county respect only. No party, race or incumbent data MAY enter the solver. Voting Rights Act compliance and communities of interest are out of scope and MUST be stated so.
 
 Race data MAY be used to measure finished plans. It MUST NOT influence which plan is drawn, refined or chosen. Every such measurement MUST name its data source and vintage, and MUST NOT be presented as a finding on Voting Rights Act compliance.
 
-**Rationale**: README "What fair means here" fixes this definition. Measuring a finished plan shows an effect of the party-blind and race-blind method; it does not change the method.
+**Rationale**: README "The rules of a solver map" fixes this definition. Measuring a finished plan shows an effect of the party-blind and race-blind method; it does not change the method.
 
 ---
 
@@ -27,7 +27,7 @@ Race data MAY be used to measure finished plans. It MUST NOT influence which pla
 
 Every data source MUST be listed with its vintage and provenance in the toy's `SOURCES.md`. Known limits (block-group resolution, election-data vintage, single-seed results) MUST be recorded in `STATUS.md` and MUST NOT be hidden in headline claims.
 
-**Rationale**: Claims about fairness are only as good as their data, and STATUS.md tracks the limits.
+**Rationale**: Claims about maps are only as good as their data, and STATUS.md tracks the limits.
 
 ---
 

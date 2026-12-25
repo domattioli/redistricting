@@ -34,7 +34,7 @@ READY = {
     "fair-lines/": "document.getElementById('loading').hidden",
     "draw/": "window.__ready === true",
     "regions/": "window.__ready === true",
-    "mesh/": "window.__ready === true",
+    "state/": "window.__ready === true",
 }
 
 
@@ -167,7 +167,7 @@ def measure(labels, state, seats):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
-@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/", "mesh/#NE"])
+@pytest.mark.parametrize("path", ["", "fair-lines/#WY", "draw/?state=WY", "regions/", "state/#NE"])
 def test_page_loads_without_errors(visit, site_url, path, size, scheme):
     page = visit(path, color_scheme=scheme, **size)
     page.wait_for_load_state("networkidle")
@@ -187,7 +187,7 @@ def test_page_loads_without_errors(visit, site_url, path, size, scheme):
 def test_landing_page_links_and_pictures_resolve(visit, site_url):
     page = visit("")
     cards = page.eval_on_selector_all("a.card", "cards => cards.map(a => a.href)")
-    assert [c.removeprefix(site_url) for c in cards] == ["fair-lines/", "fair-lines/", "draw/", "regions/", "mesh/"]
+    assert [c.removeprefix(site_url) for c in cards] == ["state/", "regions/", "draw/"]
     for i, url in enumerate(cards):
         page.locator("a.card").nth(i).click()
         page.wait_for_url(url + "*")
@@ -304,7 +304,7 @@ def test_unknown_state_code_leaves_draw_usable(visit):
 # ---------------------------------------------------------------- fair-lines: solver and slider
 
 def solve(page, clock):
-    """Press "Draw a new fair map" with a fixed clock (the page seeds its start from the clock)."""
+    """Press "Draw a new map" with a fixed clock (the page seeds its start from the clock)."""
     page.evaluate("clock => { Date.now = () => clock; }", clock)
     page.click("#btnGen")
     page.wait_for_selector("#logList li.done", state="attached", timeout=60_000)  # the steps are inside a closed fold
@@ -344,7 +344,7 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     def slide(value):
         page.evaluate("""value => { const s = document.getElementById('lcSlider');
           s.value = value; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }""", value)
-        words = {0: "Official", 100: "Fair map"}.get(value, "% of people are in a different district")
+        words = {0: "Official", 100: "Solver map"}.get(value, "% of people are in a different district")
         page.wait_for_function("w => document.getElementById('lcOut').textContent.includes(w)", arg=words)
         return page.evaluate("onScreen.state().labels")
 
@@ -457,7 +457,7 @@ def test_regions_page_controls_and_simulator_work(visit):
     assert page.locator("#rows tr.hi").count() == 1
 
     drawn = page.evaluate("Array.from(S.map)")
-    page.click("#draw")
+    page.click("#sizeToday")
     page.wait_for_function("S.run === 0", timeout=30_000)
     assert page.evaluate("Array.from(S.map)") != drawn
     assert regions_map(page) == (seats, 50)
@@ -474,14 +474,19 @@ def test_regions_page_controls_and_simulator_work(visit):
     ("fair-lines/#NM", {"themeBtn", "natViewMos", "natSize", "btnNatSolve", "statePick", "btnGen", "kMinus", "kPlus", "stZin", "colDistrict",
                         "showCur", "showMesh", "btnLink", "btnPic", "lcSlider", "btnDrag", "btnPaint", "btnReset", "el-pres2020", "swing"}),
     ("draw/?state=WY", {"theme", "t-seed", "t-pan", "cmode", "tol", "el", "v-mine", "v-off", "budget"}),
-    ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "oldLines",
+    ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "showSolver", "showNew", "showNone", "house", "oldLines",
                   "compare", "county", "year", "scroll"}),
-    ("mesh/#NE", {"theme", "play", "state", "b30", "b100", "keep", "s0", "s1", "s2", "county"}),
-], ids=["landing", "fair-lines", "draw", "regions", "mesh"])
+    ("state/#NE", {"theme", "state", "go", "v-one", "v-all", "v-agree"} | {"b-" + m for m in ("official", "solver", "short", "county", "cuts", "mesh", "mix")}
+     | {"x-" + m for m in ("official", "solver", "short", "county", "cuts", "mesh")}),
+], ids=["landing", "fair-lines", "draw", "regions", "state"])
 def test_tab_key_reaches_the_main_controls(visit, path, wanted):
     page = visit(path)
     if path == "regions/":
         page.locator("#votes").evaluate("e => { e.open = true; }")
+        page.locator("#official").evaluate("e => { e.open = true; }")
+        page.click("#draw")  # the buttons under the map come with the first new map
+        page.wait_for_function("S.map !== null && S.run === 0", timeout=30_000)
+        page.evaluate("document.activeElement.blur()")
     reached, links = set(), set()
     for _ in range(100):
         page.keyboard.press("Tab")
@@ -492,7 +497,7 @@ def test_tab_key_reaches_the_main_controls(visit, path, wanted):
             break
     assert wanted <= reached, wanted - reached
     if not path:
-        assert {MOUNT + "fair-lines/", MOUNT + "draw/", MOUNT + "regions/", MOUNT + "mesh/"} <= links
+        assert {MOUNT + "state/", MOUNT + "regions/", MOUNT + "draw/"} <= links
 
 
 def test_a_focused_button_works_with_the_enter_key(visit):
@@ -503,7 +508,7 @@ def test_a_focused_button_works_with_the_enter_key(visit):
     assert page.get_attribute("#showNew", "aria-pressed") == "true"
 
 
-@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html", "mesh/index.html"])
+@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html", "state/index.html"])
 def test_every_page_starts_with_its_doctype(name):
     """Without this line a browser lays the page out by its old rules."""
     assert re.match(r'<!doctype html>\s*<html lang="en">', (SITE / name).read_text(encoding="utf-8"), re.I)

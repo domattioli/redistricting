@@ -3,7 +3,7 @@
 Serves site/ under the SUBPATH /projects/redistricting/ (any request outside that prefix is a 404, so a leading-slash URL
 or a ../ escape in a page fails the test) and a second, CORS-enabled data-only server on another port.
 Checks, with zero console errors and zero 4xx/failed requests:
-  subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; mesh.
+  subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; state.
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
 --shots also renews the pictures in docs/img and site/img.
@@ -69,7 +69,7 @@ def watch(pg, errs):
 
 
 def solve(frame):
-    """Press "Draw a new fair map" on fair-lines and wait for the last step. True if the page then ended the run."""
+    """Press "Draw a new map" on fair-lines and wait for the last step. True if the page then ended the run."""
     frame.click("#btnGen")
     frame.wait_for_selector("#logList li.done", state="attached", timeout=180000)
     frame.wait_for_timeout(500)
@@ -173,19 +173,28 @@ def main():
         check(any(u.endswith("/data/borderless.json") for u in pg.reqs) and not pg.errs, f"regions: loads clean {pg.errs}")
         pg.click("#draw")
         pg.wait_for_function("S.map !== null && S.run === 0", timeout=60000)
-        check(pg.inner_text("#tPiece") == "50 of 50" and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
+        check(pg.evaluate("G.pieces") == 50 and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/regions.png"))
-        # mesh
-        pg = page("mesh/")
+        check(any(u.endswith("/data/us_districts.json") for u in pg.reqs), "regions: district lines come from ../data/us_districts.json")
+        for button, view in (("showSolver", "solver"), ("showNone", "none")):
+            pg.click("#" + button)
+            check(pg.evaluate("S.view") == view and not pg.errs, f"regions: view {view} {pg.errs}")
+        # state
+        pg = page("state/")
         pg.wait_for_function("window.__ready === true", timeout=60000)
+        pg.wait_for_timeout(300)
         if SHOTS:
-            pg.screenshot(path=str(ROOT / "docs/img/mesh.png"))
-        pg.click("#s2")
-        check(pg.inner_text("#v0") == "17" and any(u.endswith("/data/mesh/PA.json") for u in pg.reqs) and not pg.errs, f"mesh: Pennsylvania ends with 17 districts {pg.errs}")
+            pg.screenshot(path=str(ROOT / "docs/img/state.png"))
+        check(any(u.endswith("/data/maps/PA.json") for u in pg.reqs) and not pg.errs, f"state: loads clean {pg.errs}")
+        pg.click("#b-mix")
+        pg.click("#go")
+        pg.wait_for_function("S.job", timeout=60000)
+        pg.wait_for_function("!S.job", timeout=60000)
+        check(any(u.endswith("/fair-lines/index.html") for u in pg.reqs) and not pg.errs, f"state: STAPLE runs live {pg.errs}")
         if SHOTS:
-            # the landing page shows five of these pictures, so it comes last
-            for name in ("fair-lines-state", "fair-lines-borderless", "draw-overview", "regions", "mesh"):
+            # the landing page shows three of these pictures, so it comes last
+            for name in ("state", "regions", "draw-overview"):
                 shutil.copyfile(ROOT / f"docs/img/{name}.png", SITE / f"img/{name}.png")
             pg = page("", 1280, 900)
             pg.wait_for_timeout(800)
@@ -224,7 +233,7 @@ def main():
             pg.on("request", lambda r: reqs.append(r.url))
             if setting:  # the line that recipe (b) puts into the toy pages
                 pg.add_init_script(setting)
-            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("mesh", "")))
+            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", ""), ("state", "")))
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
             fl, dr = None, None
@@ -239,7 +248,7 @@ def main():
             dr.wait_for_function("window.__ready === true", timeout=120000)
             ended = solve(fl)
             pg.wait_for_timeout(1500)
-            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all four load, PA solves in the sandbox {errs}")
+            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all load, PA solves in the sandbox {errs}")
             data = [u for u in reqs if u.endswith(("/PA.json", "/OH.json"))]
             check(data and all(u.startswith(dorigin if setting else origin) for u in data), f"iframe {label}: the map data comes from the right server")
             pg.close()

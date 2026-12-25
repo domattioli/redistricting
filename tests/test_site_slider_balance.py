@@ -64,7 +64,7 @@ def test_slider_maps_have_equal_districts(virginia, position):
     page.locator("#lcSlider").fill(str(position))
     page.wait_for_function("document.getElementById('lcPlot').hasAttribute('hidden') === false", timeout=60000)
     page.wait_for_timeout(300)
-    assert page.text_content("#mapState") != "fair map"
+    assert page.text_content("#mapState") != "solver map"
     assert largest_gap(page) < 0.15  # the page says "within 0.10%", give or take a block group
 
 

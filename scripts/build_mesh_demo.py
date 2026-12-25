@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Data of the page site/mesh/: python scripts/build_mesh_demo.py [ST ...]
+"""Mesh maps of the page site/state/: python scripts/build_mesh_demo.py [ST ...]
 
-For every state with two or more districts and four kinds of mesh: the block of every block group, the district of every
+For every state with two or more districts and each kind of mesh: the block of every block group, the district of every
 block (the first map) and the district of every block group in the finished map. The first seed that ends in one piece with equal people (0.1%) is taken, not the best of several.
 The study is docs/mesh-size/result.md. These maps are pictures of the method. Nothing in the study was computed from them.
 """
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from research.mesh_size import common, elements, fields  # noqa: E402
 
 OUT = ROOT / "site" / "data" / "mesh"
-KINDS = {"30c": (30, True), "30": (30, False), "100c": (100, True), "100": (100, False)}
+KINDS = {"30c": (30, True)}                                          # blocks per district, and whether blocks stay inside a county
 
 
 def pack(values, kind):

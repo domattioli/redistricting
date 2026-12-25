@@ -404,7 +404,7 @@ def test_every_step_of_the_slider_is_whole_equal_and_counted(visit, state):
         moved = 100 * people[labels != here].sum() / people.sum()
         assert float(text.split("%")[0]) == pytest.approx(moved, abs=0.051)
     page.keyboard.press("End")
-    page.wait_for_function("document.getElementById('mapState').textContent === 'fair map'")
+    page.wait_for_function("document.getElementById('mapState').textContent === 'solver map'")
     assert shown(page)["labels"] == data["plan"]
 
 
@@ -494,7 +494,7 @@ def test_a_changed_official_map_gets_no_verdict_on_pieces(visit):
     assert not re.search(r"one piece|contiguous", page.text_content("#verdict"))
 
 
-def test_a_map_that_is_not_equal_or_not_official_gets_no_unfair_mark(visit):
+def test_a_map_that_is_not_equal_or_not_official_gets_no_bad_mark(visit):
     """The mark says which number is better. The gap of the official map comes from the block groups, so it is never judged,
     and a map with unequal districts is not finished, so nothing on it counts as better."""
     page = visit("#CO")
@@ -569,11 +569,11 @@ def test_the_saved_picture_shows_the_map_and_its_numbers(visit):
         CanvasRenderingContext2D.prototype.fillText = function (text, ...a) { window.written.push(text); return draw.call(this, text, ...a); }; }""")
     with page.expect_download() as download:
         page.click("#btnPic")
-    assert download.value.suggested_filename == "fair-lines-CO.png"
+    assert download.value.suggested_filename == "districts-CO.png"
     assert page.text_content("#shareNote") == "Picture saved."
     title, numbers = page.evaluate("window.written")
     real = assert_scorecard_is_true(page)
-    assert title == "Colorado: fair map, 8 districts"
+    assert title == "Colorado: solver map, 8 districts"
     assert numbers.startswith(f"Population gap {real['worst_deviation_pct']:.2f}% · counties split {real['counties_split']} · ")
     picture = base64.b64encode(Path(download.value.path()).read_bytes()).decode()
     same = page.evaluate("""async (png) => { const map = document.getElementById('map'), pad = (16 * devicePixelRatio);
