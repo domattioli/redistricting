@@ -12,6 +12,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -498,3 +499,26 @@ def test_a_focused_button_works_with_the_enter_key(visit):
     page.keyboard.press("Enter")
     page.wait_for_function("S.map !== null && S.run === 0", timeout=30_000)
     assert page.get_attribute("#showNew", "aria-pressed") == "true"
+
+
+@pytest.mark.parametrize("name", ["index.html", "draw/index.html", "fair-lines/index.html", "regions/index.html"])
+def test_every_page_starts_with_its_doctype(name):
+    """Without this line a browser lays the page out by its old rules."""
+    assert re.match(r'<!doctype html>\s*<html lang="en">', (SITE / name).read_text(encoding="utf-8"), re.I)
+
+
+def test_numbers_on_the_paint_buttons_can_be_read():
+    """WCAG asks for a contrast of 4.5 between the number and the color of its district, in both themes."""
+    def light(color):
+        parts = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        return sum(w * (p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4) for w, p in zip((0.2126, 0.7152, 0.0722), parts))
+
+    html = (SITE / "fair-lines" / "index.html").read_text(encoding="utf-8")
+    themes = re.findall(r"((?:--d\d: *#[0-9a-f]{6}; *)+)\s*--on-d: *(#[0-9a-f]{6})", html)
+    assert len(themes) == 3
+    for colors, number in themes:
+        fills = re.findall(r"#[0-9a-f]{6}", colors)
+        assert len(fills) == 8
+        for fill in fills:
+            low, high = sorted((light(fill), light(number)))
+            assert (high + 0.05) / (low + 0.05) >= 4.5, f"{number} on {fill}"
