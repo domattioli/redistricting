@@ -1139,7 +1139,8 @@ details.fold > summary { font-weight: 600; }
   function countyKm(prep, k) {              // km of border that one split county is worth: depends on the state and on k only
     var c = rcbCached(prep, k);
     if (c.cutKm === undefined) { c.cutKm = 0; for (var i = 0; i < prep.nedges; i++) if (c.labels[prep.er[i]] !== c.labels[prep.ec[i]]) c.cutKm += Math.max(0, prep.bkm[i]); }
-    return 0.15 * c.cutKm / k;
+    // 30% of a district's share of a plain bisection's border. At 15%, 3 of 80 random starts in PA split more counties than the official map.
+    return 0.3 * c.cutKm / k;
   }
 
   // km of border per CSR entry; a neighbour across a penalised line counts as if the border there were shorter, down to below 0
