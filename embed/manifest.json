@@ -185,7 +185,7 @@
     {
       "id": "regions",
       "title": "The whole US",
-      "description": "Four ways to divide the country: today's states and districts, new districts inside today's states, new states with whole districts inside, or 435 districts without states.",
+      "description": "Four ways to divide the country: today's states and districts, new districts inside today's states, new states with whole districts inside, or 435 districts that may cross state lines.",
       "entry": "site/regions/index.html",
       "data": {
         "base_relative_to_entry": "../data/",
@@ -231,6 +231,7 @@
         "site/regions/ (today's states)",
         "site/regions/#states=9&map=1",
         "site/regions/#view=solver",
+        "site/regions/#view=across",
         "site/regions/#view=none"
       ]
     },

@@ -26,7 +26,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 **1. One state, many maps** ([`site/state/index.html`](site/state/index.html)). The official map and five computed ones for each of the 44 states with two or more districts: State solver, Short borders, Counties first, Straight cuts and From a mesh. Run an algorithm live, compare the maps, and combine the ones you tick with STAPLE ([docs/STAPLE.md](docs/STAPLE.md)). Data: `scripts/build_state_maps.py`. The study behind the mesh map ([docs/mesh-size/result.md](docs/mesh-size/result.md)) found that a mesh as the start gives no better maps on average.
 
-**2. The whole US** ([`site/regions/index.html`](site/regions/index.html)). Four ways to divide the country: today's states and districts, today's states with new districts, 2 to 60 new states with whole districts inside, and 435 districts without states. Data: `scripts/build_us_districts.py`.
+**2. The whole US** ([`site/regions/index.html`](site/regions/index.html)). Four ways to divide the country: today's states and districts, today's states with new districts, 2 to 60 new states with whole districts inside, and 435 districts that may cross state lines (or have no states at all). Data: `scripts/build_us_districts.py`.
 
 **3. Draw your own** ([`site/draw/index.html`](site/draw/index.html)). Segment-Anything-style drawing: click a block group and a district grows from it. Then hand off with Finish my map, Improve my map or Solve from my seeds, and compare your plan to the official map on a scorecard.
 

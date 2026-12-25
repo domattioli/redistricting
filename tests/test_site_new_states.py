@@ -827,23 +827,31 @@ def test_the_four_buttons_show_four_maps(visit):  # noqa: F811
     n = stored("us_districts.json")["numbers"]
     assert page.locator("#wayRows tr.hi th").inner_text() == "Today" and page.is_hidden("#oldBox")
     paths = {"today": page.get_attribute("#l-house", "d")}
-    for button, view, name in (("#showSolver", "solver", "New districts"), ("#showNone", "none", "No states")):
+    for button, view, name in (("#showSolver", "solver", "New districts"), ("#showNone", "across", "Across states")):
         page.click(button)
         assert page.url.endswith("#view=" + view) and page.get_attribute(button, "aria-pressed") == "true"
         assert page.locator("#wayRows tr.hi th").inner_text() == name and page.is_hidden("#draw")
         paths[view] = page.get_attribute("#l-house", "d")
-        numbers = n["borderless" if view == "none" else "solver"]
+        numbers = n["borderless" if view == "across" else "solver"]
         assert page.inner_text("#tCut") == f"{numbers['counties_split']:,}"
     assert page.evaluate("[G.pieces, new Set(G.names).size]") == [435, 435]
+    lit = page.evaluate("ROADS.land.map((p, d) => p.getAttribute('fill') === 'var(--panel-2)' ? -1 : d).filter(d => d >= 0)")
+    lived = country()["pop"] > 0
+    assert lit == [d for d in range(435) if len(np.unique(old_state_of_units()[lived & (plan() == d)])) > 1]
+    assert f"{len(lit)} of 435 do" in page.inner_text("#say") and page.is_checked("#oldLines")
+    lines = page.get_attribute("#l-new", "d")
+    page.uncheck("#oldLines")  # a country without states
+    assert page.url.endswith("#view=none") and page.get_attribute("#l-new", "d") == "" != lines
+    assert page.locator("#wayRows tr.hi th").inner_text() == "No states" and "No states" in page.inner_text("#say")
     page.click("#showNew")  # no map yet, so the button draws one
     page.wait_for_function("S.map !== null && " + IDLE, timeout=60_000)
     check_against_recount(page, 50)
     assert "#states=50" in page.url and page.locator("#wayRows tr.hi td").first.inner_text() == page.inner_text("#tRatio")
-    assert len({*paths.values()}) == 3 and page.get_attribute("#l-house", "d") == paths["none"]
+    assert len({*paths.values()}) == 3 and page.get_attribute("#l-house", "d") == paths["across"]
     page.uncheck("#house")
     assert page.get_attribute("#l-house", "d") == ""
     page.click("#showNone")
-    assert page.get_attribute("#l-house", "d") == paths["none"], "without states the districts are the map"
+    assert page.get_attribute("#l-house", "d") == paths["across"], "without states the districts are the map"
     assert page.problems == []
 
 
