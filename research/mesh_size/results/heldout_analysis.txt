@@ -1,0 +1,178 @@
+rough/none: DROPPED (broken maps: CA, NY)
+metis-county/none: NY left out (broken maps: NY)
+page/none: CA left out (broken maps: CA)
+elements-100/people+county: NY left out (broken maps: NY)
+
+family A, cost
+  A   elements-30/people+county            metis/none                           pol    +0.037  median   -0.297  [-0.922, +0.972]  p 1.000  better in 17/32  too small to matter
+  A   elements-30/people+county            page/none                            pol    -0.559  median   -1.372  [-2.094, +1.168]  p 1.000  better in 22/31  unclear
+  A   cells/people                         metis/none                           pol    +0.505  median   +0.490  [-0.675, +1.574]  p 1.000  better in 15/32  too small to matter
+  A   cells/people                         page/none                            pol    +0.003  median   +0.011  [-1.029, +1.027]  p 1.000  better in 14/31  too small to matter
+
+family A, pp_mean
+  A   elements-30/people+county            metis/none                           pol    +0.000  median   +0.000  [-0.005, +0.005]  p 1.000  better in 16/32  too small to matter
+  A   elements-30/people+county            page/none                            pol    -0.001  median   +0.001  [-0.008, +0.004]  p 1.000  better in 18/31  too small to matter
+  A   cells/people                         metis/none                           pol    +0.002  median   +0.001  [-0.003, +0.008]  p 1.000  better in 16/32  too small to matter
+  A   cells/people                         page/none                            pol    +0.000  median   -0.000  [-0.004, +0.004]  p 1.000  better in 14/31  too small to matter
+
+family A, counties_split
+  A   elements-30/people+county            metis/none                           pol    +0.177  median   +0.000  [-0.078, +0.464]  p 0.884  better in 13/32  too small to matter
+  A   elements-30/people+county            page/none                            pol    +0.075  median   +0.000  [-0.355, +0.532]  p 0.991  better in 10/31  too small to matter
+  A   cells/people                         metis/none                           pol    -0.089  median   -0.083  [-0.312, +0.141]  p 0.991  better in 16/32  too small to matter
+  A   cells/people                         page/none                            pol    -0.188  median   +0.000  [-0.484, +0.075]  p 0.884  better in 14/31  too small to matter
+
+family B, cost
+  B1  elements-30/people                   elements-30/even                     fin    -0.666  median   -1.085  [-2.613, +1.301]  p 1.000  better in 19/32  unclear
+  B2  elements-100/people                  elements-100/even                    fin    -3.803  median   -2.256  [-6.023, -1.682]  p 0.013  better in 24/32  better
+  B3  elements-30/people+county            elements-30/even+county              fin    -5.691  median   -5.212  [-8.136, -3.286]  p 0.003  better in 24/32  better
+  B4  elements-30/people+county            elements-30/people                   fin    -9.550  median   -6.597  [-12.548, -6.482]  p 0.002  better in 28/32  better
+  B5  elements-100/people+county           elements-100/people                  fin    -5.014  median   -8.525  [-8.549, -1.070]  p 0.185  better in 25/31  unclear
+  B6  elements-30/people+county+gradation  elements-30/people+county            fin    +2.873  median   +3.431  [+0.047, +5.579]  p 0.694  better in 11/32  unclear
+  B7  cells/people                         cells/none                           fin    +1.804  median   +1.410  [-0.667, +4.460]  p 1.000  better in 12/32  unclear
+  B8  cells/people+direction               cells/people                         fin    -0.601  median   -0.302  [-2.436, +0.989]  p 1.000  better in 19/32  unclear
+  B1  elements-30/people                   elements-30/even                     pol    +0.314  median   +0.139  [-0.523, +1.142]  p 1.000  better in 15/32  too small to matter
+  B2  elements-100/people                  elements-100/even                    pol    -0.165  median   -0.062  [-0.832, +0.509]  p 1.000  better in 17/32  too small to matter
+  B3  elements-30/people+county            elements-30/even+county              pol    +0.376  median   +0.342  [-0.340, +1.149]  p 1.000  better in 14/32  too small to matter
+  B4  elements-30/people+county            elements-30/people                   pol    -0.114  median   -0.263  [-1.319, +1.197]  p 1.000  better in 17/32  too small to matter
+  B5  elements-100/people+county           elements-100/people                  pol    -0.494  median   -0.415  [-1.224, +0.241]  p 1.000  better in 19/31  too small to matter
+  B6  elements-30/people+county+gradation  elements-30/people+county            pol    -0.104  median   +0.276  [-1.392, +1.093]  p 1.000  better in 13/32  too small to matter
+  B7  cells/people                         cells/none                           pol    +0.477  median   +0.135  [-0.207, +1.251]  p 1.000  better in 15/32  too small to matter
+  B8  cells/people+direction               cells/people                         pol    +0.228  median   +0.372  [-0.453, +0.883]  p 1.000  better in 11/32  too small to matter
+
+family B, pp_mean
+  B1  elements-30/people                   elements-30/even                     fin    -0.000  median   +0.004  [-0.007, +0.006]  p 1.000  better in 18/32  too small to matter
+  B2  elements-100/people                  elements-100/even                    fin    +0.013  median   +0.014  [+0.007, +0.019]  p 0.003  better in 23/32  better
+  B3  elements-30/people+county            elements-30/even+county              fin    +0.014  median   +0.013  [+0.007, +0.021]  p 0.012  better in 24/32  better
+  B4  elements-30/people+county            elements-30/people                   fin    +0.015  median   +0.012  [+0.007, +0.023]  p 0.015  better in 23/32  better
+  B5  elements-100/people+county           elements-100/people                  fin    +0.002  median   +0.005  [-0.007, +0.011]  p 1.000  better in 18/31  unclear
+  B6  elements-30/people+county+gradation  elements-30/people+county            fin    -0.009  median   -0.007  [-0.017, -0.002]  p 0.387  better in 13/32  unclear
+  B7  cells/people                         cells/none                           fin    +0.002  median   +0.003  [-0.007, +0.011]  p 1.000  better in 20/32  unclear
+  B8  cells/people+direction               cells/people                         fin    -0.000  median   -0.002  [-0.006, +0.006]  p 1.000  better in 14/32  too small to matter
+  B1  elements-30/people                   elements-30/even                     pol    +0.001  median   +0.001  [-0.002, +0.005]  p 1.000  better in 18/32  too small to matter
+  B2  elements-100/people                  elements-100/even                    pol    -0.000  median   -0.001  [-0.004, +0.004]  p 1.000  better in 14/32  too small to matter
+  B3  elements-30/people+county            elements-30/even+county              pol    -0.001  median   -0.001  [-0.005, +0.002]  p 1.000  better in 14/32  too small to matter
+  B4  elements-30/people+county            elements-30/people                   pol    -0.002  median   -0.000  [-0.009, +0.004]  p 1.000  better in 16/32  too small to matter
+  B5  elements-100/people+county           elements-100/people                  pol    +0.001  median   +0.001  [-0.003, +0.006]  p 1.000  better in 17/31  too small to matter
+  B6  elements-30/people+county+gradation  elements-30/people+county            pol    +0.003  median   +0.003  [-0.003, +0.009]  p 1.000  better in 18/32  too small to matter
+  B7  cells/people                         cells/none                           pol    -0.001  median   +0.002  [-0.005, +0.003]  p 1.000  better in 17/32  too small to matter
+  B8  cells/people+direction               cells/people                         pol    -0.002  median   -0.002  [-0.005, +0.001]  p 1.000  better in 13/32  too small to matter
+
+family B, counties_split
+  B1  elements-30/people                   elements-30/even                     fin    -0.177  median   -0.250  [-0.536, +0.172]  p 1.000  better in 17/32  too small to matter
+  B2  elements-100/people                  elements-100/even                    fin    -0.589  median   -0.583  [-1.156, -0.026]  p 0.610  better in 18/32  unclear
+  B3  elements-30/people+county            elements-30/even+county              fin    -1.266  median   -0.750  [-1.969, -0.609]  p 0.019  better in 21/32  better
+  B4  elements-30/people+county            elements-30/people                   fin    -2.885  median   -2.250  [-3.714, -2.063]  p 0.002  better in 29/32  better
+  B5  elements-100/people+county           elements-100/people                  fin    -1.866  median   -2.000  [-2.989, -0.742]  p 0.056  better in 24/31  unclear
+  B6  elements-30/people+county+gradation  elements-30/people+county            fin    +0.901  median   +0.583  [+0.141, +1.714]  p 0.460  better in 10/32  unclear
+  B7  cells/people                         cells/none                           fin    +0.781  median   +0.333  [+0.193, +1.401]  p 0.242  better in 12/32  unclear
+  B8  cells/people+direction               cells/people                         fin    -0.359  median   -0.083  [-0.719, +0.005]  p 0.654  better in 16/32  too small to matter
+  B1  elements-30/people                   elements-30/even                     pol    +0.031  median   +0.000  [-0.349, +0.432]  p 1.000  better in 10/32  too small to matter
+  B2  elements-100/people                  elements-100/even                    pol    +0.104  median   +0.000  [-0.109, +0.354]  p 1.000  better in 12/32  too small to matter
+  B3  elements-30/people+county            elements-30/even+county              pol    +0.052  median   +0.000  [-0.245, +0.328]  p 1.000  better in 11/32  too small to matter
+  B4  elements-30/people+county            elements-30/people                   pol    +0.052  median   +0.000  [-0.344, +0.443]  p 1.000  better in 12/32  too small to matter
+  B5  elements-100/people+county           elements-100/people                  pol    -0.032  median   +0.000  [-0.242, +0.188]  p 1.000  better in 13/31  too small to matter
+  B6  elements-30/people+county+gradation  elements-30/people+county            pol    -0.224  median   -0.167  [-0.630, +0.172]  p 1.000  better in 18/32  too small to matter
+  B7  cells/people                         cells/none                           pol    +0.094  median   +0.000  [-0.104, +0.292]  p 1.000  better in 11/32  too small to matter
+  B8  cells/people+direction               cells/people                         pol    +0.125  median   +0.000  [-0.203, +0.484]  p 1.000  better in 12/32  too small to matter
+
+family D, cost
+
+family D, pp_mean
+
+family D, counties_split
+
+family quick maps, cost
+  Q   elements-30/people+county            metis/none                           des    +0.814  median   +0.496  [-0.517, +2.181]  p 0.524  better in 14/32  unclear
+  Q   elements-30/people+county            metis-county/none                    des    +0.171  median   -0.878  [-1.403, +1.878]  p 0.846  better in 18/31  too small to matter
+  Q   cells/people                         metis/none                           des    +2.844  median   +2.902  [+1.458, +4.258]  p 0.002  better in 8/32  worse
+  Q   cells/people                         metis-county/none                    des    +2.329  median   +2.381  [+0.908, +3.747]  p 0.014  better in 9/31  worse
+
+family quick maps, pp_mean
+  Q   elements-30/people+county            metis/none                           des    -0.002  median   -0.004  [-0.007, +0.003]  p 0.843  better in 10/32  too small to matter
+  Q   elements-30/people+county            metis-county/none                    des    -0.002  median   +0.000  [-0.008, +0.003]  p 0.843  better in 16/31  too small to matter
+  Q   cells/people                         metis/none                           des    -0.004  median   -0.008  [-0.011, +0.003]  p 0.843  better in 11/32  unclear
+  Q   cells/people                         metis-county/none                    des    -0.006  median   -0.004  [-0.011, -0.001]  p 0.136  better in 9/31  unclear
+
+family quick maps, counties_split
+  Q   elements-30/people+county            metis/none                           des    +0.021  median   +0.000  [-0.443, +0.505]  p 1.000  better in 14/32  too small to matter
+  Q   elements-30/people+county            metis-county/none                    des    +0.048  median   +0.000  [-0.333, +0.495]  p 1.000  better in 14/31  too small to matter
+  Q   cells/people                         metis/none                           des    +0.130  median   -0.167  [-0.437, +0.812]  p 1.000  better in 18/32  too small to matter
+  Q   cells/people                         metis-county/none                    des    +0.086  median   +0.000  [-0.323, +0.602]  p 1.000  better in 15/31  too small to matter
+
+cost when the baseline gets the same seconds
+      elements-30/people+county            metis/none                           pol  0.99 times the seconds, against the best of 1: +0.037, median -0.297, without its best state +0.305
+      elements-30/people+county            page/none                            pol  1.20 times the seconds, against the best of 1: -0.559, median -1.372, without its best state -0.209
+      cells/people                         metis/none                           pol  1.39 times the seconds, against the best of 2: +2.682, median +2.552, without its best state +2.880
+      cells/people                         page/none                            pol  1.22 times the seconds, against the best of 1: +0.003, median +0.011, without its best state +0.277
+      elements-30/people+county            metis/none                           des  0.99 times the seconds, against the best of 1: +0.814, median +0.496, without its best state +1.066
+      elements-30/people+county            metis-county/none                    des  0.88 times the seconds, against the best of 1: +0.171, median -0.878, without its best state +0.466
+      cells/people                         metis/none                           des  1.57 times the seconds, against the best of 2: +5.399, median +5.384, without its best state +5.668
+      cells/people                         metis-county/none                    des  1.72 times the seconds, against the best of 2: +4.723, median +4.721, without its best state +4.953
+
+family C, 100 * log(price ratio)
+  C1: matters
+    price_per_district    -5.29  [-8.00, -3.24]  median -3.77  32 states  p 0.000  matters
+    price_strict          -6.43  [-10.73, -3.56]  median -3.97  32 states  p 0.000  matters
+    price                 -4.35  [-7.19, -2.15]  median -4.18  32 states  (no verdict)
+  C2 -: unclear
+    price_per_district    -1.34  [-2.86, -0.09]  median -0.53  32 states  p 0.120  no difference that matters
+    price_strict          -2.57  [-5.28, -0.55]  median -1.35  32 states  p 0.039  unclear
+    price                 -3.35  [-4.54, -2.17]  median -2.95  32 states  (no verdict)
+  C2 county: no difference that matters
+    price_per_district    +0.59  [-0.27, +1.50]  median +0.64  32 states  p 0.218  no difference that matters
+    price_strict          +0.19  [-0.93, +1.33]  median -0.33  32 states  p 0.756  no difference that matters
+    price                 +0.32  [-0.39, +1.05]  median +0.58  32 states  (no verdict)
+  C3: matters
+    price_per_district   +10.70  [+8.48, +12.78]  median +10.90  32 states  p 0.000  matters
+    price_strict          +9.88  [+7.22, +11.97]  median +10.51  32 states  p 0.000  matters
+    price                +13.68  [+11.11, +16.02]  median +13.87  32 states  (no verdict)
+  S C1 at 100: matters
+    price_per_district    -4.55  [-6.31, -3.16]  median -3.65  32 states  p 0.001  matters
+    price_strict          -5.20  [-7.24, -3.70]  median -3.77  32 states  p 0.001  matters
+    price                 -5.83  [-7.10, -4.63]  median -4.86  32 states  (no verdict)
+  S C1 even+cap: matters
+    price_per_district    -4.05  [-5.35, -2.73]  median -3.69  32 states  p 0.001  matters
+    price_strict          -4.13  [-5.40, -2.78]  median -3.52  32 states  p 0.001  matters
+    price                 -4.96  [-6.13, -3.83]  median -4.60  32 states  (no verdict)
+  S C2 at 30 -: unclear
+    price_per_district    -0.24  [-2.86, +1.90]  median +0.27  32 states  p 1.000  no difference that matters
+    price_strict          -1.29  [-6.26, +1.77]  median +0.84  32 states  p 1.000  unclear
+    price                 +2.47  [-0.51, +4.74]  median +3.14  32 states  (no verdict)
+  S C2 at 30 county: no difference that matters
+    price_per_district    +1.00  [+0.19, +2.05]  median +1.08  32 states  p 0.145  no difference that matters
+    price_strict          +1.00  [+0.11, +1.86]  median +1.11  32 states  p 0.174  no difference that matters
+    price                 +1.87  [+0.93, +3.00]  median +1.17  32 states  (no verdict)
+  S C3 county: unclear
+    price_per_district    +2.91  [+2.15, +3.73]  median +2.73  32 states  p 0.001  unclear
+    price_strict          +2.67  [+1.87, +3.50]  median +2.45  32 states  p 0.001  unclear
+    price                 +1.81  [+1.14, +2.61]  median +1.10  32 states  (no verdict)
+  S C3 at 100: matters
+    price_per_district    +6.30  [+5.27, +7.41]  median +5.82  32 states  p 0.001  matters
+    price_strict          +5.60  [+4.08, +6.98]  median +6.20  32 states  p 0.001  matters
+    price                 +6.77  [+5.08, +8.26]  median +8.00  32 states  (no verdict)
+  S no limit 30 -: unclear
+    price_per_district    -1.58  [-4.66, +1.17]  median +0.40  32 states  p 1.000  unclear
+    price_strict          +0.40  [-4.77, +3.69]  median +1.98  32 states  p 1.000  unclear
+    price                 +2.59  [-0.43, +4.95]  median +3.61  32 states  (no verdict)
+  S no limit 30 county: unclear
+    price_per_district    -2.10  [-6.04, +0.85]  median +0.13  32 states  p 1.000  unclear
+    price_strict          +2.45  [+0.85, +4.32]  median +1.19  32 states  p 0.039  unclear
+    price                 +2.08  [+1.11, +3.26]  median +1.28  32 states  (no verdict)
+  S no limit 100 -: unclear
+    price_per_district    -1.37  [-3.04, +0.20]  median -1.17  32 states  p 0.574  unclear
+    price_strict          -1.80  [-4.67, +0.48]  median -0.96  32 states  p 0.802  unclear
+    price                 -3.31  [-4.54, -2.08]  median -2.82  32 states  (no verdict)
+  S no limit 100 county: no difference that matters
+    price_per_district    +0.51  [-0.53, +1.62]  median +0.49  32 states  p 1.000  no difference that matters
+    price_strict          +0.71  [-0.56, +2.11]  median -0.00  32 states  p 0.966  no difference that matters
+    price                 +0.27  [-0.45, +0.98]  median +0.62  32 states  (no verdict)
+
+question 1:
+  size rule: gives a better balanced start only
+    with 30 elements per district: no lines -0.2%, unclear; county +1.0%, no difference that matters
+  county lines: sets the mesh only
+  gradation limit: does not matter
+  pull of a cell: does not matter
+  direction of county lines: does not matter
+faster, for quick maps: no
+question 2: no
