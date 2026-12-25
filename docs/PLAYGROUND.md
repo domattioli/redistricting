@@ -23,6 +23,7 @@ or the page says why it cannot.
 | `site/data/play/shapes.json` | unit outlines, quantised |
 | `site/data/play/SOURCES.md` | source, date and licence of every input |
 | `site/play/engine.js` | the solver, plain script, no DOM; runs in a Worker and in Node |
+| `site/play/view.js` | colors, ragged districts and the reasons for a shape, plain script, no DOM |
 | `site/play/index.html` | the page |
 
 ## Unit graph (`us.json`)
@@ -44,6 +45,7 @@ Numbers are JSON arrays. All per-unit arrays have length `n`, all per-edge array
 Global `PlayEngine` (also `module.exports`).
 
 ```js
+Object.assign(usJson, PlayEngine.outlines(usJson, shapesJson)); // optional: true area, centre and spread of each unit
 const g = PlayEngine.load(usJson);                    // once
 const run = PlayEngine.solve(g, opt);                 // a generator
 for (const s of run) { s.labels /* Int16Array(n) */; s.progress /* 0..1 */; s.stats; }
@@ -70,6 +72,26 @@ compactness, moved_share, seats_d, seats_r, notes: [string] }`
 
 Every returned final map has: exactly `k` non-empty pieces, each connected over the edges, people within
 `tolerance` of the share (or a note that says by how much it could not).
+
+- `state_dev`: when no piece crosses a state line, the largest gap from the equal share of the piece's own state; otherwise
+  null.
+- `outlines()` puts Alaska and Hawaii back at their true size and place. Without it a piece of one unit is rated as a circle.
+- `compact` makes every border longer in the solver's sum, so it pulls toward short borders.
+
+## Colors that stay
+
+The page used to choose all colors again for every half-made map, so the whole map flashed while the solver worked.
+`PlayView.colors()` starts from what is on screen: a district keeps the color that covers most of it, and only gives way
+when a neighbour has the better claim. Half-made maps are drawn at most every 0.4 seconds, and not at all with
+`prefers-reduced-motion`. `tests/test_play_view.js` counts the color changes during a run.
+
+## Games and scores
+
+Each game but Free play switches on its own rules (`CHALLENGES` in the page). The daily puzzle always starts from seed 0 with
+"Join and re-cut", so everyone sees the same map on a given day. "Equal" is measured inside each state when there are 435
+districts and none crosses a state line. Best scores from before December 25, 2026 came from another solver; the page keeps
+new ones under `play-best2-` and leaves the old ones alone. Links from before that date open with the same settings, but the
+solver draws a different map for them.
 
 ## Rules
 

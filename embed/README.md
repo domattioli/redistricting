@@ -5,7 +5,7 @@ The toys are static pages under `site/`. They need no build step, no server code
 ```
 site/
   index.html            optional landing page
-  play/                 whole-US playground: index.html, engine.js, worker.js (data in data/play/)
+  play/                 whole-US playground: index.html, engine.js, view.js, worker.js (data in data/play/)
   state/index.html      one state, many maps          (two files per state opened; one more, and a Blob Web Worker,
                                                      when a visitor runs something. Needs fair-lines/ next to it)
   regions/index.html    the whole US                  (two data files, 0.4 MB; a third, 0.02 MB,
@@ -13,7 +13,7 @@ site/
   draw/index.html       draw your own districts
   fair-lines/index.html the full state solver         (uses a Blob Web Worker)
   skin.css, fonts/      shared colours and web fonts, loaded by the toys as ../skin.css
-  data/                 shared JSON, 69.0 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+  data/                 shared JSON, 68.9 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
                         national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
                         borderless.json, borderless_votes.json and us_districts.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw),
                         maps/numbers.json, maps/<ST>.json x44 and mesh/<ST>.json x44 (state).
@@ -78,7 +78,7 @@ If your generator rewrites or hashes static files, exclude this folder from proc
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 69.0 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `play/`, `state/`, `regions/`, `draw/` and `fair-lines/`, right after `<meta charset="utf-8">`:
+Host the pages yourself but leave out the 68.9 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `play/`, `state/`, `regions/`, `draw/` and `fair-lines/`, right after `<meta charset="utf-8">`:
 
 ```html
 <script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
@@ -126,12 +126,12 @@ If your site sets a CSP, the framed pages need:
 - `worker-src blob:` (state and fair-lines only; the other toys use no workers)
 - `img-src data:` (fair-lines national size overlay is a data URI)
 - `connect-src 'self'` plus `https://cdn.jsdelivr.net` if you use the CDN base
-- `play/` only: `script-src 'self'` (for `engine.js`) and `worker-src 'self'` (for `worker.js`)
+- `play/` only: `script-src 'self'` (for `engine.js` and `view.js`) and `worker-src 'self'` (for `worker.js`)
 - landing page (`site/index.html`) only: `img-src 'self'` for its two pictures. No page makes a request to another host unless you point the data base at one. There is no analytics or tracking.
 - `frame-src` / `child-src` on the host page allowing the origin that serves the toys; the toys set no `X-Frame-Options` or `frame-ancestors`, so do not add one on the server that hosts them.
 
 ## Notes
 
-- Sizes: `site/` is 71.8 MB, of which `site/data/` is 69.0 MB. Toy pages are 0.05 MB (state), 0.1 MB (regions), 1.3 MB (draw, includes Pennsylvania) and 0.2 MB (fair-lines).
+- Sizes: `site/` is 71.8 MB, of which `site/data/` is 68.9 MB. Toy pages are 0.05 MB (state), 0.1 MB (regions), 1.3 MB (draw, includes Pennsylvania) and 0.2 MB (fair-lines).
 - Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. `regions/#view=solver` opens new districts in today's states, `regions/#view=across` districts that may cross state lines, and `regions/#view=none` the same districts without states. `state/#PA&map=county` opens one state and one kind of map; `&view=all` and `&view=agree` choose the view, and `&map=mix&mix=solver.county` combines two maps. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.
