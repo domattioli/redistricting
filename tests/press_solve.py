@@ -3,6 +3,7 @@
 A page may only say that its districts are in one piece when this finds no broken district::
 
     python tests/press_solve.py draw                          # all states, 4 presses each
+    python tests/press_solve.py draw --states CA+,PA+,TX+     # the maps of several states
     python tests/press_solve.py fair --presses 10 --states PA,OH,HI
     python tests/press_solve.py draw --seed 77 --json out.json
 
@@ -66,7 +67,7 @@ def draw_finish(page, state, seed):
     k = page.evaluate("S.k")
     _own_districts(page, 0.4)
     if k == 1:
-        return page.evaluate("Array.from(S.labels)")
+        return None                 # one seat: nothing is left for the solver
     # Without room for the rest the button only says so; that is no map.
     return _draw(page, "#finish") or None
 
@@ -83,23 +84,18 @@ def draw_improve(page, state, seed):
 
 # ---------------------------------------------------------------- fair-lines/
 
-RECORD = """() => { if (window.scored) return; window.scored = {}; const stats = DistrictEngine.stats;
-  DistrictEngine.stats = function (prep, labels, k) { window.scored = { labels: Array.from(labels), k }; return stats.apply(this, arguments); }; }"""
-
-
 def fair_fresh(page, state, seed):
-    page.evaluate(RECORD)
     page.evaluate("seed => { Date.now = () => 1e6 + 7919 * seed; }", seed)      # the page takes its start from the clock
     page.click("#btnGen")
-    page.wait_for_selector("#logList li.done", timeout=LIMIT)
+    page.wait_for_selector("#logList li.done", state="attached", timeout=LIMIT)      # the steps are inside a closed fold
     page.wait_for_function("!document.getElementById('btnGen').textContent.includes('Stop')", timeout=LIMIT)
-    return page.evaluate("window.scored.labels")
+    return page.evaluate("onScreen.state().labels")
 
 
 WAYS = {
-    "draw": ("draw/?state={}", "window.__ready === true",
+    "draw": (lambda st: "draw/?region=" + st[:-1] if st.endswith("+") else "draw/?state=" + st, "window.__ready === true",
              {"quick": draw_quick, "finish": draw_finish, "seeds": draw_seeds, "improve": draw_improve}),
-    "fair": ("fair-lines/#{}", "document.getElementById('loading').hidden", {"fresh": fair_fresh}),
+    "fair": (lambda st: "fair-lines/#" + st, "document.getElementById('loading').hidden", {"fresh": fair_fresh}),
 }
 
 
@@ -145,7 +141,7 @@ def main(argv=None):
         for state in a.states.split(","):
             page, errors = browser.new_page(viewport={"width": 1280, "height": 900}), []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(url + path.format(state))
+            page.goto(url + path(state))
             page.wait_for_function(ready, timeout=60_000)
             country, line = rc.read(state), []
             for i in range(a.presses):

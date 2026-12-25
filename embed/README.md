@@ -7,10 +7,13 @@ site/
   index.html            optional landing page
   fair-lines/index.html state solver + borderless US   (uses a Blob Web Worker)
   draw/index.html       draw your own districts
-  regions/index.html    re-draw the states             (self-contained, no data fetch)
+  regions/index.html    re-draw the states             (one data file, 0.3 MB; a second, 0.02 MB,
+                                                     when a visitor opens the votes)
   skin.css, fonts/      shared colours and web fonts, loaded by the three toys as ../skin.css
-  data/                 shared JSON, 39.3 MB: <ST>.json x50, national.json, us.json, us_sizefn.json,
-                        layers/<ST>.json (draw), regions/<ST>.json (draw)
+  data/                 shared JSON, 57.8 MB: <ST>.json x50, graphs/<ST>.json and shapes/<ST>.json (real borders),
+                        national.json, national_borders.json, national_counties.json, us.json, us_sizefn.json,
+                        borderless.json and borderless_votes.json (regions), cities.json, layers/<ST>.json, regions/<ST>.json (draw).
+                        No page reads borderless_plan.json: it is there for recounts.
   img/                  screenshots
 ```
 
@@ -46,7 +49,7 @@ Then link or iframe each toy:
 ```html
 <iframe src="/projects/redistricting/fair-lines/#PA" title="Fair Lines: equal-population districts"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
 <iframe src="/projects/redistricting/draw/" title="Draw your own districts"
         width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
@@ -54,14 +57,14 @@ Then link or iframe each toy:
 
 <iframe src="/projects/redistricting/regions/" title="Re-draw the states"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        sandbox="allow-scripts allow-same-origin" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 ```
 
 If your generator rewrites or hashes static files, exclude this folder from processing; the pages are single-file and contain inline script and style that must stay intact.
 
 ## Recipe (b): iframe the pages, data from jsDelivr
 
-Host the pages yourself but leave out the 39 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in `fair-lines/index.html` and `draw/index.html`, right after `<meta charset="utf-8">`:
+Host the pages yourself but leave out the 58 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `fair-lines/`, `draw/` and `regions/`, right after `<meta charset="utf-8">`:
 
 ```html
 <script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
@@ -72,14 +75,12 @@ Then iframe your copies:
 ```html
 <iframe src="/projects/redistricting/fair-lines/#PA"
         title="Fair Lines" width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
 <iframe src="/projects/redistricting/draw/?state=OH"
         title="Draw your own districts" width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
-
-`regions/` needs no data.
 
 Replace `COMMIT_OR_TAG` with a full commit hash or a tag. Do not use a branch name in production: jsDelivr caches branch URLs for up to 12 hours. Check a pin with `curl -I https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/us.json` (expect 200 and `access-control-allow-origin: *`). The largest file, `national.json`, is 9.3 MB; jsDelivr's documented per-file limit for GitHub is 20 MB.
 
@@ -95,8 +96,8 @@ If you serve nothing, link to the repository and let visitors run it locally (`p
 
 ## Iframe attributes: why these
 
-- `sandbox="allow-scripts allow-same-origin"`: scripts are required; same-origin is required so the page can fetch its data from your origin and so the Blob Web Worker (national solve) starts. The toys open no popups, downloads, forms or top-level navigation, so none of those sandbox tokens are needed. They store nothing; they only read the `localStorage` key `theme` (`light` or `dark`), so a site on the same origin can set the starting theme. Note that scripts plus same-origin on a same-origin page lets the framed page remove its own sandbox, so the sandbox only protects when the toys are hosted on a different origin than your site (recipe b with the pages on a separate subdomain).
-- `allow`: no Permissions-Policy features (camera, geolocation, fullscreen, ...) are used, so omit it.
+- `sandbox="allow-scripts allow-same-origin"`: scripts are required; same-origin is required so the page can fetch its data from your origin and so the Blob Web Worker (national solve) starts. The state solver also offers its map as a picture to save, which needs `allow-downloads`. The toys open no popups, forms or top-level navigation, so none of those sandbox tokens are needed. In `localStorage` they keep the key `theme` (`light` or `dark`), so a site on the same origin can set the starting theme; the state solver also keeps the visitor's last maps and settings (keys that start with `fairlines.`). Nothing is sent anywhere. Note that scripts plus same-origin on a same-origin page lets the framed page remove its own sandbox, so the sandbox only protects when the toys are hosted on a different origin than your site (recipe b with the pages on a separate subdomain).
+- `allow="clipboard-write"`: the "Copy link" button of the state solver and of Re-draw the states needs it when the toy is on another origin. No other Permissions-Policy feature (camera, geolocation, fullscreen, ...) is used.
 - `referrerpolicy="no-referrer"`: nothing needs the referrer.
 - Height: use `min-height` as above; the pages are fixed-layout dashboards, not auto-sizing, so there is no `postMessage` resize protocol.
 - Both recipes above are exercised by `scripts/verify_site.py` (same-origin host, and a cross-origin host with the data on another origin).
@@ -116,6 +117,6 @@ If your site sets a CSP, the framed pages need:
 
 ## Notes
 
-- Sizes: `site/` is 42.5 MB, of which `site/data/` is 39.3 MB. Toy pages are 0.2 MB (fair-lines), 0.9 MB (draw, includes Pennsylvania) and 0.6 MB (regions).
-- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. There is no file for the District of Columbia, which has no voting House seat.
+- Sizes: `site/` is 60.7 MB, of which `site/data/` is 57.8 MB. Toy pages are 0.2 MB (fair-lines), 1.3 MB (draw, includes Pennsylvania) and 0.1 MB (regions).
+- Deep links: `fair-lines/#PA` opens a state (any of the 50 postal codes; an unknown code opens Pennsylvania); `draw/?state=OH` and `draw/?region=PA` load from the data base. Pennsylvania in `draw/` is embedded and needs no data fetch. `regions/#states=9&map=1` opens a map of nine states. There is no file for the District of Columbia, which has no voting House seat.
 - After a change to `site/`, run `python scripts/verify_site.py`.

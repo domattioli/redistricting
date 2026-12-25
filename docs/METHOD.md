@@ -24,6 +24,8 @@ which runs the same steps in the browser and adds one more, a clean-up:
 
 - Each start uses random centres instead of step 2. The random numbers come from a fixed seed, the same for every
   state, so a second run gives the same maps.
+- Before the clean-up, people are made equal: the two neighbouring districts with the steepest difference are joined and
+  cut again, by a line, by distance from a random block group, or by moving block groups across the border.
 - The clean-up joins two neighbouring districts and cuts them again along a straight line in a random direction, with
   whole counties on each side of the line, or moves one block group across a border. It keeps a change when the map
   gets shorter borders and fewer split counties. Early on it also accepts some changes for the worse, so that it does
@@ -40,7 +42,7 @@ python scripts/store_plans.py --check                      # do the stored plans
 ```
 
 The Python package below has steps 1 to 7 without the clean-up, so its maps differ from the stored ones: with one start
-per state they split 846 counties in total instead of 252, and the district borders are 37% longer.
+per state they split 846 counties in total instead of 257, and the district borders are 37% longer.
 
 **Novelty: none claimed.** Every step above is an established method (see
 References). Balanced centroidal power diagrams for districting go back to
@@ -86,7 +88,8 @@ What this rule does not say:
   are good for comparing maps with each other. They are not survey values.
 - **A very short border counts.** Any length above zero makes two block groups neighbours, although the file is not
   exact to the metre. One stored district depends on that: Colorado's district 1 is held together by a border of 2 m.
-  Without all borders shorter than 100 m, 4 of the 435 stored districts would come apart (in Colorado and New York).
+  Without all borders shorter than 100 m, 5 of the 435 stored districts would come apart (in Colorado, New York and
+  Texas).
 - **Water links are the fewest that work.** An island has one link even if ferries or
   bridges go to several places. A real map can use a crossing that is not on our list.
 - **Official maps are drawn from smaller pieces.** This site gives each whole block group
@@ -160,7 +163,7 @@ before using a plan for anything official.
 ## Results (2020 block groups, 2020 seats)
 
 All 50 states (435 districts, 239,209 block groups), solved on real shared borders by the state page's solver with 8 starts per state. Every district is one piece on real borders and the listed water links.
-Largest difference from equal population: 0.10% (CT). Mean Polsby-Popper of the 44 states with more than one district: 0.40. Split counties in total: 252. District borders in total: 65,271 km.
+Largest difference from equal population: 0.10% (CT). Mean Polsby-Popper of the 44 states with more than one district: 0.40. Split counties in total: 257. District borders in total: 65,095 km.
 `scripts/store_plans.py` writes the table and the line above it from the stored plans.
 
 Polsby-Popper is 4π × area / perimeter². Here it is measured on the Census outlines, so a jagged coast lowers it: Alaska as one single district scores 0.01. Earlier versions of this table measured it on the drawn cells, which are smoother; those numbers (mean 0.42) cannot be compared with these. Reock (area / area of the smallest circle around it) is still measured on the drawn cells. Alaska has one district, so nothing is drawn there. The earlier tables are in the git history.
@@ -172,8 +175,8 @@ The 44 states with more than one district, all maps measured in the same way on 
 | Districts in more than one piece | 149 | 0 | not counted, see above |
 | Difference from equal population, mean of states / worst state | 0.08% / 0.20% | 0.08% / 0.10% | not comparable |
 | Mean Polsby-Popper | 0.29 | 0.40 | 0.26 |
-| District borders | 93,999 km | 65,271 km | 103,767 km |
-| Split counties | 866 | 252 | 401 |
+| District borders | 93,999 km | 65,095 km | 103,767 km |
+| Split counties | 866 | 257 | 401 |
 
 Official maps are drawn from census blocks, which are smaller than block groups, and must meet rules that this solver does
 not know, such as the Voting Rights Act and state law. The table shows what the measures give. It does not say that one map
@@ -185,11 +188,11 @@ is lawful or right.
 | AK | 1 | 504 | 0.000 | 0.011 | 0.146 | 0 | yes | 0 |
 | AZ | 9 | 4,773 | 0.099 | 0.458 | 0.480 | 4 | yes | 1,862 |
 | AR | 4 | 2,294 | 0.079 | 0.392 | 0.512 | 2 | yes | 1,035 |
-| CA | 52 | 25,607 | 0.099 | 0.417 | 0.481 | 22 | yes | 6,493 |
+| CA | 52 | 25,607 | 0.100 | 0.410 | 0.471 | 25 | yes | 6,503 |
 | CO | 8 | 4,058 | 0.098 | 0.485 | 0.482 | 7 | yes | 1,577 |
 | CT | 5 | 2,716 | 0.100 | 0.405 | 0.456 | 3 | yes | 335 |
 | DE | 1 | 706 | 0.000 | 0.346 | 0.258 | 0 | yes | 0 |
-| FL | 28 | 13,388 | 0.097 | 0.401 | 0.423 | 19 | yes | 3,007 |
+| FL | 28 | 13,388 | 0.097 | 0.409 | 0.443 | 20 | yes | 3,107 |
 | GA | 14 | 7,446 | 0.099 | 0.405 | 0.481 | 10 | yes | 2,476 |
 | HI | 2 | 1,083 | 0.031 | 0.144 | 0.090 | 1 | yes | 23 |
 | ID | 2 | 1,284 | 0.026 | 0.304 | 0.345 | 0 | yes | 674 |
@@ -212,18 +215,18 @@ is lawful or right.
 | NH | 2 | 997 | 0.090 | 0.337 | 0.333 | 1 | yes | 159 |
 | NJ | 12 | 6,599 | 0.096 | 0.425 | 0.508 | 8 | yes | 759 |
 | NM | 3 | 1,614 | 0.081 | 0.505 | 0.460 | 2 | yes | 914 |
-| NY | 26 | 16,070 | 0.100 | 0.422 | 0.448 | 15 | yes | 1,952 |
-| NC | 14 | 7,111 | 0.095 | 0.430 | 0.506 | 7 | yes | 2,348 |
+| NY | 26 | 16,070 | 0.093 | 0.433 | 0.470 | 15 | yes | 1,908 |
+| NC | 14 | 7,111 | 0.099 | 0.432 | 0.518 | 8 | yes | 2,161 |
 | ND | 1 | 632 | 0.000 | 0.530 | 0.537 | 0 | yes | 0 |
-| OH | 15 | 9,472 | 0.093 | 0.462 | 0.505 | 10 | yes | 2,126 |
+| OH | 15 | 9,472 | 0.100 | 0.477 | 0.508 | 11 | yes | 2,084 |
 | OK | 5 | 3,374 | 0.052 | 0.467 | 0.511 | 2 | yes | 1,100 |
 | OR | 6 | 2,970 | 0.084 | 0.446 | 0.528 | 4 | yes | 1,246 |
 | PA | 17 | 10,173 | 0.087 | 0.453 | 0.496 | 11 | yes | 2,370 |
 | RI | 2 | 792 | 0.083 | 0.199 | 0.237 | 1 | yes | 41 |
 | SC | 7 | 3,408 | 0.099 | 0.382 | 0.505 | 4 | yes | 1,389 |
 | SD | 1 | 694 | 0.000 | 0.577 | 0.494 | 0 | yes | 0 |
-| TN | 9 | 4,562 | 0.084 | 0.390 | 0.440 | 6 | yes | 1,596 |
-| TX | 38 | 18,638 | 0.098 | 0.408 | 0.503 | 23 | yes | 7,529 |
+| TN | 9 | 4,562 | 0.090 | 0.383 | 0.440 | 5 | yes | 1,615 |
+| TX | 38 | 18,638 | 0.092 | 0.407 | 0.499 | 23 | yes | 7,496 |
 | UT | 4 | 2,020 | 0.074 | 0.534 | 0.478 | 3 | yes | 798 |
 | VT | 1 | 552 | 0.000 | 0.384 | 0.379 | 0 | yes | 0 |
 | VA | 11 | 5,963 | 0.098 | 0.348 | 0.456 | 7 | yes | 1,607 |

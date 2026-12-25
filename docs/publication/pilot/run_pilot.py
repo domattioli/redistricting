@@ -2,7 +2,7 @@
 
     python docs/publication/pilot/run_pilot.py graphs            # build the neighbour graphs, no sampling
     python docs/publication/pilot/run_pilot.py run --jobs 2      # sample every state, arm and chain (resumable)
-    python docs/publication/pilot/run_pilot.py report            # tests and tables: results.json, results.md
+    python docs/publication/pilot/run_pilot.py report            # tests and tables: results.json
 
 Needs numpy, scipy and a C compiler (gcc or cc). Downloads official Census files once into the cache folder and checks
 their sha256. Seeds are fixed, so a second run gives the same results.json. The sampler never sees votes: they are

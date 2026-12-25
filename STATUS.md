@@ -5,6 +5,7 @@
 - Least-change slider against the official 2026 maps.
 - Borderless 435-district US plan.
 - Draw-your-own prototype: click-to-grow, county-aware selection, Finish / Improve / Solve-from-seeds, scorecard.
+- Re-draw the states: 2 to 60 new states with nearly equal people, or with today's sizes, from the borderless districts.
 - Optional edge penalties in the draw tool: state lines, rivers and lakes, commuting zones.
 
 ## Site
@@ -13,16 +14,16 @@
 - Draw page only ships constraint layers (`site/data/layers/`) for states present in SegmentAnyMesh `layers/`; the "region" datasets (`?region=XX`) ship only for CA, TX and PA (`site/data/regions/`) because the rest are gitignored upstream.
 
 ## In progress
-- Re-draw the states: grouping borderless districts into 50 contiguous new states.
 - Multi-seed runs for the headline results.
 - Election data moving to 2024 precinct-level, then 2026 when certified.
-- Migration of code out of SegmentAnyMesh: the pages, data and solver package live here now. The builders (`build_*.py`), the benchmark and the research scripts have not moved yet.
+- Migration of code out of SegmentAnyMesh: the pages, data and solver package live here now. The builders of the older data files, the benchmark and the research scripts have not moved yet.
 
 ## Known limits
 - Block-group resolution gives up to 0.1% worst population deviation in the stored state plans; the legal standard for congressional maps is 0 to 1 person (needs block-level data).
 - Compactness in the draw tool is a raster estimate (640 px); compare columns within the tool, not against the Python audit.
 - Results are single-seed; multi-seed runs are pending.
 - Election data vintage: 2016 and 2020 are sub-county estimates on 2010 geography carried to 2020 block groups; 2024 is a county-level swing applied to the 2020 pattern, not precinct data.
+- "Contiguous" counts listed links across water. Of the 435 stored state districts, 126 need at least one, because islands or river banks are cut off on the Census borders; over land alone they are not in one piece.
 - Official districts are assigned to block groups by centre point, so the official map looks less equal than it is on these units: 0.6% off on average, up to 3.1% (New York), and in 22 of 44 states not in one piece. Checked in Illinois, New Mexico, Colorado and Arizona: the breaks come from the units, not from the official maps.
 
 ## Negative result

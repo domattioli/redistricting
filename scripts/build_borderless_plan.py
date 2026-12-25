@@ -119,6 +119,24 @@ def one_piece(labels, land, k):
         labels[change] = np.asarray(votes.argmax(axis=1)).ravel()[piece[change]]
 
 
+def may_leave(u, side, ptr, to):
+    """Does the side of block group u stay in one piece without it?"""
+    goal = {v for v in to[ptr[u]:ptr[u + 1]].tolist() if side[v] == side[u]}
+    if len(goal) < 2:
+        return True
+    seen, todo = {u}, [goal.pop()]
+    seen.add(todo[0])
+    for v in todo:  # grows while it is read: breadth first
+        for w in to[ptr[v]:ptr[v + 1]].tolist():
+            if w not in seen and side[w] == side[u]:
+                seen.add(w)
+                todo.append(w)
+                goal.discard(w)
+        if not goal:
+            return True
+    return False
+
+
 def halve(land, k1, k):
     """Cut connected land across its long axis into two connected sides with k1 and k - k1 shares of the people."""
     mean = np.average(land.xy, axis=0, weights=land.pop + 1e-9)
@@ -142,8 +160,7 @@ def halve(land, k1, k):
         moved = False
         for u in rim[np.argsort(np.abs(along[rim] - line), kind="stable")]:
             extra = abs(land.pop[side == 0].sum() - goal)
-            if land.pop[u] < 2 * extra and (side[to[ptr[u]:ptr[u + 1]]] != giver).any() and \
-                    len(solver._leaving_with(int(u), giver, side, ptr, to, land.pop)) == 1:
+            if land.pop[u] < 2 * extra and (side[to[ptr[u]:ptr[u + 1]]] != giver).any() and may_leave(int(u), side, ptr, to):
                 side[u] = 1 - giver
                 moved = True
                 if extra - land.pop[u] <= 0:
@@ -305,7 +322,7 @@ def renumber(plan, units):
     """Number the districts from the north-west to the south-east in bands, with Alaska and Hawaii last."""
     pop, xy = units["pop"], units["xy"]
     k = plan.max() + 1
-    c = solver._centroids(xy, pop, plan, k, np.zeros((k, 2)))
+    c = np.column_stack([np.bincount(plan, pop * xy[:, i], k) for i in (0, 1)]) / np.bincount(plan, pop, k)[:, None]
     lower = np.arange(k) < K - sum(OWN.values())
     order = np.lexsort((c[:, 0], -np.floor(c[:, 1] / 250), ~lower))
     new = np.empty(k, int)

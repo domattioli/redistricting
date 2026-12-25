@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from recount import read, recount
+from recount import _national_columns, components, read, recount
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "site" / "data"
@@ -137,3 +137,30 @@ def read_state_file(state):
 def test_new_files_stay_small():
     sizes = {n: (DATA / n).stat().st_size for n in ("borderless.json", "borderless_plan.json", "borderless_votes.json")}
     assert sizes["borderless.json"] < 400_000 and sizes["borderless_plan.json"] < 100_000 and sizes["borderless_votes.json"] < 40_000
+
+
+def test_every_visible_part_across_water_has_its_dots():
+    """114 districts hold land that only a listed water link joins. The page draws the links a visitor can see."""
+    us, links = country(), stored("borderless.json")["links"]
+    borders, water = us["borders"], np.unique(np.sort(us["water"], axis=1), axis=0)
+    root = components(len(plan()), borders[plan()[borders[:, 0]] == plan()[borders[:, 1]]])
+    inner = water[plan()[water[:, 0]] == plan()[water[:, 1]]]
+    first = np.unique(root)
+    assert links["n"] == len(inner) and links["districts"] == (np.bincount(plan()[first]) > 1).sum()
+
+    national = stored("national.json")
+    columns, f = _national_columns(national), national["frame"]
+    px = np.column_stack([columns["x"] / f["km_per_px"] + f["tx"], f["ty"] - columns["y"] / f["km_per_px"]])
+    ends = {}  # parts that a drawn line starts or ends in
+    for district, x, y, u, v in links["lines"]:
+        pair = [i for i in inner if plan()[i[0]] == district
+                and any(np.abs(px[i[[a, 1 - a]]] - [[x, y], [u, v]]).max() < 0.051 for a in (0, 1))]
+        assert pair, "every line is one of the listed links"
+        for i in pair:
+            ends.setdefault(district, set()).update(root[i].tolist())
+    people, land = np.bincount(root, us["pop"]), np.bincount(root, us["area_km2"])
+    for district in range(435):
+        parts = first[plan()[first] == district]
+        for part in parts[parts != parts[np.argmax(people[parts])]]:
+            if people[part] >= 50_000 and part != parts[np.argmax(land[parts])]:
+                assert part in ends[district], (district, part)

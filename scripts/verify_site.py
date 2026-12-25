@@ -6,8 +6,9 @@ Checks, with zero console errors and zero 4xx/failed requests:
   subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions.
   override run: window.REDISTRICTING_DATA_BASE (init script) points fair-lines and draw at the second server; the data
   requests really go there and none go to the first server's /data/. A ?data-base= link must have no effect.
+--shots also renews the pictures in docs/img and site/img.
 Set PW_CHROMIUM to a chromium executable if Playwright's pinned build is not installed."""
-import functools, http.server, os, sys, threading
+import functools, http.server, os, re, shutil, sys, threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -15,9 +16,15 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 PREFIX = "/projects/redistricting/"
-# the exact attribute strings embed/README.md recommends
-SANDBOX = "allow-scripts allow-same-origin"
-IFRAME = '<iframe src="{src}" title="{t}" width="100%" style="aspect-ratio:4/3;min-height:640px;border:0" loading="lazy" sandbox="' + SANDBOX + '" referrerpolicy="no-referrer"></iframe>'
+
+
+def iframe(toy, src):
+    """The first iframe that embed/README.md recommends for a toy, pointed at src."""
+    guide = (ROOT / "embed" / "README.md").read_text()
+    found = re.search(r'<iframe src="/projects/redistricting/' + toy + r'/[^"]*"(.*?</iframe>)', guide, re.S)
+    return f'<iframe src="{src}"' + found.group(1)
+
+
 SHOTS = "--shots" in sys.argv
 # Google Fonts are external and optional: without them the pages fall back to system fonts
 FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
@@ -62,7 +69,7 @@ def watch(pg, errs):
 
 
 def solve(frame):
-    """Press "Draw it fresh" on fair-lines and wait for the last step. True if the page then ended the run."""
+    """Press "Draw a new fair map" on fair-lines and wait for the last step. True if the page then ended the run."""
     frame.click("#btnGen")
     frame.wait_for_selector("#logList li.done", state="attached", timeout=180000)
     frame.wait_for_timeout(500)
@@ -96,8 +103,6 @@ def main():
         for a in pg.query_selector_all("a.card"):
             href = a.get_attribute("href")
             check((SITE / href / "index.html").exists() or (SITE / href).exists(), f"landing link {href} resolves")
-        if SHOTS:
-            pg.screenshot(path=str(ROOT / "docs/img/landing.png"), full_page=True)
 
         # fair-lines: PA solve
         pg = page("fair-lines/#PA")
@@ -105,9 +110,9 @@ def main():
         pg.wait_for_timeout(1500)
         check(not pg.errs, f"fair-lines: loads clean {pg.errs}")
         ended = solve(pg)
-        txt = pg.inner_text("#logList")
+        txt = pg.text_content("#logList")
         check(ended and not pg.errs, f"fair-lines: PA solve ends without errors {pg.errs}")
-        check("PA" in pg.inner_text("body") and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
+        check(pg.inner_text("#stateTitle") == "Pennsylvania" and len(txt) > 50, "fair-lines: PA solve produced a log: " + txt.replace("\n", " | ")[:200])
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/fair-lines-state.png"))
         # borderless view renders (loads national.json)
@@ -134,11 +139,25 @@ def main():
             pg.keyboard.press("Enter")
         used = pg.evaluate("new Set(Array.from(S.labels).filter(l => l >= 0)).size")
         check(used == 3, f"draw: 3 districts accepted (got {used})")
+        if SHOTS:
+            pg.screenshot(path=str(ROOT / "docs/img/draw-click-to-grow.png"))
         pg.click("#finish")
         pg.wait_for_function("S.sol && S.sol.stage === 'done' && !S.running", timeout=180000)
         r = pg.evaluate("({k: S.k, n: new Set(Array.from(S.sol.labels)).size, neg: Array.from(S.sol.labels).filter(l => l < 0).length})")
         check(r["n"] == r["k"] and r["neg"] == 0, f"draw: Finish completes all {r['k']} districts {r}")
         check(not pg.errs, f"draw: no console errors through Finish {pg.errs}")
+        if SHOTS:
+            pg.screenshot(path=str(ROOT / "docs/img/draw-finish-my-map.png"), full_page=True)
+            # Improve needs a complete map: a copy of the official one
+            pg.evaluate("S.labels.set(S.officialLabels); S.colors = greedyColors(S.labels, S.colors.fill(-1)); setView('mine', true); refreshAll()")
+            pg.click("#improve")
+            pg.wait_for_function("S.sol && S.sol.mode === 'improve' && !S.running", timeout=180000)
+            pg.screenshot(path=str(ROOT / "docs/img/draw-improve-scorecard.png"), full_page=True)
+            pg = page("draw/")
+            pg.wait_for_function("window.__ready === true", timeout=120000)
+            pg.click("#quick")
+            pg.wait_for_function("S.sol && S.sol.stage === 'done' && !S.running", timeout=180000)
+            pg.screenshot(path=str(ROOT / "docs/img/draw-overview.png"))
         # draw ?state= fetch path (data lives under fair-lines/)
         pg3 = page("draw/?state=OH")
         pg3.wait_for_function("window.__ready === true", timeout=120000)
@@ -157,6 +176,12 @@ def main():
         check(pg.inner_text("#tPiece") == "50 of 50" and not pg.errs, f"regions: one press draws 50 states in one piece {pg.errs}")
         if SHOTS:
             pg.screenshot(path=str(ROOT / "docs/img/regions.png"))
+            # the landing page shows four of these pictures, so it comes last
+            for name in ("fair-lines-state", "fair-lines-borderless", "draw-overview", "regions"):
+                shutil.copyfile(ROOT / f"docs/img/{name}.png", SITE / f"img/{name}.png")
+            pg = page("", 1280, 900)
+            pg.wait_for_timeout(800)
+            pg.screenshot(path=str(ROOT / "docs/img/landing.png"), full_page=True)
 
         # every request stayed under the mount point (no leading-slash URL, no escape from site/)
         # (a stray request would have been a 404 above; this makes the failure message explicit)
@@ -191,8 +216,7 @@ def main():
             pg.on("request", lambda r: reqs.append(r.url))
             if setting:  # the line that recipe (b) puts into the toy pages
                 pg.add_init_script(setting)
-            srcs = [f"{origin}{PREFIX}fair-lines/#PA", f"{origin}{PREFIX}draw/?state=OH", f"{origin}{PREFIX}regions/"]
-            html = "".join(IFRAME.format(src=u, t="toy") for u in srcs)
+            html = "".join(iframe(toy, f"{origin}{PREFIX}{toy}/{rest}") for toy, rest in (("fair-lines", "#PA"), ("draw", "?state=OH"), ("regions", "")))
             pg.route(url, lambda route: route.fulfill(body="<!doctype html><title>host</title>" + html, content_type="text/html"))
             pg.goto(url)
             fl, dr = None, None
@@ -207,7 +231,7 @@ def main():
             dr.wait_for_function("window.__ready === true", timeout=120000)
             ended = solve(fl)
             pg.wait_for_timeout(1500)
-            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in sandbox='{SANDBOX}' {errs}")
+            check(ended and not errs and dr.evaluate("S.prep.n") > 1000, f"iframe {label}: all three load, PA solves in the sandbox {errs}")
             data = [u for u in reqs if u.endswith(("/PA.json", "/OH.json"))]
             check(data and all(u.startswith(dorigin if setting else origin) for u in data), f"iframe {label}: the map data comes from the right server")
             pg.close()

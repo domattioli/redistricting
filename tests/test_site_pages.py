@@ -238,14 +238,16 @@ def test_text_from_the_data_files_stays_text(visit):
             county["name"] = HOSTILE
         for election in (data.get("elections") or {}).values():
             election["label"] = HOSTILE
+        if data.get("current_meta"):
+            data["current_meta"].update(label=HOSTILE, as_of="2024" + HOSTILE)
         route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
 
     def before(context):
         context.route("**/data/WY.json", poison)
 
     draw = visit("draw/?state=WY", before=before)
-    draw.evaluate("S.stats.mine.assignedDistricts = S.k; refreshScore()")  # a complete map names the election
-    assert HOSTILE in draw.text_content("#scorenote") and HOSTILE in draw.text_content("#el")
+    draw.evaluate("S.labels.fill(0); refreshAll()")  # the scorecard of a complete map names the election and the official plan
+    assert draw.text_content("#scorenote").count(HOSTILE) == 3 and HOSTILE in draw.text_content("#el")
     fair = visit("fair-lines/#WY", before=before)
     fair.locator("#overlay").hover()
     assert HOSTILE + " County" in fair.text_content("#tip")
@@ -299,29 +301,18 @@ def test_unknown_state_code_leaves_draw_usable(visit):
 
 # ---------------------------------------------------------------- fair-lines: solver and slider
 
-# The page keeps its map private, but it sends every map that it scores through this function.
-RECORD_MAP = """() => {
-  const stats = DistrictEngine.stats;
-  DistrictEngine.stats = function (prep, labels, k) {
-    window.scored = { labels: Array.from(labels), k };
-    return stats.apply(this, arguments);
-  };
-}"""
-
-
 def solve(page, clock):
-    """Press "Draw it fresh" with a fixed clock (the page seeds its start from the clock)."""
+    """Press "Draw a new fair map" with a fixed clock (the page seeds its start from the clock)."""
     page.evaluate("clock => { Date.now = () => clock; }", clock)
     page.click("#btnGen")
-    page.wait_for_selector("#logList li.done", timeout=30_000)
+    page.wait_for_selector("#logList li.done", state="attached", timeout=60_000)  # the steps are inside a closed fold
     page.wait_for_function("!document.getElementById('btnGen').textContent.includes('Stop')")
-    return page.evaluate("window.scored")
+    return page.evaluate("onScreen.state()")
 
 
-@pytest.mark.parametrize("state", ["NM", "HI"])
+@pytest.mark.parametrize("state", ["NM", "HI", "SC"])
 def test_fair_lines_solve_is_balanced_contiguous_and_repeatable(visit, state):
     page = visit(f"fair-lines/#{state}")
-    page.evaluate(RECORD_MAP)
     seats = state_data(state)["seats"]
     first = solve(page, 1_000_000)
     found = measure(first["labels"], state, seats)
@@ -334,16 +325,18 @@ def test_fair_lines_solve_is_balanced_contiguous_and_repeatable(visit, state):
     real = recount(state, first["labels"], country=read(state))
     assert real["all_in_one_piece"], real["pieces"]
     assert page.text_content("#kvCut") == f"{real['border_cut_km']:,.0f} km"
-    # The same start gives the same map; another start gives another map.
+    # The same start gives the same map, and the page says so. Another start gives another map in a state with several good
+    # maps; in New Mexico the best of eight starts is one and the same map.
     assert solve(page, 1_000_000)["labels"] == first["labels"]
-    if state == "NM":
+    assert "The same map came out again." in page.text_content("#verdict")
+    if state == "SC":
         assert solve(page, 2_000_000)["labels"] != first["labels"]
+        assert "The same map" not in page.text_content("#verdict")
     assert page.problems == []
 
 
 def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
     page = visit("fair-lines/#NM")
-    page.evaluate(RECORD_MAP)
     d = state_data("NM")
 
     def slide(value):
@@ -351,7 +344,7 @@ def test_least_change_slider_ends_at_the_official_and_the_fair_map(visit):
           s.value = value; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }""", value)
         words = {0: "Official", 100: "Fair map"}.get(value, "% of people are in a different district")
         page.wait_for_function("w => document.getElementById('lcOut').textContent.includes(w)", arg=words)
-        return page.evaluate("window.scored.labels")
+        return page.evaluate("onScreen.state().labels")
 
     def same_map(a, b):
         return len(set(zip(a, b))) == len(set(a)) == len(set(b))
@@ -381,7 +374,7 @@ def test_scorecard_counts_votes_and_seats_correctly(visit):
         assert page.text_content("#stD") == str((dem > rep).sum())
         assert page.text_content("#stR") == str((rep > dem).sum())
         share = 100 * dem.sum() / (dem + rep).sum()
-        assert page.text_content("#kvVote") == f"D {share:.1f}%"
+        assert page.text_content("#kvVote") == f"D {share:.1f}% · R {100 - share:.1f}%"  # of the two parties; the label says so
         # Wasted votes: all votes for the loser, and the winner's votes above half.
         half = (dem + rep) / 2
         wasted_dem = np.where(dem > rep, dem - half, dem).sum()
@@ -476,8 +469,8 @@ def test_regions_page_controls_and_simulator_work(visit):
 
 @pytest.mark.parametrize("path, wanted", [
     ("", {"themeBtn"}),
-    ("fair-lines/#WY", {"themeBtn", "natViewMos", "statePick", "btnGen", "kMinus", "kPlus", "showCur",
-                        "btnReset", "swing"}),
+    ("fair-lines/#NM", {"themeBtn", "natViewMos", "natSize", "btnNatSolve", "statePick", "btnGen", "kMinus", "kPlus", "stZin", "colDistrict",
+                        "showCur", "showMesh", "btnLink", "btnPic", "lcSlider", "btnDrag", "btnPaint", "btnReset", "el-pres2020", "swing"}),
     ("draw/?state=WY", {"theme", "t-seed", "t-pan", "cmode", "tol", "el", "v-mine", "v-off", "budget"}),
     ("regions/", {"theme", "draw", "less", "count", "more", "sizeToday", "map", "zin", "showToday", "oldLines",
                   "compare", "county", "year", "scroll"}),

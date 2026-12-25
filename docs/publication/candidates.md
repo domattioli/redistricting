@@ -3,12 +3,26 @@
 This folder looks for one publishable question and tests it on a small scale. Nothing here has been submitted, accepted
 or peer reviewed. Who the authors would be is for the repository owner and the co-worker (GitHub: Meme-Bo22) to settle.
 
+**Short answer: not yet.** Three questions were considered. The one that looked most open was tested on ten states and
+failed, narrowly, the limits set beforehand: see [pilot-result.md](pilot-result.md).
+
 Files: this page, [pilot-plan.md](pilot-plan.md) (written and pushed before the pilot ran),
 [pilot-result.md](pilot-result.md), [sources.md](sources.md) (every source, and what it says).
 
 "Neutral baseline" below means a large set of computer-drawn maps that use only population, districts in one piece,
 compactness and sometimes counties. "In one piece" always depends on a list of neighbours, so these pages name the list
-each time: Census borders with water links, or the triangulation of centre points. An official map is called unusual when few maps in that set give the same number of seats.
+each time: Census borders with water links, or the triangulation of centre points. An official map is
+called unusual when few maps in that set give the same number of seats.
+
+## What is left, in one line each
+
+Nobody is working on these. The owner decides whether one of them is started.
+
+| Candidate | What would have to be true |
+| --- | --- |
+| Neutral rules decide which official maps look unusual (question 1, the co-worker's) | The verdict changes in clearly more than the 10 of 132 cases seen so far, and still does with at least four runs per baseline. |
+| Neighbour lists decide the baseline for state legislatures (question 2, on smaller districts) | An ordinary choice of list matters in at least 3 of 10 states that the first pilot did not use, by a plan written beforehand. |
+| Agreement between neutral maps is claimed with too much certainty (question 3) | The gap between claimed and real agreement stays when the methods that are put in are exchanged. |
 
 ## Question 1. Does the choice of neutral rules decide which maps look unusual?
 
@@ -72,4 +86,16 @@ a triangulation of centre points.
 Two published papers name it as open. It can be settled with public files and little computing. It does not lean on the
 parts of this repository that are still disputed, such as the consensus repair. And it can fail.
 
-If it fails, question 1 is the next best, but it needs far more computing and has less left to discover.
+## After the pilot
+
+Question 2 failed, so by the limits set beforehand it is not worth a paper of its own for congressional maps. The fail
+was narrow, and it depends on which election is counted. Anyone who wants to go on should write a new plan first, with
+states and elections that this pilot has not seen. Two other things are left:
+
+- **Question 1 is the next best**, but most of it is published, and it needs far more computing. In the pilot, a county
+  rule mattered in 5 of 10 states. That agrees with the published work and adds nothing new to it.
+- **State legislatures** are where the Alaska study found that neighbour lists matter. This repository has no such maps.
+  It would be a new project, not a write-up of this one.
+
+The pilot can still serve as a short methods note inside other work: which neighbour list was used, and that in eight of
+ten states an ordinary choice did not change the seat count enough to matter.

@@ -48,10 +48,10 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 #l-dist { stroke: var(--ink); stroke-width: .5; opacity: .45; } #l-coast { stroke: var(--line-new); stroke-width: .6; opacity: .55; }
 #l-new { stroke: var(--line-new); stroke-width: 1.7; } #l-old { stroke: var(--line-old); stroke-width: 1.5; stroke-dasharray: 5 3; } #l-cmp { stroke: var(--line-cmp); stroke-width: 3.5; }
-#l-sea { stroke: var(--line-new); stroke-width: 1.2; stroke-dasharray: 1 6; opacity: .75; } #l-sel { stroke: var(--accent); stroke-width: 4; } #l-cur { stroke: var(--accent); stroke-width: 3; }
+#l-sea { stroke: var(--line-new); stroke-width: 2.2; stroke-dasharray: 0 4.5; } #l-far { stroke: var(--line-new); stroke-width: 1.2; stroke-dasharray: 1 6; opacity: .75; } #l-sel { stroke: var(--accent); stroke-width: 4; } #l-cur { stroke: var(--accent); stroke-width: 3; }
 #labels { pointer-events: none; font-family: var(--font-body); font-weight: 700; fill: var(--ink); stroke: var(--map-bg); paint-order: stroke; stroke-linejoin: round; text-anchor: middle; }
 .under { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; } .zoom { display: flex; gap: 4px; }
-.zoom button { width: 40px; min-height: 40px; padding: 0; font-size: 19px; line-height: 1; }
+#take { min-height: 40px; white-space: nowrap; } .zoom button { width: 40px; min-height: 40px; padding: 0; font-size: 19px; line-height: 1; }
 .over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--map-bg); }
 #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 8px; font-size: 13.5px; max-width: 230px; box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
 #say { flex: 1; min-width: 0; min-height: 44px; margin: 4px 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -63,7 +63,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .card p { margin: 6px 0; } .soft { color: var(--ink-2); font-size: 13.5px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--rule); margin: 6px 0; } .mix i { display: block; }
-.scroll { max-height: 420px; overflow: auto; }
+.scroll { max-height: 420px; overflow: auto; } .stale { visibility: hidden; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 3px 6px; text-align: left; border-top: 1px solid var(--rule); vertical-align: baseline; } thead th { border-top: 0; position: sticky; top: 0; background: var(--panel); padding: 0; }
 th:nth-child(2), td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -74,9 +74,10 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
 @media (max-width: 600px) {
   .stage { aspect-ratio: 1 / .78; min-height: 0; } header, .bar { padding-left: 10px; padding-right: 10px; } .wrap { padding: 4px 10px 16px; }
   .bar { gap: 8px 10px; } button.main { flex: 1 1 100%; } #count { flex: 1; width: 60px; min-width: 0; } .field.wide { flex: 1 1 100%; }
+  .under { flex-wrap: wrap; } #say { flex: 1 1 100%; min-height: 0; } .zoom { margin-left: auto; }
   .tiles { gap: 6px; } .tile { padding: 6px 7px; } .tile b { font-size: 19px; } .tile span, .tile small { font-size: 12.5px; }
 }
-@media (pointer: coarse) { button, select, input[type="text"], #count { min-height: 44px; } #less, #more, .zoom button { width: 44px; min-height: 44px; } table button { min-height: 44px; } .check { min-height: 44px; } summary { min-height: 44px; padding-top: 10px; } }
+@media (pointer: coarse) { button, select, input[type="text"], #count, #take { min-height: 44px; } #less, #more, .zoom button { width: 44px; min-height: 44px; } table button { min-height: 44px; } .check { min-height: 44px; } summary { min-height: 44px; padding-top: 10px; } }
 @media (max-width: 330px) { .tiles { grid-template-columns: 1fr 1fr; } }
 </style>
 <link rel="stylesheet" href="../skin.css">
@@ -103,7 +104,7 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
       <noscript><div class="over">This map needs JavaScript.</div></noscript>
     </div>
     <span id="keys" hidden>Arrow keys move, Enter picks a state, plus and minus zoom, Escape lets go.</span>
-    <div class="under"><p id="say" role="status"></p><div class="zoom" role="group" aria-label="Zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">&minus;</button><button id="zall" type="button" aria-label="Whole map">&#x26F6;</button></div></div>
+    <div class="under"><p id="say" role="status"></p><button id="take" type="button" aria-pressed="false" hidden>Add land</button><div class="zoom" role="group" aria-label="Zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">&minus;</button><button id="zall" type="button" aria-label="Whole map">&#x26F6;</button></div></div>
     <div class="bar" style="padding:0">
       <span class="seg" role="group" aria-label="Map shown"><button id="showToday" type="button" aria-pressed="true" disabled>Today</button><button id="showNew" type="button" aria-pressed="false" disabled>New</button></span>
       <label class="field check"><input type="checkbox" id="oldLines"> Today&rsquo;s lines</label>
@@ -121,12 +122,11 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
     <div class="card" id="pick" hidden>
       <div class="row"><h2 id="pName" style="flex:1;margin:0"></h2><button id="pClose" type="button" aria-label="Let go of this state">&times;</button></div>
       <p id="pPeople"></p><div class="mix" id="pMix" aria-hidden="true"></div><p class="soft" id="pFrom"></p><p class="soft" id="pCity"></p>
-      <button id="take" type="button" aria-pressed="false">Add land</button>
     </div>
     <div class="card"><label for="county"><b>Find a county</b></label> <input type="text" id="county" list="counties" placeholder="Cook, IL" autocomplete="off" disabled style="width:100%;margin-top:4px"><datalist id="counties"></datalist><p id="cOut" class="soft" role="status"></p></div>
     <details class="card" id="votes"><summary>How did they vote?</summary>
       <div class="row"><label for="year">President</label><select id="year"><option value="pres2024">2024</option><option value="pres2020">2020</option><option value="pres2016">2016</option></select></div>
-      <p id="vOut" role="status"></p><p class="soft">Counted after the map is finished. Never used to draw.</p>
+      <p id="vOut" role="status"></p><p class="soft">Counted after the map is finished, from estimates per block group. Never used to draw.</p>
     </details>
     <details class="card"><summary>Method and sources</summary><ul id="method"></ul></details>
     <div class="card"><div class="scroll" id="scroll" tabindex="0" role="region" aria-label="List of states"><table><caption hidden>States</caption><thead><tr><th scope="col" aria-sort="none"><button type="button" data-k="name">State</button></th><th scope="col" aria-sort="descending"><button type="button" data-k="pop">People</button></th><th scope="col"><button type="button" data-k="from" disabled style="opacity:1;color:inherit">Made of</button></th></tr></thead><tbody id="rows"></tbody></table></div></div>
@@ -136,11 +136,12 @@ ul { margin: 4px 0; padding-left: 18px; } details ul { font-size: 14px; }
 <script id="engine">
 'use strict';
 // ---- Drawing engine. It gets districts, their neighbours and their people. It knows nothing about votes, parties or race.
-// Every map it hands out is complete: each new state has its number of districts and is one piece on true borders plus the listed water links.
+// Every map it hands out is complete: each new state has its number of districts and is one piece over land or listed water links.
 // Only + - * / and comparisons are used on fractions, so a link draws the same map in every browser.
 const Engine = (() => {
   const TODAY_PEOPLE = 0.004;   // "today's sizes": 1,000 people who keep their state are worth 4 km of border
-  const SMALL_STATES = 1, STARTS = 8, PART = 400;
+  const SMALL_STATES = 1, STARTS = 8, PART = 400, AGAIN = 10;
+  const QUARTER = 0.25;         // a state that keeps fewer of its people than this has lost its place
   const random = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   // near[d] = [neighbour, km, neighbour, km, ...]; a water link is a neighbour with 0 km
@@ -257,55 +258,64 @@ const Engine = (() => {
       const side = new Set(best.side); split(best.side, best.one); split(nodes.filter(d => !side.has(d)), best.two);
     };
     // With today's sizes, two states of the same size trade names when more of their people then keep their state.
-    const groups = () => { const m = Array.from({ length: n }, () => []); map.forEach((s, d) => m[s].push(d)); return m; };
-    const rename = () => {
-      const now = groups(), has = now.map(m => { const v = new Float64Array(n); for (const d of m) for (let t = 0; t < n; t++) if (want[t] === m.length) v[t] += worth(t, d); return v; });
+    const groups = (from = map) => { const m = Array.from({ length: n }, () => []); from.forEach((s, d) => m[s].push(d)); return m; };
+    const named = () => {
+      const now = groups(), out = new Int16Array(K), has = now.map(m => { const v = new Float64Array(n); for (const d of m) for (let t = 0; t < n; t++) if (want[t] === m.length) v[t] += worth(t, d); return v; });
       for (let more = true; more;) {
         more = false;
         for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (want[a] === want[b] && has[a][b] + has[b][a] > has[a][a] + has[b][b] + 1e-6) { [now[a], now[b]] = [now[b], now[a]]; [has[a], has[b]] = [has[b], has[a]]; more = true; }
       }
-      now.forEach((m, s) => { for (const d of m) map[d] = s; });
+      now.forEach((m, s) => { for (const d of m) out[d] = s; }); return out;
     };
-    // How good a map with today's sizes is. No state should lose nearly all its people.
-    const stay = () => {
-      const kept = new Float64Array(n); for (let d = 0; d < K; d++) kept[map[d]] += tool.people(d, map[d]);
-      let v = 0; kept.forEach((p, s) => { v += p * heavy[s]; if (p < data.states[s][3] / 4) v -= 1e6; }); return v;
+    const rename = () => map.set(named());
+    // How good a map with today's sizes is. No state should lose nearly all its people: lost counts the states below a quarter of theirs.
+    const stay = m => {
+      const kept = new Float64Array(n); for (let d = 0; d < K; d++) kept[m[d]] += tool.people(d, m[d]);
+      let v = 0, lost = 0; kept.forEach((p, s) => { v += p * heavy[s]; if (p < data.states[s][3] * QUARTER) lost++; }); return { v: v - 1e6 * lost, lost };
     };
+    // The map to show. With today's sizes the names are dealt out first; the best map without a lost state is kept.
+    let good = null, goodness = -Infinity;
+    const show = () => { if (!keep) return map; const m = named(), { v, lost } = stay(m); if (!lost && v > goodness) { good = m; goodness = v; } return m; };
     // A small set may have no exact cut (a star, for example); then start over with other random numbers.
     const start = () => {
       for (let left = 200; ; left--) try { split(Array.from({ length: K }, (_, d) => d), want.map((_, s) => s)); if (keep) rename(); return; } catch (e) { if (e !== NO_CUT || !left) throw e; }
     };
     start();
-    const steps = opt.steps; yield { map, step: 0, steps };
+    const steps = opt.steps; yield { map: show(), step: 0, steps };
     // Take two touching states, put them together, cut again, keep the better cut. Early on a slightly worse cut may stay.
     // With today's sizes the start decides much: STARTS maps get PART steps each, and the best one goes on.
     let members = groups(), first = null, most = -Infinity;
-    for (let step = 1; step <= steps && n > 1; step++) {
-      const part = keep && step <= STARTS * PART;
-      if (keep && step > 1 && step <= STARTS * PART + 1 && step % PART === 1) {
-        rename(); const v = stay(); if (v > most) { most = v; first = map.slice(); }
-        if (part) start(); else map.set(first);
-        members = groups();
-      }
+    const recut = calm => {                                             // calm runs from 0 to 1; a worse cut may stay while it is below 1
       const a = Math.floor(rng() * n), rim = []; for (const d of members[a]) { const m = tool.near[d]; for (let i = 0; i < m.length; i += 2) if (map[m[i]] !== a) rim.push(map[m[i]]); }
       const b = rim[Math.floor(rng() * rim.length)], nodes = members[a].concat(members[b]).sort((x, y) => x - y), inA = new Set(members[a]);
       const value = keep ? d => worth(a, d) - worth(b, d) : null;
       let now = 0; for (const d of members[a]) { const m = tool.near[d]; for (let i = 0; i < m.length; i += 2) if (map[m[i]] === b) now += m[i + 1]; if (value) now -= value(d); }
       const flip = !keep && rng() < 0.5, got = tool.cut(nodes, flip ? members[b].length : members[a].length, opt.tries, rng, value, opt.polish);
-      const slack = opt.heat * (part ? 1 - (step % PART) / PART : 1 - step / (steps * 0.7)) * Math.max(100, Math.abs(now)) * (keep ? 0.3 : 1);
+      const slack = opt.heat * (1 - calm) * Math.max(100, Math.abs(now)) * (keep ? 0.3 : 1);
       if (got && got.cost < now + Math.max(0, slack * rng())) {
         const side = new Set(got.side); members[a] = nodes.filter(d => side.has(d)); members[b] = nodes.filter(d => !side.has(d));
         for (const d of nodes) map[d] = side.has(d) ? a : b;
       }
-      if (step % 5 === 0) yield { map, step, steps };
+    };
+    for (let step = 1; step <= steps; step++) {
+      const part = keep && step <= STARTS * PART;
+      if (keep && step > 1 && step <= STARTS * PART + 1 && step % PART === 1) {
+        rename(); const { v } = stay(map); if (v > most) { most = v; first = map.slice(); }
+        if (part) start(); else map.set(first);
+        members = groups();
+      }
+      recut(part ? (step % PART) / PART : step / (steps * 0.7));
+      if (step % 5 === 0 && step < steps) yield { map: show(), step, steps };
     }
-    if (keep) rename();
-    return { map, step: steps, steps };
+    // No finished map has a lost state: the best one without takes its place. If the search saw none, it starts again, AGAIN times at most.
+    let end = show(); if (!keep || !stay(end).lost) return { map: end, step: steps, steps };
+    for (let more = 0; !good && more < AGAIN; more++) { start(); members = groups(); for (let i = 1; i <= PART; i++) { recut(i / PART); if (i % 5 === 0) { show(); yield { map: end, step: steps - 1, steps }; } } }
+    return { map: good || end, step: steps, steps };
   }
 
   // Districts per state for n states with equal people: whole districts, so sizes differ by one at most.
   const equal = (k, n) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0));
-  return { neighbours, onePiece, create, draw, equal, random };
+  return { neighbours, onePiece, create, draw, equal, random, QUARTER };
 })();
 </script>
 <script>
@@ -314,7 +324,7 @@ const $ = id => document.getElementById(id), SVG = 'http://www.w3.org/2000/svg',
 const COLORS = ['#9cc58b', '#e3b26b', '#7aa6c2', '#d98c8c', '#b39ddb', '#7fc4b4', '#d6d07a'];
 const CENSUS = { 4: 'Census regions', 5: 'Census divisions' };           // key = column of data.states
 const DEFAULT = { n: 50, keep: false, seed: 1, stop: 0, moves: [] };
-const S = { plan: null, map: null, view: 'today', sel: -1, take: false, cur: -1, run: 0, back: [], ahead: [], sort: ['pop', -1], colors: [], today: null, seed: 0 };
+const S = { plan: null, map: null, view: 'today', sel: -1, take: false, cur: -1, run: 0, back: [], ahead: [], sort: ['pop', -1], tint: [], today: null, seed: 0 };   // tint = colour of each block
 let D, near, tool, ROADS, G = null;                                    // data, neighbours, engine tools, drawn lines, groups of the map in view
 const num = v => v.toLocaleString('en-US'), sum = a => a.reduce((x, y) => x + y, 0);
 const big = v => v >= 1e7 ? (v / 1e6).toFixed(1) + ' M' : v >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : num(Math.round(v / 1000)) + ' k';
@@ -332,9 +342,9 @@ async function load() {
   $('loading').hidden = false; $('again').hidden = true; $('loadText').textContent = 'Loading the map…';
   try { D = await fetchJson('borderless.json'); if (D.pop.length !== D.k) throw new Error('incomplete'); }
   catch (e) { $('loadText').textContent = 'The map did not load.'; $('again').hidden = false; return; }
-  prepare(); $('loading').hidden = true;
+  prepare(); S.first = snap(); await fromHash();
   for (const e of document.querySelectorAll('button[disabled], input[disabled]')) if (!['undo', 'redo', 'showNew', 'link'].includes(e.id) && !e.closest('thead')) e.disabled = false;
-  fromHash(); window.__ready = true;
+  buttons(); window.__ready = true;
 }
 function unpackLines(pack) {
   const raw = atob(pack.pts), out = []; let p = 0, sx = 0, sy = 0;
@@ -354,70 +364,100 @@ function prepare() {
   const land = node('g', { id: 'land', transform: scaled }, m), today = node('g', { id: 'todayLand' }, land), made = node('g', { id: 'newLand', display: 'none' }, land);
   ROADS.today = D.state_lines.rings.map((r, s) => node('path', { d: ringPath(r, old), 'data-s': s }, today));
   ROADS.land = D.rings.map((r, d) => node('path', { d: ringPath(r, lines), 'data-d': d }, made));
-  for (const id of ['l-dist', 'l-coast', 'l-old', 'l-new', 'l-sea', 'l-cmp', 'l-sel', 'l-cur']) node('path', { id, class: 'ln', transform: scaled }, m);
+  for (const id of ['l-dist', 'l-coast', 'l-old', 'l-new', 'l-sea', 'l-far', 'l-cmp', 'l-sel', 'l-cur']) node('path', { id, class: 'ln', transform: scaled }, m);
   node('g', { id: 'labels' }, m);
   $('l-dist').setAttribute('d', ROADS.lines.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-dist').style.display = 'none';
   $('l-coast').setAttribute('d', ROADS.old.filter(l => l[2] < 0).map(l => l[0]).join(''));
   // today's 50 states as groups, for the first view
   const next = D.states.map(() => new Set()); ROADS.old.forEach(([, a, b]) => { if (b >= 0) { next[a].add(b); next[b].add(a); } });
-  S.today = { names: D.states.map(s => s[1]), pop: D.states.map(s => s[3]), colors: paint(next, []), size: D.states.map(s => s[2]), spots: D.state_lines.spot, wide: D.state_lines.spot.map(p => 2 * p[2]) };
+  S.today = { names: D.states.map(s => s[1]), pop: D.states.map(s => s[3]), colors: paint(next), size: D.states.map(s => s[2]), spots: D.state_lines.spot, wide: D.state_lines.spot.map(p => 2 * p[2]) };
+  S.tint = D.from.map(f => S.today.colors[f[0]]);
   const list = $('method'); list.textContent = '';
   const lower = D.pop.filter((_, d) => !isOwn(d)), share = sum(lower) / lower.length, own = a => D.pop.filter((_, d) => home(d) === a && isOwn(d)).map(num);
   for (const t of [
     `Building blocks: 435 districts drawn without state lines. ${lower.length} in the lower 48 states, each within ${(100 * Math.max(...lower.map(p => Math.abs(p / share - 1)))).toFixed(2)}% of ${num(Math.round(share))} people.`,
     `Alaska is one district (${own('AK')} people), Hawaii two (${own('HI').join(' and ')}).`,
     'Equal people: every new state gets the same number of whole districts, or one more.',
-    'Today’s sizes: every state keeps its number of House seats (2020), and as many of its own people as the search can find.',
-    'The search: two neighbouring states are put together and cut again, thousands of times, to shorten the line between them.',
-    'One piece: joined by true shared borders, or by a listed water link. Drawn as dots: ' + D.water.map(([a, b, km]) => `${stateName(a)}–${stateName(b)} ${num(Math.round(km))} km`).join(', ') + '.',
+    'Today’s sizes: every state keeps its number of House seats (2020), and as many of its own people as the search can find. Land with less than a quarter of them does not get the name.',
+    'The search: two neighbouring states are put together and cut again, again and again, to shorten the line between them.',
+    `One piece: over land or listed water links. ${D.links.n} links join shores and islands inside ${D.links.districts} of the ${D.k} districts: half are under ${Math.ceil(D.links.median_km)} km, the longest is ${num(Math.round(D.links.longest_km))} km (Hawaii). Two join districts: ` + D.water.map(([a, b, km]) => `${stateName(a)}–${stateName(b)} ${num(Math.round(km))} km`).join(', ') + '. Dots show the ones you can see.',
     'The drawing knows people and places only. No votes, parties or race.',
     `${num(sum(D.pop))} people are on the map. The District of Columbia (no voting seat) is left out.`,
-    'New states are named after their largest city, or their largest county if they have none.',
+    'Names: the old name if most of that state is here and most people here come from it. Else a landscape most of which lies here, or the old state with a direction. Else the largest city, borough or county.',
     'The page “Fair Lines” solves its own country map live, so its 435 districts differ from these.',
     'Data: U.S. Census Bureau. 2020 Census block groups and their boundaries, 2020 region and division codes, 2020 place files. Votes: precinct and county returns, see the repository (CC BY-SA 4.0).']) list.append(text('li', t));
 }
 const home = d => D.states[D.from[d][0]][0], stateName = d => D.states[D.from[d][0]][1], isOwn = d => ['AK', 'HI'].includes(home(d));
 
 // ---------------------------------------------------------------- groups: people, make-up, names and colours of the map in view
-function paint(next, before) {                                          // neighbours never share a colour; states keep theirs where they can
-  const n = next.length, col = new Array(n).fill(-1), order = [...next.keys()].sort((a, b) => next[b].size - next[a].size || a - b);
-  for (const s of order) {
-    const used = new Set(); next[s].forEach(t => used.add(col[t]));
-    if (before[s] >= 0 && !used.has(before[s])) { col[s] = before[s]; continue; }
-    const tally = COLORS.map((_, c) => [used.has(c) ? 1e9 : col.filter(x => x === c).length, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); col[s] = tally[0][1];
+// Neighbours never share a colour. was[s][c] = land of state s that has colour c now: the most land keeps its colour, then the rest get one.
+function paint(next, was) {
+  const n = next.length, col = new Array(n).fill(-1), at = (s, c) => [...next[s]].filter(t => col[t] === c), old = [];
+  if (was) was.forEach((v, s) => v.forEach((land, c) => { if (land) old.push([land, s, c]); }));
+  for (const [, s, c] of old.sort((a, b) => b[0] - a[0] || a[1] - b[1] || a[2] - b[2])) if (col[s] < 0 && !at(s, c).length) col[s] = c;
+  const todo = [...next.keys()].filter(s => col[s] < 0).sort((a, b) => next[b].size - next[a].size || a - b);
+  for (let left = 20 * n; todo.length; left--) {
+    if (!left) return paint(next);
+    const s = todo.shift(), [, , c] = COLORS.map((_, c) => [at(s, c).length, col.filter(x => x === c).length, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])[0];
+    for (const t of at(s, c)) { col[t] = -1; todo.push(t); } col[s] = c;       // no colour left: the fewest neighbours look for another one
   }
   return col;
 }
-function describe(map, plan, colors) {
+// Landscapes to name new states after, each with counties that lie in it. A new state may use one that lies mostly inside it.
+const LANDS = 'West:King WA,Los Angeles CA,Denver CO,Maricopa AZ,Salt Lake UT;East:Suffolk MA,New York NY,Fulton GA,Mecklenburg NC,Philadelphia PA;Northeast:Suffolk MA,New York NY,Allegheny PA,Baltimore MD;Southeast:Fulton GA,Mecklenburg NC,Miami-Dade FL,Davidson TN;Northwest:King WA,Multnomah OR,Ada ID,Missoula MT;Southwest:Los Angeles CA,Clark NV,Maricopa AZ,Bernalillo NM;Heartland:Cook IL,St. Louis MO,Polk IA,Jackson MO,Marion IN;South:Fulton GA,Dallas TX,Orleans LA,Shelby TN,Jefferson AL;North:Hennepin MN,Milwaukee WI,Wayne MI,Cook IL;Pacific:King WA,Multnomah OR,San Francisco CA,Los Angeles CA;Atlantic:New York NY,Philadelphia PA,Norfolk VA,New Hanover NC,Charleston SC;Rockies:Missoula MT,Ada ID,Salt Lake UT,Denver CO;Great Plains:Burleigh ND,Minnehaha SD,Douglas NE,Sedgwick KS;Great Lakes:Milwaukee WI,Cook IL,Wayne MI,Cuyahoga OH;Gulf:Harris TX,Orleans LA,Mobile AL,Hillsborough FL;New England:Suffolk MA,Hartford CT,Cumberland ME,Hillsborough NH;Desert:Clark NV,Maricopa AZ,Pima AZ,Bernalillo NM;Cascadia:King WA,Pierce WA,Multnomah OR,Lane OR;Olympic:Clallam WA,Kitsap WA,Thurston WA;Columbia:Yakima WA,Benton WA,Spokane WA;Great Basin:Washoe NV,Elko NV,Salt Lake UT;Wasatch:Salt Lake UT,Utah UT,Weber UT;Yellowstone:Park WY,Gallatin MT,Yellowstone MT;High Plains:Laramie WY,Weld CO,Scotts Bluff NE;Front Range:Denver CO,El Paso CO,Larimer CO;Dakota:Burleigh ND,Cass ND,Minnehaha SD,Pennington SD;Redwood:Humboldt CA,Mendocino CA,Sonoma CA;Golden Gate:San Francisco CA,Alameda CA,Marin CA;Sierra:Placer CA,El Dorado CA,Fresno CA;San Joaquin:Fresno CA,Kern CA,Tulare CA;Mojave:San Bernardino CA,Kern CA,Clark NV;Channel Islands:Ventura CA,Santa Barbara CA;Palomar:San Diego CA,Riverside CA;Sonora:Maricopa AZ,Pima AZ,Pinal AZ;Rio Grande:El Paso TX,Bernalillo NM,Doña Ana NM;Brazos:McLennan TX,Brazos TX,Williamson TX;Trinity:Dallas TX,Tarrant TX;Galveston:Harris TX,Galveston TX;Red River:Tarrant TX,Wichita TX,Grayson TX;Bayou:Orleans LA,East Baton Rouge LA,Lafayette LA;Delta:Shelby TN,Washington MS,Phillips AR;Ozark:Greene MO,Washington AR,Benton AR;Flint Hills:Riley KS,Lyon KS,Shawnee KS;Prairie:Polk IA,Lancaster NE,Douglas NE;Lakeland:Hennepin MN,St. Louis MN,Ramsey MN;Superior:St. Louis MN,Marquette MI,Douglas WI;Huron:Wayne MI,Genesee MI,Saginaw MI;Erie:Cuyahoga OH,Lucas OH,Erie PA;Wabash:Marion IN,Tippecanoe IN,Vigo IN;Gateway:St. Louis MO,St. Clair IL,St. Charles MO;Bluegrass:Jefferson KY,Fayette KY,Franklin KY;Cumberland:Davidson TN,Rutherford TN,Montgomery TN;Smoky Mountains:Knox TN,Sevier TN,Buncombe NC;Ohio Valley:Hamilton OH,Montgomery OH,Kenton KY;Scioto:Franklin OH,Ross OH,Pickaway OH;Allegheny:Allegheny PA,Westmoreland PA,Monongalia WV;Appalachia:Kanawha WV,Pike KY,Washington TN;Blue Ridge:Buncombe NC,Watauga NC,Roanoke VA;Piedmont:Mecklenburg NC,Guilford NC,Wake NC;Tidewater:Norfolk VA,Virginia Beach VA,Newport News VA;Cape Fear:New Hanover NC,Cumberland NC,Bladen NC;Savannah:Chatham GA,Richmond GA,Aiken SC;Magnolia:Hinds MS,Jefferson AL,Lauderdale MS;Emerald Coast:Escambia FL,Bay FL,Okaloosa FL;Everglades:Miami-Dade FL,Broward FL,Collier FL;Suncoast:Hillsborough FL,Pinellas FL,Sarasota FL;Canaveral:Brevard FL,Orange FL;St. Johns:Duval FL,St. Johns FL,Clay FL;Potomac:Arlington VA,Fairfax VA,Montgomery MD;Chesapeake:Baltimore MD,Anne Arundel MD,Kent MD;Delaware Valley:Philadelphia PA,Camden NJ,New Castle DE;Susquehanna:Dauphin PA,Lancaster PA,Lycoming PA;Pocono:Monroe PA,Northampton PA,Lackawanna PA;Hudson:New York NY,Bronx NY,Westchester NY;Long Island:Nassau NY,Suffolk NY,Queens NY;Adirondack:Essex NY,Warren NY,Onondaga NY;Finger Lakes:Monroe NY,Onondaga NY,Tompkins NY;Narragansett:Providence RI,Kent RI,Bristol MA;Berkshire:Berkshire MA,Hampden MA,Hartford CT;Massachusetts Bay:Suffolk MA,Essex MA,Norfolk MA'.split(';').map(l => { const [name, at] = l.split(':'); return [name, at.split(',').map(c => [c.slice(0, -3), c.slice(-2)])]; });
+let SPOTS = null;                                                      // for every landscape: the blocks of its counties
+function nameStates(g, map, top) {
+  const main = g.from.map(m => mixOf(m)[0] || [0, 0]), most = main.map(([, p], s) => p > g.pop[s] / 2);
+  if (!SPOTS) SPOTS = LANDS.map(([, at]) => at.map(([c, st]) => { const v = D.counties.find(x => x[1] === c && D.states[x[0]][0] === st)[2]; let b = 0; for (let i = 2; i < v.length; i += 2) if (v[i + 1] > v[b + 1]) b = i; return v[b]; }));
+  const names = g.own.map((own, s) => own ? D.states[s][1] : null), used = new Set(names), give = (s, name) => { if (!names[s] && !used.has(name)) { names[s] = name; used.add(name); } };
+  // 1. The old name, when most of the old state is here and most people here come from it.
+  if (!g.keep) main.forEach(([t, p], s) => { if (most[s] && p > D.states[t][3] / 2) give(s, D.states[t][1]); });
+  // 2. A landscape: the one that fits the place and the size of the new state best.
+  const box = ds => { let x = 0, y = 0, a = 0, v = 0; for (const d of ds) { const [px, py, r] = D.spot[d]; x += px * r * r; y += py * r * r; a += r * r; } x /= a; y /= a; for (const d of ds) { const [px, py, r] = D.spot[d]; v += r * r * ((px - x) ** 2 + (py - y) ** 2 + r * r / 2); } return [x, y, Math.sqrt(v / a)]; };
+  const where = g.members.map(m => { const land = m.filter(d => !isOwn(d)); return m.length ? box(land.length ? land : m) : [0, 0, 1]; }), fits = [];
+  SPOTS.forEach((ds, i) => { const c = new Map(); for (const d of ds) c.set(map[d], (c.get(map[d]) || 0) + 1); const [s, n] = mixOf(c)[0]; if (n <= ds.length / 2) return;
+    const a = where[s], b = box(ds); fits.push([Math.hypot(a[0] - b[0], a[1] - b[1]) / a[2] + Math.abs(Math.log(a[2] / b[2])), s, LANDS[i][0]]); });
+  fits.sort((a, b) => a[0] - b[0]); const land = limit => { for (const [v, s, name] of fits) if (v <= limit) give(s, name); };
+  land(2);
+  // 3. The old state with a direction. 4. Any landscape inside. 5. The largest city or county.
+  main.forEach(([t], s) => { if (names[s] || !most[s]) return; const [x, y, r] = D.state_lines.spot[t], dx = where[s][0] - x, dy = where[s][1] - y;
+    give(s, `${Math.hypot(dx, dy) < r / 3 ? 'Central' : Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'Eastern' : 'Western' : dy > 0 ? 'Southern' : 'Northern'} ${D.states[t][1]}`); });
+  land(Infinity);
+  names.forEach((name, s) => { if (name) return; const c = top[s]; if (c) { if (!D.states.some(t => t[1] === c[0])) give(s, c[0]); give(s, `${c[0]}, ${c[1]}`); } if (names[s]) return;
+    const list = []; for (const c of D.counties) { let p = 0; for (let i = 0; i < c[2].length; i += 2) if (map[c[2][i]] === s) p += c[2][i + 1]; if (p) list.push([p, c]); }
+    for (const [, c] of list.sort((a, b) => b[0] - a[0])) give(s, `${c[1]} County, ${D.states[c[0]][0]}`); give(s, 'State ' + (s + 1)); });
+  return names;
+}
+function describe(map, plan, tint) {
   const n = plan.n, g = { n, pop: new Array(n).fill(0), size: new Array(n).fill(0), from: Array.from({ length: n }, () => new Map()), members: Array.from({ length: n }, () => []), next: Array.from({ length: n }, () => new Set()), keep: plan.keep };
   map.forEach((s, d) => { g.pop[s] += D.pop[d]; g.size[s]++; g.members[s].push(d); const f = D.from[d]; for (let i = 0; i < f.length; i += 2) g.from[s].set(f[i], (g.from[s].get(f[i]) || 0) + f[i + 1]); for (let i = 0; i < near[d].length; i += 2) if (map[near[d][i]] !== s) g.next[s].add(map[near[d][i]]); });
   g.pieces = g.members.filter((m, s) => Engine.onePiece(m, map, s, near)).length;
-  g.colors = paint(g.next, colors);
+  g.colors = paint(g.next, g.members.map(m => { const v = COLORS.map(() => 0); for (const d of m) v[tint[d]] += D.spot[d][2] ** 2; return v; }));
   const top = new Array(n).fill(null); g.cities = Array.from({ length: n }, () => []);
   for (const c of D.cities) { const s = map[c[3]]; if (!top[s]) top[s] = c; if (g.cities[s].length < 4 && !g.cities[s].includes(c[0])) g.cities[s].push(c[0]); }
-  g.names = top.map((c, s) => plan.keep ? D.states[s][1] : c ? c[0] : null);
-  if (!plan.keep) {
-    g.names.forEach((name, s) => { if (!name) { let best = null, v = 0; for (const c of D.counties) { let p = 0; for (let i = 0; i < c[2].length; i += 2) if (map[c[2][i]] === s) p += c[2][i + 1]; if (p > v) { v = p; best = c; } } g.names[s] = best ? best[1] + ' County' : 'State ' + (s + 1); } });
-    const count = {}; g.names.forEach(x => { count[x] = (count[x] || 0) + 1; }); g.names = g.names.map((x, s) => count[x] > 1 ? `${x}, ${top[s] ? top[s][1] : ''}` : x);
-  }
+  // With today's sizes a state has its own name, but only on land that holds at least a quarter of its people.
+  g.own = top.map((_, s) => !!plan.keep && (g.from[s].get(s) || 0) >= Engine.QUARTER * D.states[s][3]);
+  g.names = nameStates(g, map, top);
   return g;
 }
 const ratio = pop => { const live = pop.filter(p => p > 0); return Math.max(...live) / Math.min(...live); };
 const mixOf = m => [...m].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
 const pct = v => v >= 99.5 && v < 100 ? '>99%' : v > 0 && v < 0.5 ? '<1%' : Math.round(v) + '%';
-const mixText = (m, pop, most) => { const all = mixOf(m), cut = all.slice(0, most); return cut.map(([s, p]) => `${D.states[s][most > 3 ? 1 : 0]} ${pct(100 * p / pop)}`).join(', ') + (all.length > most ? ` +${all.length - most}` : ''); };
+const mixText = (m, pop, most) => { const all = mixOf(m), cut = all.slice(0, most); return cut.map(([s, p]) => `${D.states[s][most > 3 ? 1 : 0]} ${pct(100 * p / pop)}`).join(', ') + (all.length > most ? `, +${all.length - most}\u00a0more` : ''); };
 
 // ---------------------------------------------------------------- showing
 function show(quick) {
-  const fresh = S.view === 'new' && S.map; $('todayLand').setAttribute('display', fresh ? 'none' : 'inline'); $('newLand').setAttribute('display', fresh ? 'inline' : 'none');
+  const fresh = S.view === 'new' && S.map; $('loading').hidden = true; paintedAt = performance.now(); $('todayLand').setAttribute('display', fresh ? 'none' : 'inline'); $('newLand').setAttribute('display', fresh ? 'inline' : 'none');
   if (fresh) {
-    G = describe(S.map, S.plan, S.colors); S.colors = G.colors;
+    G = describe(S.map, S.plan, S.tint); S.tint = Array.from(S.map, s => G.colors[s]);
     ROADS.land.forEach((p, d) => { const c = COLORS[G.colors[S.map[d]]]; if (p.__c !== c) { p.__c = c; p.setAttribute('fill', c); p.setAttribute('stroke', c); } });
     let line = ''; for (const [d, a, b] of ROADS.lines) if (b >= 0 && S.map[a] !== S.map[b]) line += d; $('l-new').setAttribute('d', line);
-    $('l-sea').setAttribute('d', D.water.filter(([a, b]) => S.map[a] === S.map[b]).map(([a, b]) => { const p = D.spot[a], q = D.spot[b], g = D.grid; return `M${p[0] * g} ${p[1] * g}L${q[0] * g} ${q[1] * g}`; }).join(''));
+    const dots = lines => lines.map(l => { const [x, y, u, v] = l.map(p => Math.round(p * D.grid)); return `M${x} ${y}L${u} ${v}`; }).join('');
+    $('l-sea').setAttribute('d', dots(D.links.lines.map(l => l.slice(1))));
+    $('l-far').setAttribute('d', dots(D.water.filter(([a, b]) => S.map[a] === S.map[b]).map(([a, b]) => [D.spot[a][0], D.spot[a][1], D.spot[b][0], D.spot[b][1]])));
   } else {
     G = { n: 50, today: true, ...S.today }; ROADS.today.forEach((p, s) => { const c = COLORS[G.colors[s]]; p.setAttribute('fill', c); p.setAttribute('stroke', c); });
-    $('l-new').setAttribute('d', ROADS.old.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-sea').setAttribute('d', '');
+    $('l-new').setAttribute('d', ROADS.old.filter(l => l[2] >= 0).map(l => l[0]).join('')); $('l-sea').setAttribute('d', ''); $('l-far').setAttribute('d', '');
   }
   if (S.sel >= G.n) S.sel = -1;
   $('l-old').setAttribute('d', $('oldLines').checked && fresh ? ROADS.old.filter(l => l[2] >= 0).map(l => l[0]).join('') : '');
@@ -433,8 +473,8 @@ function tiles() {
     const top = G.pop.indexOf(Math.max(...G.pop)), low = G.pop.indexOf(Math.min(...G.pop)); $('tRatioSub').textContent = 'people';
     $('tPiece').textContent = big(G.pop[top]); $('tPieceSub').textContent = G.names[top]; $('tCutName').textContent = 'Smallest'; $('tCut').textContent = big(G.pop[low]); $('tCutSub').textContent = G.names[low]; return;
   }
-  $('tPiece').textContent = `${G.pieces} of ${G.n}`; $('tPieceSub').textContent = G.pieces === G.n ? 'on true borders' : 'not finished';
-  if (G.keep) { let kept = 0; G.from.forEach((m, s) => { kept += m.get(s) || 0; }); $('tCutName').textContent = 'People who stay'; $('tCut').textContent = (100 * kept / sum(G.pop)).toFixed(1) + '%'; $('tCutSub').textContent = 'keep their state'; return; }
+  $('tPiece').textContent = `${G.pieces} of ${G.n}`; $('tPieceSub').textContent = G.pieces === G.n ? 'over land or listed water links' : 'not finished';
+  if (G.keep) { let kept = 0; G.from.forEach((m, s) => { if (G.own[s]) kept += m.get(s) || 0; }); $('tCutName').textContent = 'People who stay'; $('tCut').textContent = (100 * kept / sum(G.pop)).toFixed(1) + '%'; $('tCutSub').textContent = 'keep their state'; return; }
   const parts = D.states.map(() => 0); G.from.forEach(m => m.forEach((_, s) => { parts[s]++; }));
   $('tCutName').textContent = 'Old states cut up'; $('tCut').textContent = `${parts.filter(p => p > 1).length} of 50`; $('tCutSub').textContent = `most: ${D.states[parts.indexOf(Math.max(...parts))][1]}, ${Math.max(...parts)} parts`;
 }
@@ -467,9 +507,10 @@ function outline() {
   let c = ''; if (S.cur >= 0 && document.activeElement === $('map') && S.keys) for (const [line, a, b] of G.today ? ROADS.old : ROADS.lines) if ((a === S.cur) !== (b === S.cur)) c += line; $('l-cur').setAttribute('d', c);
 }
 function picked() {
-  const s = S.sel; $('pick').hidden = s < 0; if (s < 0) { S.take = false; return; }
-  $('pName').textContent = G.names[s]; $('pPeople').textContent = `${num(G.pop[s])} people` + (G.today ? `, ${G.size[s]} ${G.size[s] === 1 ? 'district' : 'districts'}` : `, ${G.size[s]} ${G.size[s] === 1 ? 'district' : 'districts'}`);
-  $('pMix').textContent = ''; $('pMix').hidden = !!G.today; $('take').hidden = !!G.today || !!S.run; $('take').setAttribute('aria-pressed', S.take); $('take').textContent = S.take ? 'Done' : 'Add land';
+  const s = S.sel; $('pick').hidden = s < 0; if (s < 0) S.take = false;
+  $('take').hidden = s < 0 || !!G.today || !!S.run; $('take').setAttribute('aria-pressed', S.take); $('take').textContent = S.take ? 'Done' : 'Add land'; if (s < 0) return;
+  $('pName').textContent = G.names[s]; $('pPeople').textContent = `${num(G.pop[s])} people, ` + (G.today ? `${G.size[s]} House ${G.size[s] === 1 ? 'seat' : 'seats'}` : `${G.size[s]} of ${D.k} blocks`);
+  $('pMix').textContent = ''; $('pMix').hidden = !!G.today;
   if (G.today) { $('pFrom').textContent = ''; $('pCity').textContent = ''; return; }
   mixOf(G.from[s]).forEach(([t, p], i) => { const e = text('i', ''); e.style.width = 100 * p / G.pop[s] + '%'; e.style.background = COLORS[i % COLORS.length]; $('pMix').append(e); });
   $('pFrom').textContent = 'From ' + mixText(G.from[s], G.pop[s], 6) + '.'; $('pCity').textContent = G.cities[s].length ? 'Cities: ' + G.cities[s].join(', ') + '.' : '';
@@ -487,6 +528,7 @@ function buttons() {
   $('less').disabled = !D || n <= 2; $('more').disabled = !D || n >= MAX;
   $('showToday').setAttribute('aria-pressed', S.view === 'today'); $('showNew').setAttribute('aria-pressed', S.view === 'new');
   $('sizeEqual').setAttribute('aria-pressed', !S.keep); $('sizeToday').setAttribute('aria-pressed', !!S.keep); $('stage').setAttribute('aria-busy', !!S.run);
+  for (const id of ['scroll', 'cOut', 'vOut']) $(id).classList.toggle('stale', !!S.run);                  // these wait for the finished map
 }
 
 // ---------------------------------------------------------------- official regions
@@ -494,7 +536,7 @@ function compare() {
   const col = +$('compare').value; $('cmpCard').hidden = !col; $('l-cmp').setAttribute('d', col ? ROADS.old.filter(([, a, b]) => b >= 0 && D.states[a][col] !== D.states[b][col]).map(l => l[0]).join('') : ''); if (!col) return;
   const names = [...new Set(D.states.map(s => s[col]))], pop = names.map(x => sum(D.states.filter(s => s[col] === x).map(s => s[3])));
   let line = `${names.length} ${CENSUS[col].toLowerCase().replace('census', 'Census')}: biggest ${ratio(pop).toFixed(1)}× the smallest.`;
-  if (!G.today && G.n === names.length) line += ` ${(100 * sameGroup(G, names, col)).toFixed(0)}% of people are in the same group on both maps.`;
+  if (!G.today && !S.run && G.n === names.length) line += ` ${(100 * sameGroup(G, names, col)).toFixed(0)}% of people are in the same group on both maps.`;
   $('cmpText').textContent = line; $('cmpDraw').textContent = `Draw ${names.length} equal ones`; $('cmpDraw').hidden = !G.today && G.n === names.length && !G.keep; $('cmpDraw').dataset.n = names.length;
 }
 function sameGroup(g, names, col) {                                    // best way to pair new states with official regions, one to one
@@ -523,27 +565,37 @@ function whereIs(move) {
 
 // ---------------------------------------------------------------- drawing a map
 const copy = p => ({ ...p, moves: p.moves.slice() });
-const snap = () => ({ plan: S.plan && copy(S.plan), map: S.map && S.map.slice(), view: S.view, colors: S.colors.slice(), sel: S.sel, keep: S.keep, seed: S.seed });
-function restore(b) { halt(); Object.assign(S, b, { plan: b.plan && copy(b.plan), map: b.map && b.map.slice(), colors: b.colors.slice(), take: false }); if (S.plan) $('count').value = S.plan.n; show(); toHash(); }
+const snap = () => ({ plan: S.plan && copy(S.plan), map: S.map && S.map.slice(), view: S.view, tint: S.tint.slice(), sel: S.sel, keep: S.keep, seed: S.seed });
+function restore(b) { halt(); Object.assign(S, b, { plan: b.plan && copy(b.plan), map: b.map && b.map.slice(), tint: b.tint.slice(), take: false, cur: -1 }); if (S.plan) $('count').value = S.plan.n; show(); toHash(); }
 // The last finished map. A drawing that is cut short by another one leaves no step to undo.
-function settled() { if (!S.run) return snap(); halt(); return S.back.pop() || snap(); }
+function settled() { if (!S.run) return snap(); halt(); return S.back.pop() || S.first; }
 function halt() { if (S.run) { clearTimeout(S.run); S.run = 0; } }
 const wanted = p => p.keep ? D.states.map(s => s[2]) : Engine.equal(D.k, p.n), option = p => ({ steps: p.keep ? 4200 : Math.min(400 + 80 * p.n, 120 * p.n), tries: p.keep ? 6 : 4, polish: true, heat: 0.4 });
-function begin(plan, quiet) {
+// The map changes colour at most three times a second while it is drawn (WCAG 2.3.1 allows no more than three flashes, each two changes).
+const PACE = 360, FRAMES = 8; let paintedAt = -Infinity;
+function begin(plan, quiet) {                                            // quiet: from a link, without frames; the promise says whether its moves could be read
   const before = settled(); if (!quiet) { S.back.push(before); S.ahead = []; }
-  S.plan = copy(plan); S.keep = plan.keep; S.seed = plan.seed; S.take = false; S.sel = -1; S.view = 'new'; $('count').value = plan.n; $('scroll').scrollTop = 0;
-  const work = Engine.draw(tool, D, wanted(plan), plan.seed, plan.keep, option(plan)), steps = option(plan).steps, still = quiet || calm(), last = plan.stop || steps, frames = 26; let frame = 0, at = 0, value = null;
-  const end = () => { S.run = 0; S.map = Int16Array.from(value.map); for (const [d, s] of S.plan.moves) if (d < D.k && s < plan.n) S.map[d] = s; show(); toHash(); if (!quiet) say(headline()); };
+  S.plan = copy(plan); S.keep = plan.keep; S.seed = plan.seed; S.take = false; S.sel = S.cur = -1; S.view = 'new'; $('count').value = plan.n; $('scroll').scrollTop = 0;
+  const work = Engine.draw(tool, D, wanted(plan), plan.seed, plan.keep, option(plan)), steps = option(plan).steps, still = quiet || calm(), last = plan.stop || steps; let frame = 1, at = 0, value = null, torn = false, done = null;
+  const end = () => {
+    S.run = 0; S.map = Int16Array.from(value.map); for (const [d, s] of S.plan.moves) S.map[d] = s;
+    if (S.plan.moves.length && describe(S.map, S.plan, S.tint).pieces !== plan.n) { torn = true; S.plan.moves = []; S.map = Int16Array.from(value.map); }
+    show(); toHash(); if (!quiet) say(headline());
+  };
   const tick = () => {
-    const goal = Math.min(last, still ? last : Math.ceil(steps * (++frame / frames) ** 2)), clock = performance.now();
+    const goal = Math.min(last, still ? last : Math.ceil(steps * (frame / FRAMES) ** 2)), clock = performance.now();
     while (at < goal || !value) { const r = work.next(); value = r.value; at = value.step; if (r.done || performance.now() - clock > 80) break; }
-    S.now = at; if (at >= last) return end();
-    if (!still) { S.map = Int16Array.from(value.map); show(true); } S.run = setTimeout(tick, still || at < goal ? 0 : 70);   // a slow computer gets no pauses
+    S.now = at; const wait = at < goal ? 0 : still ? -1 : paintedAt + PACE - performance.now();
+    if (at < goal || wait > 0) { S.run = setTimeout(tick, Math.max(0, wait)); return; }
+    if (at >= last) { end(); if (done) done(torn); return; }
+    S.map = Int16Array.from(value.map); show(true); frame++; S.run = setTimeout(tick, 0);
   };
   S.stopHere = () => { if (!S.run) return; halt(); if (!at) { restore(S.back.pop()); say('Stopped.'); return; } if (at < steps) S.plan.stop = Math.max(at, 1); end(); say('Stopped. ' + headline()); };
-  if (quiet) { S.run = 1; tick(); while (S.run) { clearTimeout(S.run); tick(); } } else { say('Drawing…'); S.run = setTimeout(tick, 0); buttons(); }
+  S.run = setTimeout(tick, 0); buttons();
+  if (quiet) { $('loading').hidden = false; return new Promise(ok => { done = ok; }); }
+  say('Drawing…'); picked(); outline(); compare();
 }
-function headline() { return G.keep ? `${G.n} states with today’s sizes.` : `${G.n} states, ${big(Math.min(...G.pop))} to ${big(Math.max(...G.pop))} people each.`; }
+function headline() { return G.keep && !S.plan.moves.length ? `${G.n} states with today’s sizes.` : `${G.n} states, ${big(Math.min(...G.pop))} to ${big(Math.max(...G.pop))} people each.`; }
 function draw() { if (S.run) return S.stopHere(); const n = +$('count').value, same = S.plan && S.plan.n === n && S.plan.keep === !!S.keep; begin({ ...DEFAULT, n, keep: !!S.keep, seed: same ? S.seed + 1 : 1 }); }
 function setCount(n, go) { n = Math.max(2, Math.min(MAX, n)); $('count').value = n; if (n !== 50) S.keep = false; buttons(); if (go && !(S.plan && S.plan.n === n && S.view === 'new' && !S.run && S.plan.keep === !!S.keep)) begin({ ...DEFAULT, n, keep: !!S.keep }); }
 
@@ -567,13 +619,15 @@ function toHash() {
   const p = S.plan; let h = ''; if (p && S.map) h = `#states=${p.n}&size=${p.keep ? 'today' : 'equal'}&map=${p.seed}` + (p.stop ? `&stop=${p.stop}` : '') + (p.moves.length ? '&moves=' + p.moves.map(m => m.join('.')).join('_') : '') + `&data=${D.build}`;
   try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { /* a sandboxed frame may forbid it */ }
 }
-function fromHash() {
-  const q = new URLSearchParams(location.hash.slice(1)), whole = (k, lo, hi, other) => { const v = Number(q.get(k)); return q.has(k) && Number.isInteger(v) && v >= lo && v <= hi ? v : other; };
-  if (!q.has('states')) { S.view = 'today'; show(); say(''); return; }
-  const keep = q.get('size') === 'today', plan = { n: keep ? 50 : whole('states', 2, MAX, 50), keep, seed: whole('map', 1, 1e6, 1), stop: 0, moves: [] }, same = !q.has('data') || q.get('data') === D.build;
-  if (same) { plan.stop = whole('stop', 1, option(plan).steps - 1, 0); const land = (q.get('moves') || '').split('_').filter(Boolean).slice(0, 2000).map(m => m.split('.').map(Number)); if (land.every(m => m.length === 2 && m.every(Number.isInteger) && m[0] >= 0 && m[0] < D.k && m[1] >= 0 && m[1] < plan.n)) plan.moves = land; }
-  begin(plan, true); if (plan.moves.length && G.pieces !== G.n) { S.plan.moves = []; begin(S.plan, true); }
-  say(same ? headline() : 'This link was made with older map data. The map may differ.');
+const TORN = 'Part of link not readable. ';
+async function fromHash() {
+  let torn = false; const q = new URLSearchParams(location.hash.slice(1)), whole = (k, lo, hi, other) => { const v = Number(q.get(k)); if (!q.has(k)) return other; if (q.get(k) && Number.isInteger(v) && v >= lo && v <= hi) return v; torn = true; return other; };
+  if (!q.has('states')) { S.view = 'today'; S.sel = S.cur = -1; S.take = false; show(); say(['size', 'map', 'stop', 'moves'].some(k => q.has(k)) ? TORN : ''); return; }
+  const keep = q.get('size') === 'today'; torn = q.has('size') && !['equal', 'today'].includes(q.get('size')) || keep && q.get('states') !== '50';
+  const plan = { n: keep ? 50 : whole('states', 2, MAX, 50), keep, seed: whole('map', 1, 1e6, 1), stop: 0, moves: [] }, same = !q.has('data') || q.get('data') === D.build;
+  if (same) { plan.stop = whole('stop', 0, option(plan).steps - 1, 0); const land = (q.get('moves') || '').split('_').filter(Boolean).slice(0, 2000).map(m => m.split('.').map(Number)); if (land.every(m => m.length === 2 && m.every(Number.isInteger) && m[0] >= 0 && m[0] < D.k && m[1] >= 0 && m[1] < plan.n)) plan.moves = land; else torn = true; }
+  torn = await begin(plan, true) || torn;
+  say(same ? (torn ? TORN : '') + headline() : 'This link was made with older map data. The map may differ.');
 }
 async function copyLink() {
   const url = location.href; try { await navigator.clipboard.writeText(url); say('Link copied.'); }
@@ -619,7 +673,7 @@ function keys(e) {
     else { const p = spots[S.cur]; let b = -1, v = Infinity; spots.forEach((q, i) => { const dx = q[0] - p[0], dy = q[1] - p[1], on = dx * way[0] + dy * way[1], off = Math.abs(dx * way[1]) + Math.abs(dy * way[0]); if (i !== S.cur && on > 0 && off <= on * 1.6) { const c = on + 2 * off; if (c < v) { v = c; b = i; } } }); if (b >= 0) S.cur = b; }
     const p = spots[S.cur], h = V.w * H / W; if (p[0] < V.x || p[0] > V.x + V.w || p[1] < V.y || p[1] > V.y + h) setView(p[0] - V.w / 2, p[1] - h / 2, V.w);
     outline(); const s = groupOf(S.cur); say(`${G.names[s]}, ${big(G.pop[s])} people` + (G.today ? '' : `. Here: ${stateName(S.cur)} today`));
-  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.keys = true; if (S.cur >= 0) pick(groupOf(S.cur), S.cur); }
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.keys = true; if (S.cur >= 0 && S.cur < spots.length) pick(groupOf(S.cur), S.cur); }
   else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom(1.6, S.cur >= 0 && S.keys ? spots[S.cur].slice(0, 2) : null); } else if (e.key === '-') { e.preventDefault(); zoom(1 / 1.6); }
   else if (e.key === 'Escape') { S.take = false; S.cur = -1; if (S.sel >= 0) pick(-1); else outline(); }
 }
@@ -627,8 +681,8 @@ function keys(e) {
 // ---------------------------------------------------------------- wiring
 function wire() {
   $('draw').onclick = draw; $('again').onclick = load; $('link').onclick = copyLink;
-  $('count').oninput = () => { const n = +$('count').value; if (n !== 50) S.keep = false; buttons(); }; $('count').onchange = () => setCount(+$('count').value, true);
-  $('less').onclick = () => setCount(+$('count').value - 1, true); $('more').onclick = () => setCount(+$('count').value + 1, true);
+  $('count').oninput = () => { const n = +$('count').value; if (n !== 50) S.keep = false; buttons(); }; // These only set the number; Draw draws.
+  $('less').onclick = () => setCount(+$('count').value - 1); $('more').onclick = () => setCount(+$('count').value + 1);
   $('sizeEqual').onclick = () => { if (S.keep) begin({ ...DEFAULT, n: +$('count').value }); }; $('sizeToday').onclick = () => { if (!S.keep) begin({ ...DEFAULT, keep: true }); };
   $('undo').onclick = () => { if (!S.back.length) return; const running = !!S.run, now = running ? null : snap(); if (now) S.ahead.push(now); restore(S.back.pop()); say(S.plan ? 'Undone. ' + (G.today ? '' : headline()) : 'Undone.'); };
   $('redo').onclick = () => { if (!S.ahead.length || S.run) return; S.back.push(snap()); restore(S.ahead.pop()); say('Done again.'); };
@@ -643,7 +697,7 @@ function wire() {
   $('zin').onclick = () => zoom(1.6); $('zout').onclick = () => zoom(1 / 1.6); $('zall').onclick = () => setView(0, 0, W);
   $('map').addEventListener('keydown', keys); $('map').addEventListener('focus', () => { if (G) outline(); }); $('map').addEventListener('blur', () => { if (G) outline(); });
   $('theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', r.dataset.theme); } catch (e) { /* private window */ } };
-  addEventListener('hashchange', () => { if (!D) return; S.back.push(settled()); S.ahead = []; fromHash(); });
+  addEventListener('hashchange', () => { if (!D) return; if (!window.__ready) { location.reload(); return; } S.back.push(settled()); S.ahead = []; fromHash(); });
   let clock = 0; addEventListener('resize', () => { clearTimeout(clock); clock = setTimeout(() => { if (G) labels(); }, 120); }); wirePointer(); setView(0, 0, W);
 }
 wire(); load();

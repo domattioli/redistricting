@@ -152,7 +152,7 @@ def test_data_folder_holds_exactly_the_expected_files():
     expected = {f"{s}.json" for s in STATES} | {f"layers/{s}.json" for s in STATES}
     expected |= {f"regions/{s}.json" for s in REGIONS}
     expected |= {f"graphs/{s}.json" for s in STATES} | {f"shapes/{s}.json" for s in STATES}
-    expected |= {"us.json", "national.json", "national_borders.json", "us_sizefn.json", "cities.json"}
+    expected |= {"us.json", "national.json", "national_borders.json", "national_counties.json", "us_sizefn.json", "cities.json"}
     expected |= {"borderless.json", "borderless_plan.json", "borderless_votes.json"}
     assert found == expected
 
@@ -360,6 +360,24 @@ def test_national_units_are_the_units_of_the_state_files(nation):
     for election in ELECTIONS:
         both = [int(arrays[f"{election}_{p}"].astype(np.int64).sum()) for p in "dr"]
         assert d["vote_totals"][election] == both
+
+
+def test_national_counties_are_those_of_the_state_files():
+    """The column behind "Counties split" on the whole-country panel. recount.py finds the county of each unit in its own way."""
+    import recount
+
+    d = load("national_counties")
+    raw = base64.b64decode(d["bin"])
+    column = {c["name"]: np.frombuffer(raw, c["type"], c["length"], c["offset"]) for c in d["layout"]}
+    runs, value, shift = [], 0, 0
+    for byte in column["run"].tolist():
+        value, shift = value | (byte & 127) << shift, shift + 7
+        if byte < 128:
+            runs.append(value)
+            value = shift = 0
+    counties = np.repeat(column["county"].astype(int), runs)
+    assert len(counties) == d["n"] and len(set(counties.tolist())) == d["counties"]
+    assert (counties == recount.read("US")["county"].astype(int)).all()
 
 
 # ---------------------------------------------------------------- size map, layers, regions

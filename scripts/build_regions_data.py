@@ -9,12 +9,13 @@ For the page they are reduced to what it needs:
 
 * people per district, and how many of them live in each of today's states and counties
 * which districts touch, along how many km of true border, and which are joined by a listed water link
+* the water links inside districts: how many, and where the ones a visitor can see lie
 * the shape of every district and today's state lines, simplified, on the same map frame as the other pages
 * the largest cities, to name the new states
 
 FOLDER holds the public Census Bureau files below; a missing one is downloaded. Each is checked against its sha256.
 Votes go to a second file, site/data/borderless_votes.json. The page loads it only when a visitor asks how a
-finished map voted; the drawing never sees it.
+finished map voted; the drawing never sees it. Needs numpy, scipy, shapely and openpyxl.
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ from pathlib import Path
 import numpy as np
 import openpyxl
 import shapely
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
@@ -229,11 +232,12 @@ def outlines_of(units, plan, folder):
             found.append((left, right, simplify(px, tolerance_of(left, right)), px))
         return found
 
-    area = np.bincount(plan[unit[unit >= 0]], weights=_area_px(shapes[unit >= 0], units, unit[unit >= 0]), minlength=plan.max() + 1)
+    unit_area = np.bincount(unit[unit >= 0], _area_px(shapes[unit >= 0], units, unit[unit >= 0]), len(plan))
+    area = np.bincount(plan, unit_area)
     district = lines(plan, lambda a, b: min(0.22, 0.02 * np.sqrt(area[a] if b < 0 else min(area[a], area[b]))))
     state = lines(units["state"], lambda a, b: 0.22)
     points = {i: s for i, s in zip(unit[unit >= 0], shapes[unit >= 0])}
-    return district, state, area, points
+    return district, state, area, points, unit_area
 
 
 def _area_px(shapes, units, unit):
@@ -396,6 +400,38 @@ def cities(folder, units, plan, points, fips_of):
     return out
 
 
+def links_inside(g, units, plan, area):
+    """The listed water links inside districts: how many there are, and a line for each one that joins a part a
+    visitor can see: 1 square pixel (about 21 square km) of land or 50,000 people."""
+    n, link = len(plan), g.water_links
+    own = np.flatnonzero(plan[link[:, 0]] == plan[link[:, 1]])
+    a, b = g.edges[plan[g.edges[:, 0]] == plan[g.edges[:, 1]]].T
+    parts, part = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False)
+    land, people = np.bincount(part, area, parts), np.bincount(part, units["pop"], parts)
+    # The shortest links that hold the parts together form a tree: without one of them its district falls in two.
+    tree, root = [], np.arange(parts)
+    for i in own[np.argsort(g.water_link_km[own], kind="stable")]:
+        one, two = root[part[link[i]]]
+        if one != two:
+            root[root == two] = one
+            tree.append(i)
+    lines = []
+    for i in tree:
+        rest = part[link[[j for j in tree if j != i and plan[link[j, 0]] == plan[link[i, 0]]]]].reshape(-1, 2)
+        side, more = {int(part[link[i, 0]])}, True
+        while more:
+            more = [p for p in rest.tolist() if (p[0] in side) != (p[1] in side)]
+            side.update(v for p in more for v in p)
+        whole, side = np.unique(part[plan == plan[link[i, 0]]]), np.array(sorted(side))
+        other = np.setdiff1d(whole, side)
+        small = min((side, other), key=lambda x: land[x].sum())
+        if land[small].sum() >= 1 or min(people[side].sum(), people[other].sum()) >= 50_000:
+            lines.append([int(plan[link[i, 0]]), *np.round(_to_px(units["xy"][link[i]]), 1).ravel().tolist()])
+    km = g.water_link_km[own]
+    return {"n": len(own), "districts": int((np.bincount(plan[np.unique(part, return_index=True)[1]]) > 1).sum()),
+            "median_km": round(float(np.median(km)), 1), "longest_km": round(float(km.max()), 1), "lines": sorted(lines)}
+
+
 def shares(plan, group, pop, k):
     """For each district a flat list [group, people, ...], largest first; groups without people are left out."""
     table = {}
@@ -433,7 +469,7 @@ def build(folder):
             water[p] = min(length, water.get(p, np.inf))
     cross = units["state"][g.edges[:, 0]] != units["state"][g.edges[:, 1]]
 
-    district, state, area, points = outlines_of(units, plan, folder)
+    district, state, area, points, unit_area = outlines_of(units, plan, folder)
     district, state = drop_specks(district), drop_specks(state)
     rings, state_rings = rings_of(district, k), rings_of(state, len(states))
 
@@ -460,6 +496,7 @@ def build(folder):
         "center": np.round(_centers(units, plan, k), 1).tolist(),
         "pair": pair.ravel().tolist(), "km": np.round(km, 1).tolist(),
         "water": [[*p, round(length, 1)] for p, length in sorted(water.items())],
+        "links": links_inside(g, units, plan, unit_area),
         "state_line_km": round(float(g.border_km[cross].sum()), 1),
         "counties": [[int(np.flatnonzero(np.array(states) == fips_of[c[:2]])[0]), names[c], held[i]]
                      for i, c in enumerate(counties) if held[i]],
@@ -487,13 +524,16 @@ def build(folder):
     return record, votes
 
 
+def _to_px(xy):
+    """Kilometres of national.json to pixels of the frame."""
+    f = json.loads((DATA / "national.json").read_text())["frame"]
+    return np.column_stack([xy[:, 0] / f["km_per_px"] + f["tx"], f["ty"] - xy[:, 1] / f["km_per_px"]])
+
+
 def _centers(units, plan, k):
     """Where the people of each district live, in pixels of the frame."""
     total = np.bincount(plan, units["pop"], k)
-    f = json.loads((DATA / "national.json").read_text())["frame"]
-    x = np.bincount(plan, units["pop"] * units["xy"][:, 0], k) / total / f["km_per_px"] + f["tx"]
-    y = f["ty"] - np.bincount(plan, units["pop"] * units["xy"][:, 1], k) / total / f["km_per_px"]
-    return np.column_stack([x, y])
+    return _to_px(np.column_stack([np.bincount(plan, units["pop"] * units["xy"][:, i], k) / total for i in (0, 1)]))
 
 
 def main():

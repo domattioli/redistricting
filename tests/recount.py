@@ -66,13 +66,17 @@ def graphs_dir(data):
 
 
 def read_state(st, data=DATA, graphs=None):
-    """One state as plain arrays: people, county name per unit, true borders, water links, triangulation."""
-    d = _load(Path(data) / f"{st}.json")
-    g = _load(Path(graphs or graphs_dir(data)) / f"{st}.json")
+    """One state as plain arrays: people, county name per unit, true borders, water links, triangulation.
+
+    A code with a plus, such as PA+, is a map of several states (regions/PA.json); that file holds its own borders.
+    """
+    region = st.endswith("+")
+    d = _load(Path(data) / ("regions/" + st[:-1] + ".json" if region else f"{st}.json"))
+    g = d if region else _load(Path(graphs or graphs_dir(data)) / f"{st}.json")
     if g["n"] != d["n"]:
         raise ValueError(f"{st}: the border file has {g['n']} units, the data file {d['n']}")
     shapes = Path(data) / "shapes" / f"{st}.json"
-    s = _load(shapes) if shapes.exists() else {"area_km2": np.full(d["n"], np.nan), "outer_km": np.full(d["n"], np.nan)}
+    s = d if region else _load(shapes) if shapes.exists() else {"area_km2": np.full(d["n"], np.nan), "outer_km": np.full(d["n"], np.nan)}
     fips = np.array([c["fips"] for c in d["counties"]])
     names = {c["fips"]: c.get("name", c["fips"]) for c in d["counties"]}
     return {
