@@ -101,7 +101,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
   #below { position:relative; z-index:4; background:var(--bg); }
   #goalBar { flex-wrap:wrap; } #goalBar .text { flex:1 1 100%; } .where { flex:1 1 100%; }
   .stage { height:min(calc(66vw + 44px), 42vh); min-height:220px; }
-  header { padding:0 8px; gap:0 6px; } header h1 { font-size:17px; text-align:center; } header .site-back { font-size:13px; margin:0; } #theme { padding-left:8px; padding-right:8px; }
+  header { padding:0 8px; gap:0 6px; } header h1 { font-size:15px; text-align:center; } header .site-back { font-size:13px; margin:0; } #theme { padding-left:8px; padding-right:8px; }
 }
 </style>
 <link rel="stylesheet" href="../skin.css">
@@ -699,7 +699,8 @@ function titleOf(i) {
   return best ? best[0] : US.counties[US.county[top]][1] + ' County, ' + US.states[US.state[top]][0];
 }
 function facts() {
-  $('pick').hidden = selected < 0 || !US || !shown || !shown.done;
+  // A town that was typed is outlined and named in one line. The card is for a district that was tapped.
+  $('pick').hidden = selected < 0 || !US || !shown || !shown.done || !!(pinned && pinned.follow);
   if ($('pick').hidden) return;
   const p = piecesOf()[selected], st = p.states;
   $('pName').textContent = titleOf(selected);
