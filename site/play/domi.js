@@ -10,9 +10,9 @@
   const RULE = {
     state: ['Keep state lines', () => 'No district crosses a state line. Each state gets its seats first, then its own districts.'],
     county: ['Keep counties whole', () => 'A border inside a county costs the solver much more than one on a county line. A county with more people than one district must still be cut.'],
-    city: ['Keep cities whole', () => 'Cutting a city gets expensive. Borders then bend around cities, so other lines are cut more often.'],
-    water: ['Follow rivers', () => 'A border on a river earns points, and a border on dry land costs more. Most rivers cannot be used in full, because the people on both sides must still add up to equal districts.'],
-    ridge: ['Follow mountain ridges', () => 'Borders are pulled to the ridges between two river basins. These ridges are often low hills.'],
+    city: ['Keep metros whole', () => 'This looks at the 100 biggest metros, each as one stretch of built-up land. City limits do not matter. A metro that would fit in one district should stay whole. Houston is far too big for one, so nobody minds when it is cut.'],
+    water: ['Follow major rivers', () => 'Only big rivers count, such as the Mississippi and the Hudson, with lakes and bays. A border on a river earns points, and a border on dry land costs more. Most rivers cannot be used in full, because the people on both sides must still add up to equal districts.'],
+    ridge: ['Follow mountain ridges', () => 'A border on a mountain ridge earns points, and any other border costs more. Ridges are the divides between river basins inside the mountain ranges, so flat states have none.'],
     compact: ['Smooth shapes', () => 'Every kilometer of border costs a little, so shapes get rounder. A circle would score 100.'],
     social: ['Friendships', () => 'Counties with many Facebook friends in common are pulled into the same district.'],
     flow: ['Commuting', () => 'Counties that share many commuters are pulled into the same district.']
@@ -25,6 +25,7 @@
     ['[data-states=today]', 'Today’s states', () => 'Districts stay inside the 50 states, as the law asks.'],
     ['[data-states=none]', 'No states', () => 'State lines do not count at all. All districts in the country then hold almost the same number of people.'],
     ['[data-states=own], #ownBox', 'States of your own', () => 'First the country is cut into new states, then each new state is cut into districts. New states can grow around the biggest cities, around the capitals, or out of counties whose people know and work with each other.'],
+    ['#toStates', 'Make these my states', () => 'The pieces on the map become states with names of their own. Tap one to draw its districts. A state that lies in two of today’s states gets a blend of their names.'],
     ['#house', 'Size of the House', () => 'More seats mean fewer people for each member. The Wyoming rule makes a district as small as the smallest state. The last button goes back to the people per seat of 1930.'],
     ['#k, #kReal', 'How many districts', () => 'You can cut the country or a state into any number from 2 to 1,200. Only the real number can be compared with the real map.'],
     ['#today', 'Close to the real map', () => 'This pulls your map toward today’s districts. It needs the real number of districts.'],
@@ -33,7 +34,7 @@
     ['#strengthFold', 'Strength of a rule', () => 'Rules pull against each other. Here you decide which one gives way.'],
     ['#area, #find', 'Pick a place', () => 'One state is drawn in a second or two. Type a town to see which district it falls in.'],
     ['#versus', 'All the figures', () => 'Your map and today’s map side by side. No single figure says which map is better.'],
-    ['#votes', 'Votes', () => 'The solver never reads votes. This only counts who would have been ahead in 2024 on this map.'],
+    ['#votes, #lead', 'Who would win?', () => 'This counts real votes on the new lines: president 2024 and Congress 2026. New states change the electors and the Senate, new districts change the House. The solver never reads a vote.'],
     ['#notesCard', 'Fine print', () => 'Everything the solver could not keep, in plain words.'],
     ['#share, #save', 'Keep your map', () => 'The link opens the same map for anyone. Nothing is stored about you.'],
     ['#undo', 'Undo', () => 'One step back. The Back button of the browser does the same.'],
@@ -42,7 +43,7 @@
   const QUESTIONS = [
     ['How does it draw a map?', () => 'It starts with a rough map of ' + (shown ? shown.k : 435) + ' pieces. Then it joins two neighbors and cuts them again in a new place, thousands of times. A new cut stays when the people are still equal and your rules are served better.'],
     ['Is this map fair?', () => 'The page cannot tell. It knows nothing about race, parties or the Voting Rights Act, and the law asks for more than these rules. It shows what each rule gives and what it costs.'],
-    ['Why not follow every river?', () => 'A border must leave equal people on both sides. A river often runs through a city or splits the people unevenly, so the border has to leave it. The data also has only the larger rivers.' + figure('water')],
+    ['Why not follow every river?', () => 'A border must leave equal people on both sides. A river often runs through a city or splits the people unevenly, so the border has to leave it. Small rivers do not count at all.' + figure('water')],
     ['Why are districts not exactly equal?', () => 'The map is built from about 35,000 small census areas that are never cut. The solver stays within about 2 percent. Real plans cut down to single blocks.']
   ];
   const TOUR = [
@@ -105,6 +106,15 @@
   label();
   let seen = null;
   try { seen = localStorage.getItem('domi'); } catch (e) { seen = 'seen'; }
-  if (!seen) show('New here?', '', [['Show me around', () => tour(0)], ['No thanks', close]]);
+  if (!seen) {
+    show('New here?', '', [['Show me around', () => tour(0)], ['No thanks', close]]);
+    // The greeting must not lie on a control: it leaves as soon as someone scrolls or uses the page.
+    const mine = say.firstChild, leave = ev => {
+      if (ev.type === 'pointerdown' && box.contains(ev.target)) return;
+      for (const name of ['scroll', 'pointerdown']) removeEventListener(name, leave, true);
+      if (!say.hidden && say.firstChild === mine) close();
+    };
+    for (const name of ['scroll', 'pointerdown']) addEventListener(name, leave, { capture: true, passive: true });
+  }
   window.DomI = { topics: TOPICS.map(t => t[0]), rules: Object.keys(RULE), tour: TOUR.map(t => t[0]) };
 })();

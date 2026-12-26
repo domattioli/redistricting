@@ -33,9 +33,10 @@ Numbers are JSON arrays. All per-unit arrays have length `n`, all per-edge array
 - `states`: list of `[abbr, name, seats]`, 50 entries, the order of `national.json`.
 - `n`, `x`, `y` (kilometres, the frame of `national.json`), `pop`, `area` (km²), `state`, `county` (index into
   `counties`, list of `[fips, name]`), `place` (index into `places`, list of names; -1 outside any city or town),
-  `today` (district 0..434 of the 2026 map), `votes_d`, `votes_r` (2024; measuring only).
+  `today` (district 0..434 of the 2026 map), `votes_d`, `votes_r` (2024; measuring only),
+  `house26` (435 Democratic shares of the 2026 House vote, null where one party had no candidate; measuring only).
 - `m`, `a`, `b` (unit indices), `km` (length of the shared border; 0 for a water link),
-  `water` (1 if the edge crosses a river or lake), `ridge` (1 if it crosses a watershed boundary),
+  `water` (1 if the edge crosses a river or lake), `ridge` (1 if it crosses a watershed boundary inside a mountain range),
   `sci` (Facebook friendship strength of the two
   counties, 0..1), `flow` (commuting between the two counties, 0..1). A field whose data could not be had is left out, and the
   page then does not offer that constraint.
@@ -67,7 +68,7 @@ PlayEngine.stats(g, labels, k);
   (counties first), `straight` (straight cuts), `mesh` (from a mesh), `anneal` (state solver: join two neighbours and
   cut them again, many times).
 
-`stats = { people_min, people_max, max_dev, pieces_ok, counties_split, cities_split, states_crossed, border_km,
+`stats = { people_min, people_max, max_dev, pieces_ok, counties_split, metros, metros_split, metros_over, states_crossed, border_km,
 compactness, moved_share, seats_d, seats_r, notes: [string] }`
 
 - `moved_share`: share of people whose piece differs from today's district, after the best match of numbers.
@@ -93,6 +94,12 @@ per set of states. `n` is 2..100.
 - `capital`: the same with today's capitals. Below 50 the capitals of the states with the most people come first.
 - `ties`: counties join the neighbours they share the most Facebook friends and commuters with. The smallest group joins first.
 - `even`: the usual solver, with equal people in each state.
+- `mine`: the map on screen. "Make these my states" turns any whole-country map of up to 100 pieces into states; the address then
+  also holds the rules, land or people, and the way of drawing that made it.
+
+A new state is named after today's states under it. If four in five of its people come from one of them, it gets that name when it
+holds at least half of that state's people, else "Northern ..." or "Greater ..." with its city. Otherwise it gets a name in use or once proposed
+(Texarkana, Delmarva, Jefferson, Deseret, Absaroka), or a blend: Kansas and Missouri make Kansouri. No name is used twice.
 
 Only `even` makes states of equal size. The others are as unequal as the country is. No votes are read.
 
@@ -142,4 +149,14 @@ a change to `engine.js`, `view.js`, `worker.js` or `domi.js` run `node scripts/s
 
 ## Rules
 
-No party, race or incumbent data in the solver. `votes_*` are read only by `stats`. No map is called fair.
+No party, race or incumbent data in the solver. `votes_*` and `house26` are read only by `stats`, `pieceStats`, `congress` and `leads`.
+
+### Who would win
+
+`congress(g)` spreads the 2026 result of each district over its units: a unit keeps its lean of 2024, and all units of a district
+move by the same step in log odds until the district has its real result. `leads(g, labels, k, 2024 | 2026)` counts who is ahead
+in each piece. On today's lines this gives the official results: 260 to 175 in the House and 312 to 226 electors. The page counts
+electors as seats plus 2 for each state, winner takes all, plus 3 Democratic ones for Washington, DC; and two senators for the party
+with more House votes in a state.
+
+ No map is called fair.

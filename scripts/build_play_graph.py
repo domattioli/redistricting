@@ -52,6 +52,13 @@ AIM = 9000  # people aimed at in each part of a split group
 SMALL = 8000  # a smaller unit joins a neighbour ...
 MERGED_CAP = 14000  # ... if both together stay at or under this
 
+RIVERS_URL = ("https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@ca96624a56/"
+              "10m_physical/ne_10m_rivers_lake_centerlines.{}")
+RIVER_RANK = 7  # Natural Earth: 0 is the largest river, 9 the smallest
+RIVER_WIDE = ("Illinois", "Cumberland", "Monongahela", "Kanawha", "Tombigbee", "Saint Johns")  # smaller rank, but wide enough for barges
+RIVER_LINE = 0.4  # a smaller river counts when this share of its borders is a state line
+RIVER_NEAR = 2.0  # km between a river and the line that joins two unit centres
+RANGES_URL = "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@ca96624a56/10m_physical/ne_10m_geography_regions_polys.{}"
 AREAWATER_URL = "https://www2.census.gov/geo/tiger/TIGER{0}/AREAWATER/tl_{0}_{1}_areawater.zip"
 AREAWATER_2021 = ("21147", "48287")  # the server refuses their 2020 files, so the 2021 ones are used
 CENPOP_URL = "https://www2.census.gov/geo/docs/reference/cenpop2020/blkgrp/CenPop2020_Mean_BG.txt"
@@ -182,6 +189,123 @@ def watersheds() -> tuple[list, list[str]]:
         geoms += read_shp(have["shp"].read_bytes())
         codes += read_dbf(have["dbf"].read_bytes(), ["huc8"])[0]
     return geoms, codes
+
+
+def in_mountains(x: np.ndarray, y: np.ndarray, state: np.ndarray, names: list[str], km_px: float) -> tuple[np.ndarray, str]:
+    """Which points of the national map lie in a mountain range of Natural Earth, and the files' sha256."""
+    folder, sha = cache_dir() / "ranges", hashlib.sha256()
+    folder.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for ext in ("shp", "dbf"):
+        if not (path := folder / f"regions.{ext}").exists():
+            with urllib.request.urlopen(RANGES_URL.format(ext), timeout=300) as r:
+                path.write_bytes(r.read())
+        files[ext] = path.read_bytes()
+        sha.update(files[ext])
+    kinds = read_dbf(files["dbf"], ["FEATURECLA"])[0]
+    here = shapely.box(-180, 15, -60, 72)
+    ranges = [shapely.make_valid(g) for g, k in zip(read_shp(files["shp"]), kinds) if k == "Range/mtn" and g.intersects(here)]
+    found = np.zeros(len(x), bool)
+    for frame in ("AK", "HI", None):
+        mine = state == names.index(frame) if frame else ~np.isin(state, [names.index("AK"), names.index("HI")])
+        placed = shapely.transform(shapely.segmentize(shapely.intersection(np.array(ranges, object), here), 0.25),
+                                   lambda c, f=frame: page_position(f or "US", c[:, 0], c[:, 1], km_px))
+        area = shapely.union_all(shapely.make_valid(placed))
+        shapely.prepare(area)
+        found[mine] = shapely.contains_xy(area, x[mine], y[mine])
+    return found, sha.hexdigest()
+
+
+def read_lines(data: bytes) -> list:
+    """One MultiLineString per record of a polyline shapefile."""
+    out, pos = [], 100
+    while pos < len(data):
+        words, kind = struct.unpack_from(">i", data, pos + 4)[0], struct.unpack_from("<i", data, pos + 8)[0]
+        parts = []
+        if kind in (3, 13, 23):
+            nparts, npoints = struct.unpack_from("<2i", data, pos + 44)
+            starts = np.frombuffer(data, "<i4", nparts, pos + 52)
+            points = np.frombuffer(data, "<f8", 2 * npoints, pos + 52 + 4 * nparts).reshape(-1, 2)
+            parts = [shapely.LineString(p) for p in np.split(points, starts[1:]) if len(p) >= 2]
+        out.append(shapely.MultiLineString(parts))
+        pos += 8 + 2 * words
+    return out
+
+
+def on_the_edge(units: list) -> np.ndarray:
+    """Which units have an outer edge, on a coast or at the national border: a side that no other unit shares."""
+    sides = {}
+    for u, rings in enumerate(units):
+        for r in rings:
+            c = np.cumsum(np.array(r).reshape(-1, 2), 0).tolist()
+            for s, t in zip(c, c[1:] + c[:1]):
+                sides.setdefault((min(tuple(s), tuple(t)), max(tuple(s), tuple(t))), set()).add(u)
+    out = np.zeros(len(units), bool)
+    out[[min(v) for v in sides.values() if len(v) == 1]] = True
+    return out
+
+
+def keep_major_water(us: dict, coast: np.ndarray) -> tuple[list[str], str]:
+    """Drops the borders on small rivers from us["water"]. Doing it twice changes nothing.
+
+    A river counts when Natural Earth ranks it 7 or better (the Mississippi is 1, the Fox River 8), when it carries barges
+    (RIVER_WIDE), or when at least 40 % of its borders are a state line already. Water without a named river counts on the coast (coast: units with an outer edge) and on lakes.
+    Returns the rivers that count and the sha256 of the files."""
+    folder, sha, files = cache_dir() / "rivers", hashlib.sha256(), {}
+    folder.mkdir(parents=True, exist_ok=True)
+    for ext in ("shp", "dbf"):
+        if not (path := folder / f"rivers.{ext}").exists():
+            with urllib.request.urlopen(RIVERS_URL.format(ext), timeout=300) as r:
+                path.write_bytes(r.read())
+        files[ext] = path.read_bytes()
+        sha.update(files[ext])
+    rank, kind, name = read_dbf(files["dbf"], ["SCALERANK", "FEATURECLA", "NAME"])
+    shapes, here = read_lines(files["shp"]), shapely.box(-180, 15, -60, 72)
+    lines = [(shapely.intersection(g, here), n, int(float(r or 99)), "Lake" in k) for g, n, r, k in zip(shapes, name, rank, kind) if g.intersects(here)]
+    names, state = [s[0] for s in us["states"]], np.array(us["state"])
+    km_px = json.loads((DATA / "national.json").read_text())["frame"]["km_per_px"]
+    wet = np.flatnonzero(np.array(us["water"]) & (np.array(us["km"]) > 0))
+    p, q, km = np.array(us["a"])[wet], np.array(us["b"])[wet], np.array(us["km"], float)[wet]
+    x, y = np.array(us["x"], float), np.array(us["y"], float)
+    links = shapely.linestrings(np.stack([np.column_stack([x[p], y[p]]), np.column_stack([x[q], y[q]])], 1))
+    near = [set() for _ in wet]
+    for frame in ("AK", "HI", None):
+        mine = np.flatnonzero(state[p] == names.index(frame) if frame else ~np.isin(state[p], [names.index("AK"), names.index("HI")]))
+        placed = shapely.transform(shapely.segmentize(np.array([g for g, *_ in lines], object), 0.1),
+                                   lambda c, f=frame: page_position(f or "US", c[:, 0], c[:, 1], km_px))
+        at, river = shapely.STRtree(placed).query(links[mine], predicate="dwithin", distance=RIVER_NEAR)
+        for e, r in zip(mine[at].tolist(), river.tolist()):
+            near[e].add(r)
+    total, on_line = {}, {}
+    for e, found in enumerate(near):
+        for n in {lines[r][1] for r in found if lines[r][1]}:
+            total[n] = total.get(n, 0) + km[e]
+            on_line[n] = on_line.get(n, 0) + km[e] * (state[p[e]] != state[q[e]])
+    major = {n for _, n, r, _ in lines if n and (r <= RIVER_RANK or n in RIVER_WIDE)} | {n for n in total if on_line[n] >= RIVER_LINE * total[n]}
+    water = np.array(us["water"])
+    for e, found in enumerate(near):
+        keep = any(lines[r][1] in major or lines[r][2] <= RIVER_RANK for r in found) or (coast[p[e]] and coast[q[e]])
+        water[wet[e]] = int(keep)
+    us["water"] = water.tolist()
+    return sorted(n for n in major if n in total), sha.hexdigest()
+
+
+def house_2026() -> list:
+    """Democratic share of the two-party vote in each district of 2026; None where one party had no candidate."""
+    with open(ROOT / "data" / "house_2026.csv", newline="", encoding="utf-8") as fh:
+        rows = [(float(r["democrat_pct"]), float(r["republican_pct"])) for r in csv.DictReader(fh)]
+    return [round(d / (d + r), 4) if d and r else None for d, r in rows]
+
+
+def keep_mountain_ridges(us: dict) -> str:
+    """Drops the watershed divides outside the mountain ranges from us["ridge"]. Doing it twice changes nothing."""
+    names, state = [s[0] for s in us["states"]], np.array(us["state"])
+    km_px = json.loads((DATA / "national.json").read_text())["frame"]["km_per_px"]
+    p, q = np.array(us["a"]), np.array(us["b"])
+    x, y = np.array(us["x"], float), np.array(us["y"], float)
+    high, sha = in_mountains((x[p] + x[q]) / 2, (y[p] + y[q]) / 2, state[p], names, km_px)
+    us["ridge"] = (np.array(us["ridge"]) * high).astype(int).tolist()
+    return sha
 
 
 def locate(points: np.ndarray, polys: list, nearest: bool) -> np.ndarray:
@@ -648,6 +772,7 @@ def main():
         "today": majority(today).tolist(),
         "votes_d": total(a["pres2024_d"]).astype(int).tolist(),
         "votes_r": total(a["pres2024_r"]).astype(int).tolist(),
+        "house26": house_2026(),
         "m": len(pairs),
         "a": pairs[:, 0].tolist(),
         "b": pairs[:, 1].tolist(),
@@ -657,6 +782,7 @@ def main():
         "flow": flow,
         "sci": sci,
     }
+    ranges_sha = keep_mountain_ridges(us)
 
     # Outlines: block-group polygons in the plane of national.json, dissolved, then simplified together.
     with zipfile.ZipFile(borders.boundary_file()) as z:
@@ -722,6 +848,7 @@ def main():
         "states": state_rings,
     }
 
+    rivers, rivers_sha = keep_major_water(us, on_the_edge(shapes["units"]))
     OUT.mkdir(parents=True, exist_ok=True)
     texts = {"us.json": compact(us), "shapes.json": compact(shapes)}
     sizes = {}
@@ -741,7 +868,7 @@ def main():
         "n": n, "m": len(pairs), "places": len(used), "pop_total": int(upop.sum()),
         "pop_is_apportionment_2020_base_minus_DC": int(upop.sum()) == 331449281 - dc,
         "pop_max": int(upop.max()), "pop_median": int(np.median(upop)), "units_over_cap": int((upop > MERGED_CAP).sum()),
-        "water_edges": int(ewater.sum()), "ridge_edges": int(ridge.sum()),
+        "water_edges": int(sum(us["water"])), "rivers": rivers, "ridge_edges": int(sum(us["ridge"])),
         "flow_missing": sum(v is None for v in flow), "sci_missing": sum(v is None for v in sci), "water_link_edges": int((km == 0).sum()),
         "disconnected_units": broken, "graph_pieces": int(whole),
         "layer_frame_fit_rms_km_max": round(max(frame_residual), 2),
@@ -767,6 +894,9 @@ Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on
 | Places `cb_2020_us_place_500k` (sha256 `{PLACE_SHA256}`) | `place`, `places` | {PLACE_URL} | 2020; file of 2023-05-19 | {census} |
 | TIGER/Line 2020 AREAWATER, one zip per county (sha256 of all, in county order, `{water_sha}`) | `water` | {AREAWATER_URL.format(2020, '<county FIPS>')} (counties {' and '.join(AREAWATER_2021)}: the 2021 files, as the server refuses the 2020 ones) | 2020; files of 2021-02 | {census} |
 | Rivers and lakes (`site/data/layers/<ST>.json`) | `water` | Natural Earth 10m, https://github.com/nvkelso/natural-earth-vector at `ca96624a56` | commit of 2022-06-02 | "All versions of Natural Earth raster + vector map data found on this website are in the public domain." (`LICENSE.md`) |
+| House votes 2026 by district (`data/house_2026.csv`) | `house26` | Wikipedia, 2026 United States House of Representatives elections, https://en.wikipedia.org/wiki/2026_United_States_House_of_Representatives_elections, read on 2026-12-26 | 2026-11-03 and runoffs | CC BY-SA 4.0 |
+| Size of rivers: Natural Earth 10m river centre lines, `scalerank` (sha256 of .shp and .dbf `{rivers_sha}`) | `water` | https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@ca96624a56/10m_physical/ne_10m_rivers_lake_centerlines.shp | commit of 2022-06-02 | public domain |
+| Mountain ranges: Natural Earth 10m geography regions, kind `Range/mtn` (sha256 of .shp and .dbf `{ranges_sha}`) | `ridge` | {RANGES_URL.format('shp')} | commit of 2022-06-02 | public domain |
 | Watershed Boundary Dataset, eight-digit units (sha256 of the extracted files `{sha.hexdigest()}`) | `ridge` | U.S. Geological Survey, {WBD_URL.format(1).replace('_01_', '_<01..22>_')} | files of 2025-01 | "Data from The National Map is free and in the public domain." Requested credit: "Data available from U.S. Geological Survey, National Geospatial Program." ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) |
 | ACS county-to-county commuting flows 2016-2020, table 1 (sha256 `{flow_sha}`) | `flow` | U.S. Census Bureau, {FLOW_URL} | 2016-2020; file of 2023-06-30 | U.S. government work, public domain (17 U.S.C. 105). The table states no licence of its own |
 | Social Connectedness Index, US county pairs (`us_counties.csv`, sha256 `{SCI_SHA256}`) | `sci` | Meta, {SCI_PAGE} | resource of 2026-05-11 | "Public Domain / No restrictions (CC0)" (license id `other-pd-nr`, as the dataset's API record states) |
@@ -781,7 +911,14 @@ Built by `scripts/build_play_graph.py`. Downloads made and licence pages read on
 * `water` is 1 when at least half of the shared border lies between block groups with water between them, and for every
   water link. Water between two block groups: their centre-to-centre line crosses a Natural Earth river or lake, or
   runs at least {MIN_WET_KM} km over a TIGER/Line river, estuary or sea polygon. Narrow creeks do not count.
-* `ridge` is 1 when the two units lie mostly in different eight-digit watershed units. It follows the watershed of
+* Only major rivers count in `water`: rank 7 or better in Natural Earth (the Mississippi is 1, the Fox River 8), six smaller ones that
+  carry barges (Illinois, Cumberland, Monongahela, Kanawha, Tombigbee, Saint Johns), and others when at least 40 % of their borders are
+  a state line. Water without a named river counts on the coast. The rank stands in for width, which
+  this data does not hold.
+* `house26` is the Democratic share of the two-party vote in each of the 435 districts of 2026, in the order of `today`. It is null where
+  one of the two parties had no candidate (19 districts). In Alaska the runner-up, an independent, stands in for the Democrat.
+* `ridge` is 1 when the two units lie mostly in different eight-digit watershed units and the point halfway between them
+  is in a mountain range of Natural Earth. Flat states have none. It follows the watershed of
   each unit, not the exact divide, and some watershed boundaries follow rivers or coasts rather than high ground.
 * `flow` is the commuting tie of the two units' counties, from 0 to 1: workers who live in one and work in the other,
   both directions, divided by the workers living in the county with fewer of them. 1 inside one county. It has no
