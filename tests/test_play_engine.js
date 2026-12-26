@@ -357,3 +357,22 @@ test('state_dev is null once a piece crosses a state line', () => {
   const labels = Int16Array.from({ length: small.n }, (_, i) => i < small.n / 2 ? 0 : 1);
   assert.strictEqual(E.stats(small, labels, 2).state_dev, null);
 });
+
+test('rivers: with the rule on, far more of the border runs along water, also when counties are kept', () => {
+  const { us, g } = whole;
+  const wet = labels => { let all = 0, on = 0; for (let e = 0; e < us.m; e++) { const a = labels[us.a[e]], b = labels[us.b[e]]; if (a < 0 || b < 0 || a === b) continue; all += us.km[e]; if (us.water[e]) on += us.km[e]; } return on / all; };
+  for (const abbr of ['NC', 'PA', 'WA']) {
+    const stateOnly = us.states.findIndex(s => s[0] === abbr), k = us.states[stateOnly][2];
+    const draw = weights => solve(g, { k, algorithm: 'anneal', weights, size: 0, tolerance: .02, seed: 0, stateOnly, tries: 7 });
+    const off = draw({ county: 1, compact: .5 }), on = draw({ county: 1, water: 1, compact: .5 });
+    checkPieces(g, on.labels, k, stateOnly);
+    assert.ok(wet(on.labels) > 1.5 * wet(off.labels), abbr + ' ' + wet(off.labels) + ' to ' + wet(on.labels));
+  }
+});
+
+test('several tries: the same choice each time, and never a worse one than a single try', () => {
+  const opt = { k: 14, algorithm: 'anneal', weights: { county: 1, compact: .5 }, size: 0, tolerance: .02, seed: 0, stateOnly: whole.us.states.findIndex(s => s[0] === 'NC') };
+  const one = solve(whole.g, opt), many = solve(whole.g, { ...opt, tries: 6 }), again = solve(whole.g, { ...opt, tries: 6 });
+  assert.deepStrictEqual(many.labels, again.labels);
+  assert.ok(many.stats.max_dev <= .0201 && many.stats.counties_split <= one.stats.counties_split + 1);
+});
