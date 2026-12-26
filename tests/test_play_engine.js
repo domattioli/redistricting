@@ -16,6 +16,7 @@ const grid=(W,H,P=331e6)=>{const r=rng(5),n=W*H,d={n,states:[],x:[],y:[],pop:[],
   d.x.push((i+r()*.3)*4500/W);d.y.push((j+r()*.3)*2700/H);d.pop.push(v);d.area.push(4500*2700/n);d.place.push(pl);
   const s=Math.min(9,Math.floor((i+3*Math.sin(j/W*30))/W*10+0))|0;d.state.push(Math.max(0,s)+10*Math.floor(j/H*5));
   d.county.push(Math.floor((i+2*Math.sin(j/5))/8+10)*1000+Math.floor((j+2*Math.sin(i/6))/8+10));d.votes_d.push(r()*v);d.votes_r.push(r()*v)}
+d.metro=d.place;
  const tot=d.pop.reduce((a,b)=>a+b);d.pop=d.pop.map(v=>Math.min(12000,Math.round(v*P/tot)));
  const cid=new Map();d.county=d.county.map(c=>{if(!cid.has(c))cid.set(c,cid.size);return cid.get(c)});d.counties=[...cid.keys()].map(c=>[String(c),'C'+c]);
  const E=(u,v)=>{d.a.push(u);d.b.push(v);d.km.push(1+r()*20);const iu=u%W,ju=u/W|0,iv=v%W,jv=v/W|0;const riv=(i,j)=>Math.floor((i+6*Math.sin(j/9))/23);d.water.push(riv(iu,ju)!==riv(iv,jv)?1:0);const rg=(i,j)=>Math.floor((j+5*Math.sin(i/11))/19);d.ridge.push(rg(iu,ju)!==rg(iv,jv)?1:0);d.sci.push(d.county[u]===d.county[v]?1:d.state[u]===d.state[v]?.5:.1)};
@@ -156,7 +157,7 @@ test('each weight moves its own measure the right way', () => {
   const cases = [
     ['state', small, 60, (g, r) => r.stats.states_crossed, -1],
     ['county', real, 17, (g, r) => r.stats.counties_split, -1],
-    ['city', small, 60, (g, r) => r.stats.cities_split, -1],
+    ['city', small, 60, (g, r) => r.stats.metros_split, -1],
     ['water', real, 17, (g, r) => cutShare(g, r.labels, i => g.water[i]), 1],
     ['ridge', real, 17, (g, r) => cutShare(g, r.labels, i => g.ridge[i]), 1],
     ['social', small, 60, (g, r) => cutShare(g, r.labels, i => g.sci[i]), -1],
@@ -187,11 +188,51 @@ test('settings without effect or data are said in words', () => {
   assert.match(notes(real, { k: 17, stateOnly: 0, weights: { state: 1 } }), /Only one state/);
   assert.match(notes(real, { k: 17, weights: { county: 1 } }), /must be split|^$/);
   const bare = grid(12, 10, 1e6);
-  for (const name of ['county', 'place', 'today', 'sci', 'water', 'ridge', 'votes_d', 'votes_r', 'area']) delete bare[name];
+  for (const name of ['county', 'place', 'metro', 'today', 'sci', 'water', 'ridge', 'votes_d', 'votes_r', 'area']) delete bare[name];
   const g = E.load(bare);
   const r = check(g, { k: 5, weights: Object.fromEntries(E.weights.map(w => [w, 1])) });
-  for (const words of ['counties', 'cities', 'rivers', 'watersheds', 'social', "today's map"])
+  for (const words of ['counties', 'big metros', 'rivers', 'mountain ridges', 'social', "today's map"])
     assert.match(r.stats.notes.join(' '), new RegExp('nothing on ' + words));
+});
+
+test('votes on today\'s lines give the official results', () => {
+  const d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../site/data/play/us.json'))), g = E.load(d);
+  const now = E.leads(g, g.today, 435, 2026), then = E.leads(g, g.state, 50, 2024);
+  assert.deepStrictEqual([now.d, now.r], [260, 175]);
+  assert.strictEqual(d.states.reduce((t, s, i) => t + (then.share[i] > .5 ? s[2] + 2 : 0), 3), 226);
+  d.house26.forEach((s, q) => { if (s !== null) assert.ok(Math.abs(now.share[q] - s) < 1e-3, 'district ' + q); });
+  const c = E.congress(g); let all = 0; for (let i = 0; i < g.n; i++) all += Math.abs(c.d[i] + c.r[i] - g.votes_d[i] - g.votes_r[i]);
+  assert.ok(all < 1);
+});
+
+test('big metros are built-up land, and a cut counts only when the metro would fit in one district', () => {
+  const d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../site/data/play/us.json'))), g = E.load(d);
+  const metro = name => { const by = {}; for (let u = 0; u < g.n; u++) if (g.place[u] >= 0 && d.places[g.place[u]] === name && g.metro[u] >= 0) by[g.metro[u]] = (by[g.metro[u]] || 0) + g.pop[u]; return +Object.entries(by).sort((a, b) => b[1] - a[1])[0][0]; };
+  assert.strictEqual(new Set(g.metro).size, 101);
+  assert.strictEqual(metro('New York'), 0);
+  assert.notStrictEqual(metro('New York'), metro('Philadelphia'));
+  const s = E.stats(g, g.today, 435, { size: 0 });
+  assert.ok(s.metros > 50 && s.metros < 100 && s.metros_split > 0 && s.metros_split < s.metros);
+  const labels = new Int32Array(g.n), h = metro('Houston'); let turn = 0;
+  for (let u = 0; u < g.n; u++) labels[u] = g.metro[u] === h ? 1 + turn++ % 2 : 0;
+  assert.ok(!E.stats(g, labels, 435, { size: 0 }).metros_over.includes(h), 'Houston is bigger than a district');
+  assert.ok(E.stats(g, labels, 3, { size: 0 }).metros_over.includes(h), 'but it fits in a third of the country');
+});
+
+test('only major rivers count', () => {
+  const d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../site/data/play/us.json')));
+  const km = {}; let all = 0; d.water.forEach((w, i) => { if (w) { all += d.km[i]; const s = d.states[d.state[d.a[i]]][0]; km[s] = (km[s] || 0) + d.km[i]; } });
+  assert.ok(all > 40000 && all < 60000, all);
+  assert.ok(km.IL > 1000 && km.IL < 1900, km.IL); // the Mississippi, Ohio, Wabash, Illinois and the lake, without the Fox and the Des Plaines
+});
+
+test('ridges are only in mountains', () => {
+  const d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../site/data/play/us.json')));
+  const by = {}; let high = 0;
+  for (let i = 0; i < d.m; i++) if (d.ridge[i]) { high += d.km[i]; for (const u of [d.a[i], d.b[i]]) by[d.states[d.state[u]][0]] = true; }
+  for (const flat of ['FL', 'KS', 'IA', 'LA', 'MI']) assert.ok(!by[flat], flat);
+  for (const steep of ['CO', 'WV', 'VT', 'WA', 'TN']) assert.ok(by[steep], steep);
+  assert.ok(high / d.km.reduce((a, b) => a + b, 0) < .15);
 });
 
 test('the same options give the same map, and votes do not steer it', () => {
@@ -244,11 +285,11 @@ test('facts about each piece add up to the whole', () => {
     assert.ok(p.area > 0 && p.counties.length >= 1 && typeof p.counties[0] === 'string');
     assert.deepStrictEqual(p.states, ['PA']);
   }
-  assert.ok(Number.isInteger(stats.cities_split) && stats.compactness > 0);
+  assert.ok(Number.isInteger(stats.metros_split) && stats.compactness > 0);
   const bare = grid(12, 10, 1e6);
-  for (const name of ['county', 'place', 'votes_d', 'votes_r', 'area']) delete bare[name];
+  for (const name of ['county', 'place', 'metro', 'votes_d', 'votes_r', 'area']) delete bare[name];
   const g = E.load(bare), r = solve(g, { k: 4 });
-  assert.strictEqual(r.stats.cities_split, 0);
+  assert.strictEqual(r.stats.metros_split, 0);
   assert.ok(r.stats.compactness > 0);
   assert.deepStrictEqual(E.pieceStats(g, r.labels, 4).map(p => [p.counties.length, p.place, p.votes_d]), new Array(4).fill([0, null, null]));
 });
@@ -375,4 +416,110 @@ test('several tries: the same choice each time, and never a worse one than a sin
   const one = solve(whole.g, opt), many = solve(whole.g, { ...opt, tries: 6 }), again = solve(whole.g, { ...opt, tries: 6 });
   assert.deepStrictEqual(many.labels, again.labels);
   assert.ok(many.stats.max_dev <= .0201 && many.stats.counties_split <= one.stats.counties_split + 1);
+});
+
+const drain = run => { let s; for (s of run); return s; };
+const peopleOf = (g, labels, k) => { const p = new Array(k).fill(0); labels.forEach((l, u) => p[l] += g.pop[u]); return p; };
+
+test('own states: each way gives the asked number, each in one piece, with a name of its own and a seat', () => {
+  const { g } = whole;
+  for (const way of E.ways) for (const n of way === 'even' || way === 'mine' ? [50] : [2, 12, 50, 100]) {
+    const s = drain(E.makeStates(g, { way, n, seed: 0 })), said = way + ' ' + n;
+    assert.strictEqual(s.states.length, n, said);
+    const st = E.stats(g, s.labels, n, {});
+    assert.ok(st.pieces_ok && s.labels.every(l => l >= 0 && l < n), said);
+    assert.strictEqual(new Set(s.states.map(x => x[1])).size, n, said + ': two states share a name');
+    assert.strictEqual(s.states.reduce((t, x) => t + x[2], 0), 435, said);
+    assert.ok(s.states.every(x => x[2] >= 1), said);
+    assert.deepStrictEqual(s.labels, drain(E.makeStates(g, { way, n, seed: 0 })).labels, said + ': not the same twice');
+  }
+});
+
+test('own states: the centers are the capitals or the biggest cities, and another seed moves the lines', () => {
+  const { g, us } = whole, make = (way, seed) => drain(E.makeStates(g, { way, n: 50, seed }));
+  const names = way => make(way, 0).states.map(s => s[3]);
+  for (const c of ['Sacramento', 'Juneau', 'Honolulu', 'St. Paul', 'Boise', 'Nashville', 'Montpelier', 'Indianapolis']) assert.ok(names('capital').includes(c), c);
+  for (const c of ['New York', 'Anchorage', 'Portland', 'Burlington', 'Cheyenne']) assert.ok(names('city').includes(c), c);
+  // With 50 states each one of today's states gives exactly one center, and that center is inside the new state of its name.
+  for (const way of ['city', 'capital']) {
+    const s = make(way, 0), from = new Set();
+    s.states.forEach(([, , , plain], i) => {
+      const at = us.place.findIndex((p, u) => p >= 0 && s.labels[u] === i && us.places[p].includes(plain));
+      assert.ok(at >= 0, plain + ' is not in its own state');
+      from.add(us.state[at]);
+    });
+    assert.ok(from.size >= 48, way + ' ' + from.size);
+  }
+  for (const way of ['city', 'capital', 'ties']) assert.ok(make(way, 0).labels.some((l, u) => l !== make(way, 1).labels[u]), way);
+  const even = peopleOf(g, make('even', 0).labels, 50);
+  assert.ok(Math.max(...even) / Math.min(...even) < 1.05);
+});
+
+test('districts inside own states: none crosses a line, seats follow the people, equal inside each state', () => {
+  const { g, us } = whole, made = drain(E.makeStates(g, { way: 'city', n: 50, seed: 0 }));
+  const own = E.load({ ...us, state: made.labels, states: made.states });
+  assert.deepStrictEqual(E.seatsOf(own, 435), made.states.map(s => s[2]));
+  for (const [k, off] of [[435, .021], [573, .021], [1178, .03]]) {
+    const s = solve(own, { k, algorithm: 'anneal', weights: { state: 1, county: 1, compact: .5 }, size: 0, tolerance: .02, seed: 0 });
+    checkPieces(own, s.labels, k);
+    assert.strictEqual(s.stats.states_crossed, 0);
+    assert.ok(s.stats.state_dev <= off, k + ': ' + s.stats.state_dev);
+    const many = made.states.map(() => new Set());
+    s.labels.forEach((l, u) => many[made.labels[u]].add(l));
+    assert.deepStrictEqual(many.map(m => m.size), E.seatsOf(own, k));
+  }
+});
+
+test('the seat formula gives today\'s states the seats they have', () => {
+  assert.deepStrictEqual(E.seatsOf(whole.g, 435), whole.us.states.map(s => s[2]));
+});
+
+const riverUsed = (g, labels) => { let all = 0, on = 0; for (let i = 0; i < g.m; i++) { const a = labels[g.a[i]], b = labels[g.b[i]]; if (!g.water[i] || a < 0 || b < 0) continue; all += g.km[i]; if (a !== b) on += g.km[i]; } return on / all; };
+test('rivers: with the rule on, a good part of the river length becomes a border', () => {
+  const { g, us } = whole;
+  for (const [abbr, least] of [['PA', .45], ['IL', .5], ['WA', .6], ['MO', .5], ['TX', .45], ['NY', .4]]) {
+    const stateOnly = us.states.findIndex(s => s[0] === abbr), k = us.states[stateOnly][2];
+    const draw = weights => solve(g, { k, algorithm: 'anneal', weights, size: 0, tolerance: .02, seed: 0, stateOnly, tries: 5 });
+    const off = riverUsed(g, draw({ county: 1, compact: .5 }).labels), map = draw({ county: 1, compact: .5, water: 1 }), on = riverUsed(g, map.labels);
+    checkPieces(g, map.labels, k, stateOnly);
+    assert.ok(map.stats.max_dev <= .0201, abbr + ' ' + map.stats.max_dev);
+    assert.ok(on >= least && on > 1.3 * off, abbr + ' ' + off + ' to ' + on);
+  }
+});
+
+test('what the solver sees: width follows people, land and number; price follows the rules', () => {
+  const { g, us } = whole, see = o => E.sizes(g, { k: 435, size: 0, algorithm: 'anneal', stateOnly: -1, weights: {}, ...o });
+  const at = name => { const p = us.places.indexOf(name); let best = -1; us.place.forEach((q, u) => { if (q === p && (best < 0 || us.pop[u] > us.pop[best])) best = u; }); return best; };
+  const city = at('New York'), plain = at('Billings'), few = see({ k: 50 }), now = see({}), land = see({ size: 1 });
+  assert.ok(now.width[city] < 25 && now.width[plain] > 300, now.width[city] + ' ' + now.width[plain]);
+  assert.ok(few.width[city] > now.width[city]);
+  assert.ok(Math.abs(land.width[city] / land.width[plain] - 1) < .1, 'equal land: the same width everywhere');
+  assert.ok(see({ k: 2 }).width.every(w => w > 0));
+  // Inside one state nothing outside it is measured.
+  const s = us.states.findIndex(x => x[0] === 'OH');
+  assert.ok(see({ k: 15, stateOnly: s }).width.every((w, u) => (w > 0) === (us.state[u] === s)));
+  assert.ok(now.price.every(p => p === 1), 'no rule, no difference');
+  const mean = (got, pick) => { let t = 0, m = 0; got.price.forEach((p, e) => { if (g.km[e] > 0 && pick(e)) { t += p; m++; } }); return t / m; };
+  const line = e => us.county[g.a[e]] !== us.county[g.b[e]] && us.state[g.a[e]] === us.state[g.b[e]], whole2 = e => us.county[g.a[e]] === us.county[g.b[e]];
+  const county = see({ weights: { county: 1 } }), river = see({ weights: { water: 1 } }), strict = see({ weights: { state: 1 } });
+  assert.ok(mean(county, line) < mean(county, whole2) / 5);
+  assert.ok(mean(river, e => g.water[e]) < mean(river, e => !g.water[e]) / 5);
+  assert.ok(mean(strict, e => us.state[g.a[e]] !== us.state[g.b[e]]) === 0);
+});
+
+test('names of new states: from today\'s states under them, none twice, and the same map gives the same names', () => {
+  const { g, us } = whole, real = drain(E.makeStates(g, { way: 'mine', n: 50, seed: 0, labels: Int16Array.from(us.state) }));
+  assert.deepStrictEqual(real.states.map(s => s[1]), us.states.map(s => s[1]), 'today\'s states keep their names');
+  assert.deepStrictEqual(real.states.map(s => s[2]), us.states.map(s => s[2]));
+  // Two whole states joined: a known name or a blend.
+  const join = (a, b) => { const i = us.states.findIndex(s => s[0] === a), j = us.states.findIndex(s => s[0] === b); let next = 0; const no = new Map();
+    const labels = Int16Array.from(us.state, s => { s = s === j ? i : s; if (!no.has(s)) no.set(s, next++); return no.get(s); });
+    return drain(E.makeStates(g, { way: 'mine', n: 49, seed: 0, labels })).states[no.get(i)][1]; };
+  assert.deepStrictEqual([join('KS', 'MO'), join('OR', 'WA'), join('ND', 'SD'), join('MT', 'WY')], ['Missosas', 'Cascadia', 'Dakota', 'Absaroka']);
+  // A map drawn with rules is made again from the same rules.
+  const o = { way: 'mine', n: 50, seed: 3, w: { city: 1, water: 1, ridge: 1 }, size: 0, algo: 'anneal' }, made = drain(E.makeStates(g, o));
+  const drawn = solve(g, { k: 50, algorithm: 'anneal', weights: o.w, size: 0, tolerance: .02, seed: 3 });
+  assert.deepStrictEqual(made.labels, drawn.labels);
+  assert.deepStrictEqual(made.states, drain(E.makeStates(g, { ...o, labels: drawn.labels })).states);
+  assert.strictEqual(new Set(made.states.map(s => s[1])).size, 50);
 });

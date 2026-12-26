@@ -1,4 +1,5 @@
 """Browser checks of the page site/play/ (the whole-US playground, docs/PLAYGROUND.md)."""
+import re
 import json
 import shutil
 import subprocess
@@ -186,16 +187,16 @@ def test_rivers_do_something_and_the_price_is_said(play):
     page = play()
     page.select_option("#area", "NC")
     settle(page)
-    assert "Follow rivers" in page.inner_text("#change")
+    assert "Follow major rivers" in page.inner_text("#change")
     share = "100 * shares(shown.labels).water"
     before = page.evaluate(share)
     page.click('#chips [data-rule="water"]')
     settle(page)
     assert page.evaluate(share) > before + 5
     said = page.inner_text("#change")
-    assert said.startswith("Follow rivers on. Better: borders on water ")
+    assert said.startswith("Follow major rivers on. Better: river length used as border ")
     assert "(was " in page.inner_text('#chips [data-rule="water"] .figure')
-    assert "rivers and lakes" in page.inner_text("#lens")
+    assert "major rivers, lakes and bays" in page.inner_text("#lens")
     assert "the border before your change" in page.inner_text("#lens")
     page.click("#lens button")
     assert "rivers and lakes" not in page.inner_text("#lens")
@@ -237,10 +238,38 @@ def test_a_tap_opens_the_state_and_the_next_tap_gives_the_facts(play):
 def test_votes_are_opt_in(play):
     page = play()
     assert not page.is_visible("#vOut")
-    page.click("#votes summary")
+    page.click("#votes > summary")
     page.wait_for_function("document.querySelectorAll('#vTable tbody tr').length === 435")
-    assert "Democrat ahead in" in page.inner_text("#vOut")
-    assert "435 districts" in page.inner_text("#vToday")
+    said = page.inner_text("#vOut")
+    # On today's lines the counts are the official results.
+    assert "Today’s map, same votes: Democrats 226, Republicans 312." in said
+    assert "Today’s map, same votes: Democrats 260, Republicans 175." in said
+    assert page.locator("#vOut .race").count() == 4
+
+
+def test_the_map_can_show_who_would_win(play):
+    page = play()
+    page.click("#lead")
+    assert "Votes for Congress, 2026" in page.inner_text("#lens")
+    assert page.is_visible("#vOut")
+    page.click("#lens button")
+    assert "Votes for president, 2024" in page.inner_text("#lens")
+    page.click("#lead")
+    assert "Colors only tell neighbors apart" in page.inner_text("#lens")
+
+
+def test_new_states_change_electors_and_senate(play):
+    page = play()
+    page.click("[data-states=own]")
+    page.wait_for_function("document.querySelector('#goal').textContent.includes('states of your own')")
+    page.wait_for_function("!document.querySelector('#toStates').disabled")
+    page.click("#lead")
+    page.wait_for_function("document.querySelectorAll('#vOut .race').length === 2")
+    said = page.inner_text("#vOut")
+    d, r = map(int, re.search(r"Democrats (\d+), Republicans (\d+) electors", said).groups())
+    assert d + r == 538
+    d, r = map(int, re.search(r"Democrats (\d+), Republicans (\d+) senators", said).groups())
+    assert d + r == 100
 
 
 def test_today_is_called_a_rebuild_and_sources_are_linked(play):
@@ -435,5 +464,242 @@ def test_the_sea_link_and_a_cut_town_are_said(play):
 def test_every_script_is_fetched_by_the_version_of_the_page(play):
     page = play()
     scripts = [u.split("/play/")[1] for u in page.urls if u.split("?")[0].endswith(".js")]
-    assert {u.split("?")[0] for u in scripts} == {"engine.js", "view.js", "worker.js"}
+    assert {u.split("?")[0] for u in scripts} == {"engine.js", "view.js", "worker.js", "domi.js"}
     assert len({u.partition("?")[2] for u in scripts}) == 1 and all("?v=" in u for u in scripts), scripts
+
+
+OWN = "ownKey(S.own) === ownNow && " + DONE
+
+
+def own_settled(page):
+    page.wait_for_function(OWN, timeout=90_000)
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_states_of_your_own_and_districts_inside_them(play, size):
+    page = play(**size)
+    page.click("[data-states=own]")
+    own_settled(page)
+    checked(page, 50)
+    assert "50 states of your own" in page.inner_text("#goal")
+    assert "million people" in page.inner_text("#even")
+    names, towns = page.evaluate("[US.states.map(s => s[1]), US.states.map(s => s[3])]")
+    assert "Chicago" in towns and len(set(names)) == 50
+    chicago = names[towns.index("Chicago")]
+    assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
+    states = labels(page)
+    page.click("#ownDraw")
+    own_settled(page)
+    stats = checked(page, 435)
+    assert stats["states_crossed"] == 0 and stats["state_dev"] < 0.021
+    # No district lies in two of the new states.
+    where = {}
+    for district, state in zip(labels(page), states):
+        assert where.setdefault(district, state) == state
+    # One of the new states alone, and back to all of them.
+    page.select_option("#area", label=chicago)
+    settle(page)
+    assert page.inner_text("#goal").startswith(chicago + ": 17 districts")
+    assert "Around Chicago" in page.inner_text("#goalSub")
+    assert page.is_disabled("#hold") and not page.is_visible("#whose")
+    assert "no real map" in page.inner_text("#board")
+    page.click("#back")
+    settle(page)
+    assert "435 districts in 50 states of your own" in page.inner_text("#goal")
+    page.click("[data-states=today]")
+    own_settled(page)
+    assert page.evaluate("US.states[0][1]") == "Alabama"
+    assert not page.is_disabled("#hold")
+    assert page.problems == []
+
+
+def test_every_start_for_own_states_works_and_undo_goes_back(play):
+    page = play()
+    page.click("[data-states=own]")
+    own_settled(page)
+    seen = {}
+    for way in ["capital", "ties", "even", "city"]:
+        if way != page.evaluate("S.own.way"):
+            page.select_option("#ownWay", way)
+        own_settled(page)
+        seen[way] = labels(page)
+        checked(page, 50)
+    assert len({str(v) for v in seen.values()}) == 4
+    page.click("#undo")
+    own_settled(page)
+    assert labels(page) == seen["even"]
+    page.evaluate("$('ownN').value = 12; $('ownN').dispatchEvent(new Event('change'))")
+    own_settled(page)
+    checked(page, 12)
+    page.click("#go")
+    own_settled(page)
+    assert page.evaluate("S.own.seed") == 1
+    assert page.problems == []
+
+
+def test_a_link_opens_own_states_and_one_of_them(play):
+    page = play("#k=573&w=state:100,county:100,compact:50&s=0&a=anneal&n=0&own=ties:50:0")
+    own_settled(page)
+    checked(page, 573)
+    one = page.evaluate("[US.states[2][0], US.states[2][1]]")
+    page = play(f"#k=9&w=county:100,compact:50&s=0&a=anneal&n=0&own=ties:50:0&in={one[0]}")
+    own_settled(page)
+    assert page.evaluate("S.area") == one[0]
+    assert page.inner_text("#goal").startswith(one[1] + ": 9 districts")
+    checked(page, 9)
+    # Nonsense in the address falls back to today's states.
+    page = play("#k=435&own=moon:50:0&only=1&in=77")
+    assert page.evaluate("[S.own, S.only, S.area]") == [None, False, ""]
+    assert page.problems == []
+
+
+def test_the_three_sizes_of_the_house(play):
+    page = play()
+    assert page.evaluate("Array.from($('house').children, b => +b.dataset.house)") == [435, 573, 1178]
+    page.click("[data-house='573']")
+    settle(page)
+    assert checked(page, 573)["states_crossed"] == 0
+    # Wyoming sets the size of a district, so it has one; California's share grows with the House.
+    seats = page.evaluate("Object.fromEntries(US.states.map((s, i) => [s[0], seatsIn(i, S.k)]))")
+    assert seats["WY"] == 1 and sum(seats.values()) == 573 and seats["CA"] > 60
+    page.select_option("#area", "CA")
+    settle(page)
+    checked(page, seats["CA"])
+    page.click("#back")
+    settle(page)
+    page.click("[data-states=none]")
+    settle(page)
+    assert checked(page, 573)["states_crossed"] > 0
+    assert page.problems == []
+
+
+def test_the_view_of_what_the_solver_sees_follows_the_settings(play):
+    page = play()
+    assert page.inner_text("#sizes") == "Show what the solver sees"
+    page.click("#sizes")
+    assert "How wide one district must be" in page.inner_text("#lens")
+    assert page.get_attribute("#sizes", "aria-pressed") == "true"
+    middle = "(a => a[Math.floor(a.length / 2)])(Array.from(sizesNow().width).filter(w => w > 0).sort((a, b) => a - b))"
+    wide = page.evaluate(middle)
+    page.click("[data-house='1178']")
+    settle(page)
+    assert page.evaluate(middle) < 0.8 * wide
+    assert "How wide" in page.inner_text("#lens")
+    picture = "document.getElementById('map').toDataURL()"
+    page.select_option("#area", "PA")
+    settle(page)
+    page.wait_for_timeout(500)
+    before = page.evaluate(picture)
+    page.click(".chip[data-rule=water]")
+    settle(page)
+    page.wait_for_timeout(500)
+    assert page.evaluate(picture) != before
+    page.click("#sizes")
+    assert "How wide" not in page.inner_text("#lens")
+    for rule in page.evaluate("Object.keys(S.w)"):
+        page.click(f".chip[data-rule={rule}]")
+        settle(page)
+    page.click("#sizes")
+    assert "No rule makes one border cheaper" in page.inner_text("#lens")
+    assert page.problems == []
+
+
+def test_the_river_figure_is_a_share_of_the_river_length(play):
+    page = play("#k=17&w=county:100,compact:50&s=0&a=anneal&n=0&in=IL")
+    page.click(".chip[data-rule=water]")
+    settle(page)
+    text = page.inner_text(".chip[data-rule=water] .figure")
+    assert "of river length is a border (was" in text
+    now, was = page.evaluate("[shares(shown.labels).water, shares(ghost).water]")
+    assert now > 0.45 and now > 1.5 * was
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_domi_greets_shows_around_and_explains_what_is_used(play, size):
+    page = play(**size)
+    assert "New here?" in page.inner_text("#domiSay")
+    page.click("#domiSay >> text=Show me around")
+    steps = page.evaluate("DomI.tour")
+    for i, where in enumerate(steps):
+        assert f"{i + 1} of {len(steps)}" in page.inner_text("#domiSay")
+        assert page.locator(where).evaluate("e => e.classList.contains('domi-here')")
+        page.wait_for_timeout(700)
+        spot, bubble = page.locator(where).bounding_box(), page.locator("#domiSay").bounding_box()
+        assert spot["y"] < bubble["y"] or spot["x"] + spot["width"] <= bubble["x"], where
+        page.click("#domiSay button >> nth=0")
+    assert not page.is_visible("#domiSay") and page.locator(".domi-here").count() == 0
+    # Closed, it stays closed, also on the next visit.
+    page.click(".chip[data-rule=ridge]")
+    settle(page)
+    assert not page.is_visible("#domiSay")
+    page.reload()
+    page.wait_for_function("window.__ready && " + DONE)
+    assert not page.is_visible("#domiSay")
+    # Open, it speaks about the control that was used, with the figure of the finished map.
+    page.click("#domiFace")
+    page.click("#domiSay >> text=Is this map fair?")
+    assert "cannot tell" in page.inner_text("#domiSay")
+    page.locator(".chip[data-rule=water]").evaluate("e => e.click()")
+    settle(page)
+    page.wait_for_timeout(300)
+    said = page.inner_text("#domiSay")
+    figure = page.inner_text(".chip[data-rule=water] .figure strong")
+    assert "Follow major rivers" in said and figure in said
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#domiSay")
+    assert page.problems == []
+
+
+def test_domi_knows_every_control(play):
+    page = play()
+    missing = page.evaluate("""() => Array.from(document.querySelectorAll('main button, main select, main input, main summary'))
+        .filter(e => !e.closest('.zoom, #pick, #sources, #more > summary') && !['back', 'reset', 'seeMap'].includes(e.id))
+        .filter(e => e.closest('.chip') ? !DomI.rules.includes(e.closest('.chip').dataset.rule) : !DomI.topics.some(t => e.closest(t)))
+        .map(e => e.id || e.textContent)""")
+    assert missing == []
+    assert page.evaluate("DomI.topics.concat(DomI.tour).filter(t => !document.querySelector(t))") == []
+
+
+def test_the_map_on_screen_becomes_states_and_a_tap_opens_one(play):
+    rules = "#k=50&w=city:100,water:100,ridge:100,social:100&s=0&a=anneal&n=0"
+    page = play(rules)
+    drawn = labels(page)
+    page.click("#toStates")
+    own_settled(page)
+    assert labels(page) == drawn, "the pieces must stay as they were drawn"
+    assert "50 states of your own" in page.inner_text("#goal")
+    names = page.evaluate("US.states.map(s => s[1])")
+    assert len(set(names)) == 50 and not any(n.startswith("State ") for n in names)
+    link = page.evaluate("location.hash")
+    # A tap on the map opens the new state under the finger.
+    page.evaluate("$('goalBar').scrollIntoView()")
+    x, y = page.evaluate("(() => { const p = paint.at[0], q = toScreen(p[0], p[1]), r = canvas.getBoundingClientRect(); return [r.left + q[0], r.top + q[1]]; })()")
+    page.mouse.click(x, y)
+    settle(page)
+    assert page.evaluate("S.area") == "1"
+    assert page.inner_text("#goal").startswith(names[0] + ":")
+    assert "Made of parts of" in page.inner_text("#goalSub")
+    page.click("#back")
+    settle(page)
+    page.click("#ownDraw")
+    settle(page)
+    assert checked(page, 435)["states_crossed"] == 0
+    # The rules that made the states can be changed, and the link makes the same states elsewhere.
+    page.click("#ownEdit")
+    own_settled(page)
+    assert page.evaluate("location.hash").startswith(rules) and labels(page) == drawn
+    again = play(link)
+    own_settled(again)
+    assert labels(again) == drawn and again.evaluate("US.states.map(s => s[1])") == names
+    assert page.problems == [] and again.problems == []
+
+
+def test_states_can_only_be_made_from_a_map_of_the_whole_country(play):
+    page = play()
+    assert not page.is_visible("#toStates")  # 435 pieces are districts, not states
+    page.evaluate("change(() => { S.k = 40; })")
+    settle(page)
+    assert page.is_visible("#toStates")
+    page.select_option("#area", "OH")
+    settle(page)
+    assert not page.is_visible("#toStates")

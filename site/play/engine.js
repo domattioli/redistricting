@@ -1,7 +1,7 @@
 /* The whole US playground solver. See docs/PLAYGROUND.md, "Engine interface".
  * Plain script, no dependencies: importScripts() in a Web Worker, require() in Node.
  * Every map is deterministic for one opt (no clocks, one seeded generator).
- * votes_d and votes_r are read only by stats().
+ * votes_d, votes_r and house26 are read only by stats(), pieceStats(), congress() and leads(), never by the solver.
  */
 (function (root) {
   'use strict';
@@ -109,7 +109,7 @@
     g.area = data.area ? nums(data.area) : new Float64Array(n).fill(1);
     g.state = data.state ? ints(data.state) : new Int32Array(n);
     g.county = ints(data.county); g.place = ints(data.place); g.today = ints(data.today);
-    g.votes_d = nums(data.votes_d); g.votes_r = nums(data.votes_r);
+    g.votes_d = nums(data.votes_d); g.votes_r = nums(data.votes_r); g.house26 = data.house26 || null;
     g.counties = data.counties || []; g.places = data.places || [];
     // Real shape of each unit (see outlines()); without it a unit counts as a disc at its middle.
     g.ga = nums(data.ga); g.gx = nums(data.gx); g.gy = nums(data.gy); g.gi = nums(data.gi);
@@ -157,6 +157,7 @@
     g.water = water && Uint8Array.from(water); g.ridge = ridge && Uint8Array.from(ridge); g.sci = sci && Float64Array.from(sci); g.flow = flow && Float64Array.from(flow);
     g.xadj = c.xadj; g.adj = c.adj; g.eid = c.eid;
     g.byState = byState;
+    g.metro = data.metro ? ints(data.metro) : g.place ? builtUp(g) : null;
     return g;
   }
 
@@ -276,6 +277,49 @@
     return split.size;
   }
 
+  /* The big metros: connected built-up land (400 people per km2 or more), the 100 with the most people. City limits do not count. */
+  function builtUp(g) {
+    var n = g.n, of = new Int32Array(n).fill(-1), list = [], i, e;
+    for (var s = 0; s < n; s++) {
+      if (of[s] >= 0 || !(g.pop[s] >= 400 * g.area[s])) continue;
+      var stack = [s], people = 0;
+      of[s] = list.length;
+      while (stack.length) {
+        var u = stack.pop();
+        people += g.pop[u];
+        for (e = g.xadj[u]; e < g.xadj[u + 1]; e++) { var v = g.adj[e]; if (of[v] < 0 && g.pop[v] >= 400 * g.area[v]) { of[v] = of[s]; stack.push(v); } }
+      }
+      list.push([people, list.length]);
+    }
+    list.sort(function (p, q) { return q[0] - p[0] || p[1] - q[1]; });
+    var rank = new Int32Array(list.length).fill(-1);
+    list.slice(0, 100).forEach(function (m, r) { rank[m[1]] = r; });
+    for (i = 0; i < n; i++) if (of[i] >= 0) of[i] = rank[of[i]];
+    return of;
+  }
+
+  /* Metros that would fit in one piece but are cut. A metro with more people than a piece holds has to be cut, so it never counts.
+   * When no piece crosses a state line, the part of a metro in each state counts for itself. mass: what the pieces share equally. */
+  function cutMetros(metro, labels, mass, target, state) {
+    var parts = new Map(), over = new Set(), all = new Set(), i;
+    for (i = 0; i < labels.length; i++) {
+      if (labels[i] < 0 || metro[i] < 0) continue;
+      var key = metro[i] * 1024 + (state ? state[i] : 0), m = parts.get(key);
+      if (!m) parts.set(key, m = { of: metro[i], pieces: new Set(), sum: 0 });
+      m.pieces.add(labels[i]); m.sum += mass[i];
+    }
+    parts.forEach(function (m) { if (m.sum <= target) { all.add(m.of); if (m.pieces.size > 1) over.add(m.of); } });
+    return { over: over, all: all.size };
+  }
+
+  // The metros that fit in one piece; -1 for all other land.
+  function fitting(metro, mass, target) {
+    if (!metro) return null;
+    var sum = new Map(), i;
+    for (i = 0; i < metro.length; i++) if (metro[i] >= 0) sum.set(metro[i], (sum.get(metro[i]) || 0) + mass[i]);
+    return Int32Array.from(metro, function (m) { return m >= 0 && sum.get(m) <= target ? m : -1; });
+  }
+
   // Area, and compactness from the moment of inertia (a disc is 1), of every piece.
   function shapes(g, labels, k) {
     var A = new Float64Array(k), sx = new Float64Array(k), sy = new Float64Array(k), sr = new Float64Array(k), own = new Float64Array(k);
@@ -385,6 +429,9 @@
       stateDev = 0;
       for (i = 0; i < k; i++) if (sum.get(st[i]) > 0) stateDev = Math.max(stateDev, Math.abs(measure[i] * many.get(st[i]) / sum.get(st[i]) - 1));
     }
+    var share = g.pop;
+    if (size) { share = new Float64Array(n); for (i = 0; i < n; i++) share[i] = (1 - size) * g.pop[i] + size * g.area[i] * (P / (AA || 1)); }
+    var metros = g.metro ? cutMetros(g.metro, labels, share, target, crossed ? null : g.state) : { over: new Set(), all: 0 };
     var moved = null;
     if (g.today && P > 0) moved = Math.max(0, 1 - bestKept(labels, g.today, g.pop, k, n) / P);
     var seatsD = null, seatsR = null;
@@ -397,7 +444,7 @@
     return {
       people_min: lo === Infinity ? 0 : lo, people_max: hi, max_dev: dev, state_dev: stateDev, pieces_ok: ok,
       counties_split: g.county ? splitCount(labels, g.county) : 0,
-      cities_split: g.place ? splitCount(labels, g.place) : 0,
+      metros: metros.all, metros_split: metros.over.size, metros_over: Array.from(metros.over),
       states_crossed: crossed, border_km: border, compactness: compact / k,
       moved_share: moved, seats_d: seatsD, seats_r: seatsR, notes: []
     };
@@ -405,10 +452,29 @@
 
   /* ---------------- one problem: a set of units cut into k pieces ---------------- */
 
+  // place holds the big metros, -1 elsewhere.
   // raw = {n, a, b, base, len, wat, rid, sci, x, y, mass, area, county, state, place, today}
+  /* What it costs to put border i between two pieces, never below 0. */
+  function borderCost(raw, W, county, i) {
+    var u = raw.a[i], v = raw.b[i], t = 0, wet = W.water && raw.wat && raw.wat[i] ? W.water : 0, high = W.ridge && raw.rid && raw.rid[i] ? W.ridge : 0;
+    if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
+    if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
+    if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
+    // Rivers: a border on water costs next to nothing, even where it cuts a county or a metro; any other costs more.
+    if (wet) t *= 1 - 0.9 * wet; else if (W.water && raw.wat) t += 10 * W.water;
+    if (high) t *= 1 - 0.9 * high; else if (W.ridge && raw.rid) t += 10 * W.ridge;
+    if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
+    if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
+    if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
+    // Round shapes: a long border costs more, whatever it runs along. A river or a ridge may bend.
+    var off = (W.water && raw.wat && !wet ? 10 * W.water : 0) + (W.ridge && raw.rid && !high ? 10 * W.ridge : 0);
+    return raw.base[i] * (1 + t) + raw.len[i] * (3 * W.compact * (1 - Math.max(wet, high)) + (wet || high ? off / 2 : off));
+  }
+
   function Problem(raw, k, o, rng) {
     var n = raw.n, i, e;
     this.n = n; this.k = k; this.o = o; this.rng = rng;
+    raw = Object.assign({}, raw, { place: fitting(raw.place, raw.mass, raw.mass.reduce(function (t, m) { return t + m; }, 0) / k) });
     this.raw = raw;
     this.x = raw.x; this.y = raw.y; this.mass = raw.mass; this.area = raw.area;
     this.county = raw.county; this.state = raw.state; this.place = raw.place; this.today = raw.today;
@@ -416,25 +482,17 @@
     this.xadj = c.xadj; this.adj = c.adj;
     var W = o.weights, county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county;
     this.countyW = county;
-    var ew = new Float64Array(raw.a.length), sum = 0;
+    var ew = new Float64Array(raw.a.length), pay = new Float64Array(raw.a.length), sum = 0;
     for (i = 0; i < raw.a.length; i++) {
-      var u = raw.a[i], v = raw.b[i], t = 0;
-      if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
-      if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
-      if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
-      // Rivers: a border on water costs next to nothing, even where it cuts a county or a city; any other costs more.
-      if (W.water && raw.wat) { if (raw.wat[i]) t *= 1 - 0.9 * W.water; else t += 10 * W.water; }
-      if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
-      if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
-      if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
-      if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
-      // Round shapes: a long border costs more, whatever it runs along.
-      ew[i] = raw.base[i] * (1 + t) + 3 * W.compact * raw.len[i];
+      ew[i] = borderCost(raw, W, county, i);
+      // A stretch of border on a river or ridge earns its length back, so the solver looks for them and not only away from the rest.
+      pay[i] = ew[i] - 30 * raw.len[i] * ((W.water && raw.wat && raw.wat[i] ? W.water : 0) + (W.ridge && raw.rid && raw.rid[i] ? W.ridge : 0));
       sum += ew[i];
     }
     this.meanW = raw.a.length ? sum / raw.a.length : 1;
     this.w = new Float64Array(c.adj.length);
-    for (e = 0; e < c.adj.length; e++) this.w[e] = ew[c.eid[e]];
+    this.pay = new Float64Array(c.adj.length);
+    for (e = 0; e < c.adj.length; e++) { this.w[e] = ew[c.eid[e]]; this.pay[e] = pay[c.eid[e]]; }
     var total = 0, maxMass = 0;
     for (i = 0; i < n; i++) { total += raw.mass[i]; if (raw.mass[i] > maxMass) maxMass = raw.mass[i]; }
     this.total = total; this.target = total / k; this.meanMass = total / n || 1; this.maxMass = maxMass;
@@ -456,16 +514,10 @@
     for (i = 0; i < this.n; i++) { pops[lab[i]] += this.mass[i]; cnt[lab[i]]++; }
   };
 
-  // What a finished map costs under the settings: its borders, and each county or city that is cut. Uneven maps come last.
+  // What a finished map costs under the settings: its borders, and each county, and each metro that fits in one piece, that is cut. Uneven maps come last.
   Problem.prototype.cost = function () {
     var sum = 0, u, e, W = this.o.weights, lab = this.lab, mean = this.meanW;
-    for (u = 0; u < this.n; u++) for (e = this.xadj[u]; e < this.xadj[u + 1]; e++) if (this.adj[e] > u && lab[u] !== lab[this.adj[e]]) sum += this.w[e];
-    // Rivers and ridges are shown as a share of the borders, so that share counts here too.
-    var raw = this.raw, all = 0, wet = 0, high = 0;
-    for (e = 0; e < raw.a.length; e++) if (lab[raw.a[e]] !== lab[raw.b[e]]) {
-      all += raw.len[e]; if (raw.wat && raw.wat[e]) wet += raw.len[e]; if (raw.rid && raw.rid[e]) high += raw.len[e];
-    }
-    if (all) sum *= 1 - Math.min(0.9, 2 * (W.water * wet + W.ridge * high) / all);
+    for (u = 0; u < this.n; u++) for (e = this.xadj[u]; e < this.xadj[u + 1]; e++) if (this.adj[e] > u && lab[u] !== lab[this.adj[e]]) sum += this.pay[e];
     var cut = function (field) {
       var first = new Map(), many = new Set();
       for (var i = 0; i < field.length; i++) if (field[i] >= 0) { if (!first.has(field[i])) first.set(field[i], lab[i]); else if (first.get(field[i]) !== lab[i]) many.add(field[i]); }
@@ -609,7 +661,7 @@
 
   // Gain of moving u from its piece to piece B: less weighted border, fewer split groups, nearer today's map.
   Problem.prototype.gain = function (u, B) {
-    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, A = lab[u], g = 0, i;
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.pay, A = lab[u], g = 0, i;
     for (var e = xadj[u]; e < xadj[u + 1]; e++) {
       var l = lab[adj[e]];
       if (l === B) g += w[e]; else if (l === A) g -= w[e];
@@ -729,7 +781,7 @@
   // Join the two pieces on the edge (s, t) and cut them again along a random spanning tree.
   // mode 'balance' takes the most even cut; mode 'cost' takes a cut within tolerance with less border.
   Problem.prototype.recom = function (s, t, mode, temperature) {
-    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, mass = this.mass, rng = this.rng;
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, pay = this.pay, mass = this.mass, rng = this.rng;
     var A = lab[s], B = lab[t], side = this.side, stamp = this.stamp, mark = ++this.tick * 2, i, e;
     var order = [], parent = [], heap = new Heap(), up = [];
     heap.push(0, [s, -1]);
@@ -764,7 +816,7 @@
         var u = order[j];
         for (var e = xadj[u]; e < xadj[u + 1]; e++) {
           var v = adj[e];
-          if (stamp[v] === mark && inSub[side[v]] !== inSub[j]) sum += w[e];
+          if (stamp[v] === mark && inSub[side[v]] !== inSub[j]) sum += pay[e];
         }
       }
       return sum / 2;
@@ -792,7 +844,7 @@
       var before = 0;
       for (i = 0; i < N; i++) {
         u = order[i];
-        for (e = xadj[u]; e < xadj[u + 1]; e++) if (stamp[adj[e]] === mark && lab[adj[e]] !== lab[u]) before += w[e];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) if (stamp[adj[e]] === mark && lab[adj[e]] !== lab[u]) before += pay[e];
       }
       before /= 2;
       var low = Infinity;
@@ -1343,9 +1395,11 @@
     var steps = 0, per = alg === 'anneal' ? 60 : alg === 'short' ? 1.5 : 0;
     var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
     per += 5 * extra;
+    // Rivers and ridges bend, so it takes more tries to find a border that stays on one.
+    if (alg === 'anneal' && (W.water || W.ridge)) per *= 3;
     if (per > 0) {
       var size = 2 * this.n / k;
-      steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? 2e7 : 2e6) / size));
+      steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? (W.water || W.ridge ? 6e7 : 2e7) : 2e6) / size));
       steps = Math.max(steps, alg === 'anneal' ? 200 : 30);
       yield* this.recut(steps, alg === 'anneal' ? 6 * this.meanW : 0);
     }
@@ -1378,8 +1432,8 @@
     };
     WEIGHTS.forEach(function (name) { o.weights[name] = clamp01(opt.weights && opt.weights[name]); });
     if (opt.algorithm && o.algorithm !== opt.algorithm) o.notes.push('There is no algorithm called "' + opt.algorithm + '", so recursive bisection was used.');
-    var k = Math.max(2, Math.min(1000, o.k));
-    if (k !== o.k) o.notes.push('The number of pieces must be from 2 to 1000, so ' + k + ' was used.');
+    var k = Math.max(2, Math.min(1200, o.k));
+    if (k !== o.k) o.notes.push('The number of pieces must be from 2 to 1200, so ' + k + ' was used.');
     o.k = k;
     if (o.stateOnly >= 0 && !g.byState[o.stateOnly]) {
       o.notes.push('That state has no units, so the whole country was used.');
@@ -1393,8 +1447,8 @@
   }
 
   function checkWeights(g, o, seatsHere) {
-    var need = { county: g.county, city: g.place, water: g.water, ridge: g.ridge, social: g.sci, flow: g.flow, today: g.today };
-    var words = { county: 'counties', city: 'cities', water: 'rivers and lakes', ridge: 'watersheds', social: 'social ties', flow: 'commuting ties', today: "today's map" };
+    var need = { county: g.county, city: g.metro, water: g.water, ridge: g.ridge, social: g.sci, flow: g.flow, today: g.today };
+    var words = { county: 'counties', city: 'big metros', water: 'rivers and lakes', ridge: 'mountain ridges', social: 'social ties', flow: 'commuting ties', today: "today's map" };
     Object.keys(need).forEach(function (name) {
       if (!need[name]) off(o, name, 'The data has nothing on ' + words[name] + ', so that setting has no effect.');
     });
@@ -1448,7 +1502,7 @@
     return {
       n: n, a: a, b: b, base: base, len: len, wat: g.water && wat, rid: g.ridge && rid, sci: g.sci && sci, flow: g.flow && flow,
       x: take(g.x, Float64Array), y: take(g.y, Float64Array), mass: take(mass, Float64Array), area: take(g.area, Float64Array),
-      county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.place, Int32Array),
+      county: take(g.county, Int32Array), state: take(g.state, Int32Array), place: take(g.metro, Int32Array),
       today: take(g.today, Int32Array)
     };
   }
@@ -1624,7 +1678,346 @@
     yield final;
   }
 
-  var api = { load: load, outlines: outlines, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  /* ---------------- states of your own ---------------- */
+
+  var CAPITALS = 'Montgomery,Juneau,Phoenix,Little Rock,Sacramento,Denver,Hartford,Dover,Tallahassee,Atlanta,Honolulu,Boise,Springfield,Indianapolis,Des Moines,Topeka,Frankfort,Baton Rouge,Augusta,Annapolis,Boston,Lansing,St. Paul,Jackson,Jefferson City,Helena,Lincoln,Carson City,Concord,Trenton,Santa Fe,Albany,Raleigh,Bismarck,Columbus,Oklahoma City,Salem,Harrisburg,Providence,Columbia,Pierre,Nashville,Austin,Salt Lake City,Montpelier,Richmond,Olympia,Charleston,Madison,Cheyenne'.split(',');
+  var CAPITAL_OF = 'AL,AK,AZ,AR,CA,CO,CT,DE,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY'.split(',');
+  var WAYS = ['even', 'city', 'capital', 'ties', 'mine'];
+
+  // "Nashville-Davidson metropolitan government (balance)" is Nashville to everybody.
+  function plainName(name) {
+    if (/ \(balance\)$/.test(name)) name = name.replace(/( city| metropolitan government| metro government| unified government| consolidated government)? \(balance\)$/, '').split(/[\/-]/)[0];
+    return name.replace(/^Urban /, '').replace(/^Boise City$/, 'Boise');
+  }
+
+  // Cities by people. A city in two states counts once in each.
+  function cities(g) {
+    var at = new Map(), list = [];
+    if (g.place) for (var u = 0; u < g.n; u++) if (g.place[u] >= 0) {
+      var key = g.place[u] * 1024 + g.state[u], c = at.get(key);
+      if (!c) { at.set(key, c = { name: plainName(String(g.places[g.place[u]])), state: g.state[u], people: 0, unit: u }); list.push(c); }
+      c.people += g.pop[u];
+      if (g.pop[u] > g.pop[c.unit]) c.unit = u;
+    }
+    return list.sort(function (a, b) { return b.people - a.people || a.unit - b.unit; });
+  }
+
+  /* The places that states grow around: the capitals, or the biggest city of each of today's states. For fewer states the
+   * ones whose state has more people come first; for more, the next biggest cities follow. No county gets two. */
+  function centers(g, way, many) {
+    var all = cities(g), people = g.byState.map(function (l) { return l ? l.reduce(function (t, u) { return t + g.pop[u]; }, 0) : 0; });
+    var first = [], had = new Set();
+    all.forEach(function (c) {
+      var s = c.state, code = g.states[s] && g.states[s][0], cap = CAPITALS[CAPITAL_OF.indexOf(code)];
+      if (had.has(s) || (way === 'capital' && cap && c.name !== cap)) return;
+      had.add(s); first.push(c);
+    });
+    first.sort(function (a, b) { return way === 'capital' ? people[b.state] - people[a.state] : b.people - a.people; });
+    var out = [], counties = new Set();
+    first.concat(all).forEach(function (c) {
+      var county = g.county ? g.county[c.unit] : c.unit;
+      if (out.length >= many || counties.has(county)) return;
+      counties.add(county); out.push(c);
+    });
+    return out;
+  }
+
+  // Counties as places that cannot be cut, with the roads between them: [neighbour, distance, tie].
+  function countyMap(g) {
+    var of = g.county || Int32Array.from({ length: g.n }, function (_, u) { return u; }), at = new Map(), node = new Int32Array(g.n), u, list = [];
+    for (u = 0; u < g.n; u++) {
+      if (!at.has(of[u])) { at.set(of[u], list.length); list.push({ units: [], people: 0, x: 0, y: 0, near: new Map() }); }
+      var c = list[node[u] = at.get(of[u])], w = g.pop[u] + 1;
+      c.units.push(u); c.people += g.pop[u]; c.x += w * g.x[u]; c.y += w * g.y[u];
+    }
+    list.forEach(function (c) { var w = c.people + c.units.length; c.x /= w; c.y /= w; });
+    for (var e = 0; e < g.m; e++) {
+      var p = node[g.a[e]], q = node[g.b[e]];
+      if (p === q) continue;
+      var road = list[p].near.get(q);
+      if (!road) {
+        road = { far: Math.hypot(list[p].x - list[q].x, list[p].y - list[q].y) + 1, tie: 0 };
+        list[p].near.set(q, road); list[q].near.set(p, road);
+      }
+      road.tie = Math.max(road.tie, (g.sci ? g.sci[e] : 0) + (g.flow && g.tieSource === 'sci' ? g.flow[e] : 0));
+    }
+    return { list: list, node: node };
+  }
+
+  // Every county joins the center that is nearest by land. The seed shifts the distances a little.
+  function around(map, starts, rng, jitter) {
+    var n = map.list.length, best = new Float64Array(n).fill(Infinity), lab = new Int32Array(n).fill(-1), done = new Uint8Array(n), heap = new Heap();
+    var pull = starts.map(function () { return 1 + jitter * (rng() - 0.5); });
+    starts.forEach(function (u, i) { var c = map.node[u]; best[c] = 0; lab[c] = i; heap.push(0, c); });
+    while (heap.k.length) {
+      var c = heap.pop();
+      if (done[c]) continue;
+      done[c] = 1;
+      map.list[c].near.forEach(function (road, d) {
+        var far = best[c] + road.far * pull[lab[c]];
+        if (far < best[d]) { best[d] = far; lab[d] = lab[c]; heap.push(far, d); }
+      });
+    }
+    return lab;
+  }
+
+  /* Communities: the smallest group joins the neighbour it is tied to most, until `many` are left. */
+  function communities(map, many, rng, jitter) {
+    var group = map.list.map(function (c, i) { return { id: i, people: c.people, near: new Map() }; }), into = Int32Array.from(group, function (_, i) { return i; });
+    map.list.forEach(function (c, i) { c.near.forEach(function (road, j) { if (i < j) { var t = (road.tie + 1e-6) * (1 + jitter * (rng() - 0.5)); group[i].near.set(j, t); group[j].near.set(i, t); } }); });
+    var heap = new Heap(), left = group.length;
+    group.forEach(function (c) { heap.push(c.people, c.id); });
+    while (left > many && heap.k.length) {
+      var c = group[heap.pop()], best = -1, most = -1;
+      if (!c || c.gone) continue;
+      if (c.stale) { c.stale = false; heap.push(c.people, c.id); continue; }
+      c.near.forEach(function (t, j) { if (t > most) { most = t; best = j; } });
+      if (best < 0) continue;
+      var d = group[best];
+      c.gone = true; into[c.id] = best; left--;
+      d.people += c.people; d.stale = true;
+      // The ties of the joined group: the stronger of the two, and a little more where both have one.
+      c.near.forEach(function (t, j) {
+        group[j].near.delete(c.id);
+        if (j === best) return;
+        var both = Math.max(t, d.near.get(j) || 0) + 0.25 * Math.min(t, d.near.get(j) || 0);
+        d.near.set(j, both); group[j].near.set(best, both);
+      });
+    }
+    var number = new Map();
+    return Int32Array.from(into, function (_, i) {
+      while (into[i] !== i) i = into[i];
+      if (!number.has(i)) number.set(i, number.size);
+      return number.get(i);
+    });
+  }
+
+  // Loose parts of a state join the neighbour they touch most, so that every state hangs together.
+  function tidy(g, labels, k) {
+    for (var round = 0; round < 6; round++) {
+      var seen = new Int32Array(g.n).fill(-1), parts = [], u, main = new Array(k).fill(-1), moved = 0;
+      for (u = 0; u < g.n; u++) if (seen[u] < 0) {
+        var part = { l: labels[u], units: [u], people: 0 }; seen[u] = parts.length;
+        for (var i = 0; i < part.units.length; i++) {
+          var v = part.units[i]; part.people += g.pop[v] + 1;
+          for (var e = g.xadj[v]; e < g.xadj[v + 1]; e++) if (seen[g.adj[e]] < 0 && labels[g.adj[e]] === part.l) { seen[g.adj[e]] = parts.length; part.units.push(g.adj[e]); }
+        }
+        if (main[part.l] < 0 || parts[main[part.l]].people < part.people) main[part.l] = parts.length;
+        parts.push(part);
+      }
+      parts.forEach(function (part, p) {
+        if (main[part.l] === p) return;
+        var touch = new Map(), best = -1;
+        part.units.forEach(function (v) { for (var e = g.xadj[v]; e < g.xadj[v + 1]; e++) { var l = labels[g.adj[e]]; if (l !== part.l) touch.set(l, (touch.get(l) || 0) + 1); } });
+        touch.forEach(function (t, l) { if (best < 0 || t > touch.get(best)) best = l; });
+        if (best >= 0) { part.units.forEach(function (v) { labels[v] = best; }); moved++; }
+      });
+      if (!moved) break;
+    }
+    return labels;
+  }
+
+  /* New states for the whole country. opt = {way: 'even' | 'city' | 'capital' | 'ties' | 'mine', n, seed}. Yields {labels, progress},
+   * at last also `states`: [code, name, House seats of 435, its city] for each, the form of data.states.
+   * 'mine' makes them with the rules in opt.w, opt.size and opt.algo, or takes opt.labels, a map already drawn with them. */
+  function* makeStates(g, opt) {
+    var way = WAYS.indexOf(opt.way) >= 0 ? opt.way : 'even', many = Math.max(2, Math.min(100, Math.round(+opt.n || 50))), seed = Math.max(0, Math.round(+opt.seed || 0));
+    var rng = makeRng(seed + 17), jitter = seed ? 0.5 : 0, labels = null, title = null, u;
+    if (way === 'mine' && opt.labels) {
+      labels = Int16Array.from(opt.labels); many = labels.reduce(function (t, l) { return Math.max(t, l); }, 0) + 1;
+    } else if (way === 'mine') {
+      for (var r of solve(g, { k: many, algorithm: opt.algo || 'anneal', weights: opt.w || {}, size: opt.size || 0, tolerance: 0.02, seed: seed })) { labels = r.labels; yield { labels: labels, progress: r.progress * 0.98 }; }
+    } else if (way === 'even') {
+      for (var s of solve(g, { k: many, algorithm: 'anneal', weights: { county: 1, compact: 0.5 }, tolerance: 0.02, seed: seed })) { labels = s.labels; yield { labels: labels, progress: s.progress * 0.98 }; }
+    } else {
+      var map = countyMap(g), lab;
+      if (way === 'ties') lab = communities(map, many, rng, jitter);
+      else { title = centers(g, way, many); many = title.length; lab = around(map, title.map(function (c) { return c.unit; }), rng, jitter); }
+      labels = new Int16Array(g.n);
+      for (u = 0; u < g.n; u++) labels[u] = lab[map.node[u]];
+      tidy(g, labels, many);
+    }
+    // Its city: its center, or else its biggest city.
+    var top = title ? title.map(function (c) { return c.name; }) : new Array(many).fill(null);
+    cities(Object.assign({}, g, { state: labels })).forEach(function (c) { if (!top[c.state]) top[c.state] = c.name; });
+    var pops = new Array(many).fill(0), units = new Array(many).fill(0);
+    for (u = 0; u < g.n; u++) { pops[labels[u]] += g.pop[u]; units[labels[u]]++; }
+    var seats = apportion(pops, units, Math.max(many, 435)), names = nameStates(g, labels, many);
+    yield { labels: labels, progress: 1, states: names.map(function (name, i) { return [String(i + 1), name, seats[i], top[i] || '']; }) };
+  }
+
+  // First and last part of each of today's names, for a state that lies in two of them: Kansas and Missouri make Kansouri.
+  var PARTS = { AL: 'Ala bama', AK: 'Alas aska', AZ: 'Ari zona', AR: 'Arka kansas', CA: 'Cali fornia', CO: 'Colo rado', CT: 'Connec ticut', DE: 'Dela ware', FL: 'Flo rida',
+    GA: 'Geor gia', HI: 'Hawa waii', ID: 'Ida daho', IL: 'Illi nois', IN: 'Indi diana', IA: 'Io iowa', KS: 'Kan sas', KY: 'Ken tucky', LA: 'Loui siana', ME: 'Mai maine', MD: 'Mary land',
+    MA: 'Massa chusetts', MI: 'Michi gan', MN: 'Minne sota', MS: 'Missi sippi', MO: 'Misso souri', MT: 'Mon tana', NE: 'Nebra braska', NV: 'Neva vada', NH: 'Hamp shire', NJ: 'Jer jersey',
+    NM: 'Mexi mexico', NY: 'York york', NC: 'Caro lina', ND: 'Dako kota', OH: 'Ohi ohio', OK: 'Okla homa', OR: 'Ore gon', PA: 'Penn sylvania', RI: 'Rho rhode', SC: 'Caro lina', SD: 'Dako kota',
+    TN: 'Tenne nessee', TX: 'Tex texas', UT: 'Uta utah', VT: 'Ver mont', VA: 'Virgi ginia', WA: 'Washi washington', WV: 'Virgi ginia', WI: 'Wiscon consin', WY: 'Wyo ming' };
+  /* Names that people already use for a region, or once proposed for a state: Franklin (1784), Deseret (1849), Absaroka (1939),
+   * Jefferson (1941), Superior (upper Michigan). */
+  var KNOWN = { 'NC SC': 'Carolina', 'ND SD': 'Dakota', 'VA WV': 'Greater Virginia', 'OR WA': 'Cascadia', 'CA OR': 'Jefferson', 'NV UT': 'Deseret', 'ID UT': 'Deseret', 'MT WY': 'Absaroka', 'SD WY': 'Absaroka',
+    'MI WI': 'Superior', 'NC TN': 'Franklin', 'AR TX': 'Texarkana', 'IN KY': 'Kentuckiana', 'IN MI': 'Michiana', 'IL IN': 'Illiana', 'DE MD': 'Delmarva', 'MD VA': 'Chesapeake', 'NJ NY': 'Hudson',
+    'IA NE': 'Siouxland', 'IA SD': 'Siouxland', 'NE SD': 'Siouxland', 'AK HI': 'Pacifica' };
+  var ENGLAND = ['CT', 'MA', 'ME', 'NH', 'RI', 'VT'];
+
+  /* A name for each new state, from today's states under it. Mostly one of them: its name for the piece with most of its people, else
+   * "Northern ...", or "Greater ..." around a big city. Two or more: a known name, else a blend. No name is used twice. */
+  function nameStates(g, labels, many) {
+    var old = g.states, m = old.length, i, s, u;
+    var spot = function () { return { people: 0, area: 0, x: 0, y: 0, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, from: new Map() }; };
+    var put = function (o, u) {
+      var w = g.area[u] + 1e-9;
+      o.people += g.pop[u]; o.area += g.area[u]; o.x += w * g.x[u]; o.y += w * g.y[u];
+      o.x0 = Math.min(o.x0, g.x[u]); o.x1 = Math.max(o.x1, g.x[u]); o.y0 = Math.min(o.y0, g.y[u]); o.y1 = Math.max(o.y1, g.y[u]);
+    };
+    var was = old.map(spot), now = [];
+    for (i = 0; i < many; i++) now.push(spot());
+    for (u = 0; u < g.n; u++) {
+      put(was[g.state[u]], u); put(now[labels[u]], u);
+      now[labels[u]].from.set(g.state[u], (now[labels[u]].from.get(g.state[u]) || 0) + g.pop[u]);
+    }
+    var town = new Array(many).fill(null);
+    cities(Object.assign({}, g, { state: labels })).forEach(function (c) { if (!town[c.state]) town[c.state] = c; });
+    var side = function (o, s) {
+      var a = was[s], dx = (o.x / o.area - a.x / a.area) / (a.x1 - a.x0 || 1), dy = (o.y / o.area - a.y / a.area) / (a.y1 - a.y0 || 1);
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.1) return ['Central'];
+      var ew = dx > 0 ? 'Eastern' : 'Western', ns = dy > 0 ? 'Northern' : 'Southern';
+      return Math.abs(dx) > Math.abs(dy) ? [ew, ns] : [ns, ew];
+    };
+    var blend = function (a, b) {
+      var known = KNOWN[[a, b].sort().join(' ')], x = PARTS[a], y = PARTS[b];
+      if (!x || !y) return [];
+      x = x.split(' '); y = y.split(' ');
+      var one = x[0] + y[1], two = y[0] + x[1];
+      return (known ? [known] : []).concat(a === b ? [] : [one, two]);
+    };
+    var wishes = now.map(function (o, i) {
+      var top = Array.from(o.from).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; }), s = top[0][0], code = old[s][0], name = old[s][1], list = [], c = town[i];
+      var greater = c ? ['Greater ' + c.name] : [], kept = top[0][1] / (was[s].people || 1), one = top.length < 2 || top[0][1] >= 0.8 * o.people;
+      var sides = side(o, s).map(function (d) { return d + ' ' + name; });
+      if (one) {
+        if (kept >= 0.5) list.push(name);
+        if (c && c.people >= 0.2 * o.people && o.area < 0.25 * was[s].area) list = list.concat(greater);
+        list = list.concat(sides, greater);
+      } else {
+        var big = top.filter(function (e) { return e[1] >= 0.1 * o.people; }).map(function (e) { return old[e[0]][0]; });
+        if (big.length > 2 && big.every(function (e) { return ENGLAND.indexOf(e) >= 0; })) list.push('New England');
+        list = list.concat(blend(code, old[top[1][0]][0]));
+        if (top[2]) list = list.concat(blend(code, old[top[2][0]][0]));
+        list = list.concat(greater, sides);
+      }
+      // All taken: a finer direction, the direction in its second state, any town in it.
+      var way = side(o, s), ns = way.find(function (d) { return /^(Nor|Sou)/.test(d); }), ew = way.find(function (d) { return /^(Eas|Wes)/.test(d); });
+      if (ns && ew) list.push(ns.replace('ern', '') + ew.toLowerCase() + ' ' + name);
+      if (top[1]) list = list.concat(side(o, top[1][0]).map(function (d) { return d + ' ' + old[top[1][0]][1]; }));
+      list = list.concat(greater, ['Central ' + name, 'Upper ' + name, 'Lower ' + name, 'New ' + name]);
+      return { i: i, kept: kept, list: list.concat(['State ' + (i + 1)]) };
+    });
+    var names = new Array(many), used = new Set(), real = new Map(old.map(function (s) { return [s[1], true]; }));
+    wishes.sort(function (a, b) { return b.kept - a.kept || a.i - b.i; }).forEach(function (w) {
+      var name = w.list.find(function (x, at) { return !used.has(x) && !(at && real.has(x)); });
+      used.add(name); names[w.i] = name;
+    });
+    return names;
+  }
+
+  /* What the solver has to work with before it draws, under the same `opt` as solve().
+   * width: per unit, how wide (km) a round district around it must be to hold one share; 0 outside the area.
+   * price: per edge, how many times more a border costs there under the rules than without them (1 = no rule touches it). */
+  function sizes(g, opt) {
+    var o = normalize(g, opt), W = o.weights, ids = [], u, e, P = 0, A = 0, n = g.n;
+    for (u = 0; u < n; u++) if (o.stateOnly < 0 || g.state[u] === o.stateOnly) { ids.push(u); P += g.pop[u]; A += g.area[u]; }
+    var mass = new Float64Array(n), width = new Float32Array(n), apart = o.stateOnly < 0 && W.state >= 1 && o.k >= g.byState.filter(Boolean).length;
+    ids.forEach(function (i) { mass[i] = (1 - o.size) * g.pop[i] + o.size * g.area[i] * (P / (A || 1)); });
+    var share = null, whole = new Float64Array(g.byState.length);
+    ids.forEach(function (i) { whole[g.state[i]] += mass[i]; });
+    if (apart) { var seats = apportion(Array.from(whole), g.byState.map(function (l) { return l ? l.length : 0; }), o.k); share = seats.map(function (s, i) { return whole[i] / s; }); }
+    var stamp = new Int32Array(n), queue = new Int32Array(n), step = Math.max(1, Math.round(ids.length / Math.max(400, 40 * o.k)));
+    var grow = function (from, goal) {
+      var head = 0, tail = 1, m = 0, land = 0;
+      queue[0] = from; stamp[from] = from + 1;
+      while (head < tail && m < goal) {
+        var i = queue[head++], part = mass[i] > goal - m ? (goal - m) / mass[i] : 1;
+        m += mass[i]; land += g.area[i] * part;
+        for (var e = g.xadj[i]; e < g.xadj[i + 1]; e++) {
+          var j = g.adj[e];
+          if (stamp[j] === from + 1 || (o.stateOnly >= 0 || apart) && g.state[j] !== g.state[i]) continue;
+          stamp[j] = from + 1; queue[tail++] = j;
+        }
+      }
+      return 2 * Math.sqrt(land / Math.PI);
+    };
+    ids.forEach(function (i, at) { if (at % step === 0) width[i] = grow(i, apart ? share[g.state[i]] : P / o.k); });
+    // With few districts not every unit is measured: the rest take the mean of the neighbours that have a figure.
+    for (var open = step > 1 ? ids.filter(function (i) { return !width[i]; }) : []; open.length;) {
+      var found = [];
+      open.forEach(function (i) {
+        var sum = 0, many = 0;
+        for (e = g.xadj[i]; e < g.xadj[i + 1]; e++) if (width[g.adj[e]] > 0) { sum += width[g.adj[e]]; many++; }
+        if (many) found.push([i, sum / many]);
+      });
+      if (!found.length) break;
+      found.forEach(function (f) { width[f[0]] = f[1]; });
+      open = open.filter(function (i) { return !width[i]; });
+    }
+    var all = [];
+    for (u = 0; u < n; u++) all.push(u);
+    var raw = extract(g, all, mass), county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county, price = new Float32Array(g.m);
+    raw.place = fitting(raw.place, raw.mass, raw.mass.reduce(function (t, m) { return t + m; }, 0) / o.k);
+    // Roundness counts for every border alike, and state lines that no piece may cross are borders already.
+    var rules = Object.assign({}, W, { compact: 0, state: apart ? 0 : W.state });
+    for (e = 0; e < g.m; e++) price[e] = apart && g.state[g.a[e]] !== g.state[g.b[e]] ? 0 : borderCost(raw, rules, county, e) / raw.base[e];
+    return { width: width, price: price };
+  }
+
+  // House seats for each state of g when the House has `total` members.
+  function seatsOf(g, total) {
+    return apportion(g.byState.map(function (l) { return l ? l.reduce(function (t, u) { return t + g.pop[u]; }, 0) : 0; }), g.byState.map(function (l) { return l ? l.length : 0; }), total);
+  }
+
+  /* The House vote of 2026 for each unit. Results exist by district only. Inside a district every unit keeps its lean of 2024 and
+   * all units move by the same step (in log odds) until the district has its real result. A district where one party had no
+   * candidate is moved as a whole by the middle step of the others. The number of votes is that of 2024. */
+  function congress(g) {
+    if (g.congress) return g.congress;
+    if (!g.house26 || !g.today || !g.votes_d || !g.votes_r) return null;
+    var K = g.house26.length, units = [], step = new Float64Array(K), D = new Float64Array(K), R = new Float64Array(K), i, q;
+    for (q = 0; q < K; q++) units.push([]);
+    for (i = 0; i < g.n; i++) if (g.today[i] >= 0) { units[g.today[i]].push(i); D[g.today[i]] += g.votes_d[i]; R[g.today[i]] += g.votes_r[i]; }
+    var logit = function (p) { return Math.log(p / (1 - p)); }, back = function (x) { return 1 / (1 + Math.exp(-x)); };
+    var moved = [];
+    g.house26.forEach(function (s, q) { if (s != null && D[q] * R[q] > 0) moved.push(logit(s) - logit(D[q] / (D[q] + R[q]))); });
+    moved.sort(function (a, b) { return a - b; });
+    var usual = moved.length ? (moved[moved.length - 1 >> 1] + moved[moved.length >> 1]) / 2 : 0;
+    var part = function (i, s) { return back(Math.log((g.votes_d[i] + 0.5) / (g.votes_r[i] + 0.5)) + s); };
+    for (q = 0; q < K; q++) {
+      if (!(D[q] * R[q] > 0)) { step[q] = usual; continue; }
+      var share = g.house26[q] != null ? g.house26[q] : back(logit(D[q] / (D[q] + R[q])) + usual), lo = -6, hi = 6;
+      for (var t = 0; t < 40; t++) {
+        var mid = (lo + hi) / 2, sum = 0;
+        for (i = 0; i < units[q].length; i++) { var u = units[q][i]; sum += (g.votes_d[u] + g.votes_r[u]) * part(u, mid); }
+        if (sum < share * (D[q] + R[q])) lo = mid; else hi = mid;
+      }
+      step[q] = (lo + hi) / 2;
+    }
+    var d = new Float64Array(g.n), r = new Float64Array(g.n);
+    for (i = 0; i < g.n; i++) {
+      var votes = g.votes_d[i] + g.votes_r[i];
+      d[i] = votes * part(i, g.today[i] < 0 ? usual : step[g.today[i]]); r[i] = votes - d[i];
+    }
+    return g.congress = { d: d, r: r, usual: usual };
+  }
+
+  /* Who is ahead in each piece. year: 2024 (president) or 2026 (House). share is the Democratic part of the two-party vote. */
+  function leads(g, labels, k, year) {
+    var v = year === 2026 ? congress(g) : g.votes_d && g.votes_r ? { d: g.votes_d, r: g.votes_r } : null, i;
+    if (!v) return null;
+    var d = new Float64Array(k), r = new Float64Array(k), out = { d: 0, r: 0, share: new Float64Array(k) };
+    for (i = 0; i < g.n; i++) if (labels[i] >= 0) { d[labels[i]] += v.d[i]; r[labels[i]] += v.r[i]; }
+    for (i = 0; i < k; i++) { out.share[i] = d[i] + r[i] > 0 ? d[i] / (d[i] + r[i]) : 0.5; if (d[i] > r[i]) out.d++; else if (r[i] > d[i]) out.r++; }
+    return out;
+  }
+
+  var api = { congress: congress, leads: leads, load: load, outlines: outlines, solve: solve, makeStates: makeStates, seatsOf: seatsOf, sizes: sizes, ways: WAYS.slice(), stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
   root.PlayEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);
