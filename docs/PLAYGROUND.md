@@ -97,9 +97,20 @@ per set of states. `n` is 2..100.
 - `mine`: the map on screen. "Make these my states" turns any whole-country map of up to 100 pieces into states; the address then
   also holds the rules, land or people, and the way of drawing that made it.
 
-A new state is named after today's states under it. If four in five of its people come from one of them, it gets that name when it
-holds at least half of that state's people, else "Northern ..." or its city. With at least 45% of its people in one metro it takes the name of that city (Chicago, Houston). Otherwise it gets a name in use or once proposed
-(Texarkana, Delmarva, Jefferson, Deseret, Absaroka), or a blend: Kansas and Missouri make Kansouri. No name is used twice.
+Names of new states, in this order:
+
+1. The old name, if the state keeps at least half of an old state's people and little else.
+2. The city, if one metro has at least 45 % of the people (Los Angeles, Houston).
+3. A name in use for the two old states it joins (Cascadia, Dakota, Absaroka).
+4. A name from the list `HEARTS` in `engine.js`: about 390 names, each with its home county. They are states once proposed, old
+   colonies and provinces, regions, rivers and mountains, Native nations, and presidents and founders. The home county must lie near
+   the middle of the new state, in an old state with at least a fifth of its people.
+5. A blend of the old names (Missonois), or the old name with a direction (Southern Florida).
+
+No name is used twice. The fifth item of each state says what a name from the list stands for, and the page shows it when the state is
+open. A home county is a point for the toy, not the border of a region or of a nation's land. Main sources of the names: Wikipedia's
+[List of state partition proposals in the United States](https://en.wikipedia.org/wiki/List_of_state_partition_proposals_in_the_United_States),
+and its articles on the colonies, regions and nations.
 
 Only `even` makes states of equal size. The others are as unequal as the country is. No votes are read.
 

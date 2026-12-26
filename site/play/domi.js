@@ -25,7 +25,7 @@
     ['[data-states=today]', 'Today’s states', () => 'Districts stay inside the 50 states, as the law asks.'],
     ['[data-states=none]', 'No states', () => 'State lines do not count at all. All districts in the country then hold almost the same number of people.'],
     ['[data-states=own], #ownBox', 'States of your own', () => 'First the country is cut into new states, then each new state is cut into districts. New states can grow around the biggest cities, around the capitals, or out of counties whose people know and work with each other.'],
-    ['#toStates', 'Make these my states', () => 'The pieces on the map become states with names of their own. Tap one to draw its districts. A state built around one metro takes the name of its city. A state that lies in two of today’s states gets a blend of their names.'],
+    ['#toStates', 'Make these my states', () => 'The pieces on the map become states with names of their own. Tap one to draw its districts. A state built around one metro takes the name of its city. Others get the name of a state once proposed, a region, a Native nation or a president from there, or a blend of today’s names. An open state says what its name stands for.'],
     ['#house', 'Size of the House', () => 'More seats mean fewer people for each member. The Wyoming rule makes a district as small as the smallest state. The last button goes back to the people per seat of 1930.'],
     ['#k, #kReal', 'How many districts', () => 'You can cut the country or a state into any number from 2 to 1,200. Only the real number can be compared with the real map.'],
     ['#today', 'Close to the real map', () => 'This pulls your map toward today’s districts. It needs the real number of districts.'],

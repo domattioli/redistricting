@@ -237,8 +237,8 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     </details>
   </section>
 </main>
-<script src="engine.js?v=bcf0dd6d6f"></script>
-<script src="view.js?v=bcf0dd6d6f"></script>
+<script src="engine.js?v=deac0ac244"></script>
+<script src="view.js?v=deac0ac244"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1068,7 +1068,7 @@ function headline() {
     const from = new Map();
     US.pop.forEach((p, u) => { if (US.state[u] === i) from.set(REAL.state[u], (from.get(REAL.state[u]) || 0) + p); });
     const list = Array.from(from).sort((a, b) => b[1] - a[1]).map(e => REAL.states[e[0]][1]);
-    $('goalSub').textContent = (US.states[i][3] ? 'Around ' + US.states[i][3] + '. ' : '') + 'Made of parts of ' + list.slice(0, 3).join(', ') + (list.length > 3 ? ' and ' + (list.length - 3) + ' more' : '') + '.';
+    $('goalSub').textContent = (US.states[i][4] ? 'The name: ' + US.states[i][4] + '. ' : '') + (US.states[i][3] ? 'Around ' + US.states[i][3] + '. ' : '') + 'Made of parts of ' + list.slice(0, 3).join(', ') + (list.length > 3 ? ' and ' + (list.length - 3) + ' more' : '') + '.';
   } else $('goalSub').textContent = seats === 1 ? name + ' has one House seat, so its real map is the whole state. Here it is cut in ' + S.k + '.' : 'Switch a rule on and see what it gives you, and what it costs.';
 }
 function apply(next) {
@@ -1380,6 +1380,6 @@ async function start() {
 }
 start();
 </script>
-<script src="domi.js?v=bcf0dd6d6f"></script>
+<script src="domi.js?v=deac0ac244"></script>
 </body>
 </html>
