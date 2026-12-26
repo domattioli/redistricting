@@ -21,7 +21,7 @@ site/
   img/                  landing thumbnails and screenshots
 ```
 
-Every URL inside `site/` is relative (no leading slash), so the folder works under any mount path such as `/projects/redistricting/`. `scripts/verify_site.py` tests exactly that.
+Every URL inside `site/` is relative (no leading slash), so the folder works under any mount path such as `/projects/imaginary-maps/`. `scripts/verify_site.py` tests exactly that.
 
 ## The one data setting
 
@@ -39,37 +39,37 @@ A trailing slash is added if missing. An absolute base must send CORS headers (`
 Copy the whole folder, keeping `data/`, `skin.css` and `fonts/` next to the toy folders.
 
 ```
-cp -r site  <your-site>/public/projects/redistricting      # Astro/Next public/, Hugo static/, Eleventy passthrough, ...
+cp -r site  <your-site>/public/projects/imaginary-maps      # Astro/Next public/, Hugo static/, Eleventy passthrough, ...
 ```
 
 Then link or iframe each toy:
 
 ```html
-<a href="/projects/redistricting/play/">The whole US playground</a>
-<a href="/projects/redistricting/state/">One state, many maps</a>
-<a href="/projects/redistricting/regions/">The whole US</a>
-<a href="/projects/redistricting/draw/">Draw your own</a>
-<a href="/projects/redistricting/fair-lines/">State solver</a>
+<a href="/projects/imaginary-maps/play/">The whole US playground</a>
+<a href="/projects/imaginary-maps/state/">One state, many maps</a>
+<a href="/projects/imaginary-maps/regions/">The whole US</a>
+<a href="/projects/imaginary-maps/draw/">Draw your own</a>
+<a href="/projects/imaginary-maps/fair-lines/">State solver</a>
 ```
 
 ```html
-<iframe src="/projects/redistricting/play/" title="The whole US playground"
+<iframe src="/projects/imaginary-maps/play/" title="The whole US playground"
         width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/fair-lines/#PA" title="State solver: districts with equal people"
+<iframe src="/projects/imaginary-maps/fair-lines/#PA" title="State solver: districts with equal people"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/draw/" title="Draw your own districts"
+<iframe src="/projects/imaginary-maps/draw/" title="Draw your own districts"
         width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/regions/" title="The whole US"
+<iframe src="/projects/imaginary-maps/regions/" title="The whole US"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/state/" title="One state, many maps"
+<iframe src="/projects/imaginary-maps/state/" title="One state, many maps"
         width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
@@ -81,22 +81,22 @@ If your generator rewrites or hashes static files, exclude this folder from proc
 Host the pages yourself but leave out the 68.9 MB of data: `rsync -a --exclude data site/ <dest>/`. (The pages cannot be iframed from jsDelivr itself, which serves HTML as plain text.) Point the toys at jsDelivr with one line in the `index.html` of `play/`, `state/`, `regions/`, `draw/` and `fair-lines/`, right after `<meta charset="utf-8">`:
 
 ```html
-<script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/";</script>
+<script>window.REDISTRICTING_DATA_BASE = "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@COMMIT_OR_TAG/site/data/";</script>
 ```
 
 Then iframe your copies:
 
 ```html
-<iframe src="/projects/redistricting/fair-lines/#PA"
+<iframe src="/projects/imaginary-maps/fair-lines/#PA"
         title="State solver" width="100%" style="aspect-ratio:4/3; min-height:640px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 
-<iframe src="/projects/redistricting/draw/?state=OH"
+<iframe src="/projects/imaginary-maps/draw/?state=OH"
         title="Draw your own districts" width="100%" style="aspect-ratio:4/3; min-height:720px; border:0" loading="lazy"
         sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 ```
 
-Replace `COMMIT_OR_TAG` with a full commit hash or a tag. Do not use a branch name in production: jsDelivr caches branch URLs for up to 12 hours. Check a pin with `curl -I https://cdn.jsdelivr.net/gh/domattioli/redistricting@COMMIT_OR_TAG/site/data/us.json` (expect 200 and `access-control-allow-origin: *`). The largest file, `national.json`, is 9.3 MB; jsDelivr's documented per-file limit for GitHub is 20 MB.
+Replace `COMMIT_OR_TAG` with a full commit hash or a tag. Do not use a branch name in production: jsDelivr caches branch URLs for up to 12 hours. Check a pin with `curl -I https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@COMMIT_OR_TAG/site/data/us.json` (expect 200 and `access-control-allow-origin: *`). The largest file, `national.json`, is 9.3 MB; jsDelivr's documented per-file limit for GitHub is 20 MB.
 
 Status: the jsDelivr URL was not reachable from the environment this repo was prepared in (outbound proxy returned 403), so the CDN path was only exercised against a CORS-enabled local server standing in for the CDN. The repository is public, which jsDelivr requires.
 
@@ -105,7 +105,7 @@ Status: the jsDelivr URL was not reachable from the environment this repo was pr
 If you serve nothing, link to the repository and let visitors run it locally (`python -m http.server -d site 8000`):
 
 ```html
-<a href="https://github.com/domattioli/redistricting#run-locally">Redistricting toys (source and run instructions)</a>
+<a href="https://github.com/domattioli/ImaginaryMaps#run-locally">Imaginary Maps (source and run instructions)</a>
 ```
 
 ## Iframe attributes: why these

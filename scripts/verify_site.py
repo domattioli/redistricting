@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Playwright smoke test of site/: python scripts/verify_site.py [--shots]
-Serves site/ under the SUBPATH /projects/redistricting/ (any request outside that prefix is a 404, so a leading-slash URL
+Serves site/ under the SUBPATH /projects/imaginary-maps/ (any request outside that prefix is a 404, so a leading-slash URL
 or a ../ escape in a page fails the test) and a second, CORS-enabled data-only server on another port.
 Checks, with zero console errors and zero 4xx/failed requests:
   subpath run: landing links; fair-lines PA solve + national view; draw seeds + Finish, ?state=OH and ?region=PA; regions; state.
@@ -15,13 +15,13 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-PREFIX = "/projects/redistricting/"
+PREFIX = "/projects/imaginary-maps/"
 
 
 def iframe(toy, src):
     """The first iframe that embed/README.md recommends for a toy, pointed at src."""
     guide = (ROOT / "embed" / "README.md").read_text()
-    found = re.search(r'<iframe src="/projects/redistricting/' + toy + r'/[^"]*"(.*?</iframe>)', guide, re.S)
+    found = re.search(r'<iframe src="/projects/imaginary-maps/' + toy + r'/[^"]*"(.*?</iframe>)', guide, re.S)
     return f'<iframe src="{src}"' + found.group(1)
 
 

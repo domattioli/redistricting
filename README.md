@@ -1,6 +1,6 @@
-# Redistricting
+# Imaginary Maps
 
-(better name TBD)
+District and state maps that do not exist, drawn with meshing methods. Formerly "redistricting".
 
 Maps are fun, and district maps have a mesh hiding in them.
 
@@ -13,7 +13,7 @@ The toys draw districts and whole new states from Census block groups with meshi
 No build step, just Python 3:
 
 ```
-git clone https://github.com/domattioli/redistricting && cd redistricting && python -m http.server -d site 8000
+git clone https://github.com/domattioli/ImaginaryMaps && cd ImaginaryMaps && python -m http.server -d site 8000
 ```
 
 Then open http://localhost:8000. The tools are the static pages in `site/` ([site/index.html](site/index.html) is the landing page).
@@ -54,7 +54,7 @@ Equal population, contiguous, compact and county-respecting. Contiguous means in
 
 This repository is the source of the pages, the data and the solver package: edit them here. They were first copied from the SegmentAnyMesh research repo, and `site/SYNC.json` records the commit of the last copy. The scripts in `scripts/` build the borders, shapes, cities, stored plans and borderless districts; those for the older data files are still in SegmentAnyMesh.
 
-Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium; set `PW_CHROMIUM` to a browser binary if needed). It serves `site/` under the subpath `/projects/redistricting/`, loads every page, runs a PA solve and a draw Finish, checks the `REDISTRICTING_DATA_BASE` override against a second server, checks that a `?data-base=` link has no effect, checks the iframe snippets, and fails on any console error or 404. Python tests: `pytest tests` (needs numpy, scipy, shapely, networkx, matplotlib, and Playwright with Chromium for the pages).
+Check the site: `python scripts/verify_site.py` (needs Playwright with Chromium; set `PW_CHROMIUM` to a browser binary if needed). It serves `site/` under the subpath `/projects/imaginary-maps/`, loads every page, runs a PA solve and a draw Finish, checks the `REDISTRICTING_DATA_BASE` override against a second server, checks that a `?data-base=` link has no effect, checks the iframe snippets, and fails on any console error or 404. Python tests: `pytest tests` (needs numpy, scipy, shapely, networkx, matplotlib, and Playwright with Chromium for the pages).
 
 ## Links
 

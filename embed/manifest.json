@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "repo": "https://github.com/domattioli/redistricting",
+  "repo": "https://github.com/domattioli/ImaginaryMaps",
   "root": "site/",
   "notes": "Copy site/ as a unit. All URLs inside are relative, so any mount path works. Every toy reads data from <data-base>, resolved as: window.REDISTRICTING_DATA_BASE, else ../data/ . The URL cannot change it. Absolute (CDN) bases need CORS (jsDelivr sends Access-Control-Allow-Origin: *).",
   "data_base": {
@@ -9,7 +9,7 @@
       "window.REDISTRICTING_DATA_BASE (set before the page script runs)",
       "../data/"
     ],
-    "cdn": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/",
+    "cdn": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/",
     "cdn_note": "Pin <commit-or-tag> to a full commit hash or a tag; branch names are cached by jsDelivr for up to 12 h. The data folder is 68.9 MB (65.7 MiB); the toys only fetch what the visitor opens."
   },
   "shared_files": [
@@ -85,7 +85,7 @@
           }
         ],
         "total_mb": 47.15,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,national,national_borders,national_counties,us_sizefn,<ST>,graphs/<ST>,shapes/<ST>}.json"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/{us,national,national_borders,national_counties,us_sizefn,<ST>,graphs/<ST>,shapes/<ST>}.json"
       },
       "iframe": {
         "width": "100%",
@@ -107,7 +107,7 @@
         "site/fair-lines/#PA (open a state; any of the 50 postal codes)"
       ],
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
     },
@@ -157,7 +157,7 @@
           }
         ],
         "total_mb": 34.54,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{us,<ST>,maps/numbers,maps/<ST>,mesh/<ST>,graphs/<ST>}.json"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/{us,<ST>,maps/numbers,maps/<ST>,mesh/<ST>,graphs/<ST>}.json"
       },
       "iframe": {
         "width": "100%",
@@ -172,7 +172,7 @@
       "csp": "Web Workers built from a Blob: script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), worker-src blob:, connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/state.png",
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       },
       "link_url_forms": [
@@ -209,7 +209,7 @@
           }
         ],
         "total_mb": 0.41,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{borderless,us_districts,borderless_votes}.json"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/{borderless,us_districts,borderless_votes}.json"
       },
       "iframe": {
         "width": "100%",
@@ -224,7 +224,7 @@
       "csp": "No workers. script-src 'unsafe-inline', style-src 'self' 'unsafe-inline' (../skin.css plus inline style), font-src 'self' (../fonts/), connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/regions.png",
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       },
       "link_url_forms": [
@@ -288,7 +288,7 @@
         ],
         "total_mb": 44.21,
         "total_mb_note": "worst case, all files; the default view fetches no data",
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/{<ST>.json,graphs/<ST>.json,shapes/<ST>.json,cities.json,layers/<ST>.json,regions/<ST>.json}"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/{<ST>.json,graphs/<ST>.json,shapes/<ST>.json,cities.json,layers/<ST>.json,regions/<ST>.json}"
       },
       "iframe": {
         "width": "100%",
@@ -309,7 +309,7 @@
         "site/draw/?region=PA"
       ],
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
     },
@@ -341,7 +341,7 @@
           }
         ],
         "total_mb": 7.91,
-        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/play/{us,shapes,presets}.json"
+        "cdn_alternative": "https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/play/{us,shapes,presets}.json"
       },
       "iframe": {
         "width": "100%",
@@ -361,7 +361,7 @@
       "csp": "script-src 'self' 'unsafe-inline' (engine.js, view.js plus inline script), worker-src 'self' (worker.js), style-src 'self' 'unsafe-inline', font-src 'self', connect-src 'self' plus the CDN origin if used.",
       "screenshot": "site/img/play.webp",
       "data_base_config": {
-        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/redistricting@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
+        "window_global": "<script>window.REDISTRICTING_DATA_BASE = \"https://cdn.jsdelivr.net/gh/domattioli/ImaginaryMaps@<commit-or-tag>/site/data/\";</script> placed right after <meta charset> in the toy page you serve",
         "default": "../data/ (relative to the toy page, i.e. site/data/)"
       }
     }

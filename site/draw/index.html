@@ -139,7 +139,7 @@ details.fold > summary { font-weight: 600; }
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <body>
 <header>
-  <a class="site-back" href="../">&larr; Redistricting</a><script>(function(a){if(location.pathname.indexOf("/projects/redistricting/")===0)a.href="/projects/redistricting/"})(document.currentScript.previousElementSibling)</script>
+  <a class="site-back" href="../">&larr; Imaginary Maps</a><script>(function(a){if(location.pathname.indexOf("/projects/imaginary-maps/")===0)a.href="/projects/imaginary-maps/"})(document.currentScript.previousElementSibling)</script>
   <h1>Draw your own districts</h1>
   <div class="sub" id="sub">Click to grow a district to an equal share of people.</div>
   <button id="theme" aria-label="Toggle light and dark theme">Theme</button>
@@ -3164,7 +3164,7 @@ function savePicture() {
   x.drawImage($('map'), 0, head); x.drawImage($('ov'), 0, head);
   x.fillStyle = css('--ink'); x.textBaseline = 'middle'; x.font = `700 ${15 * d}px sans-serif`;
   x.fillText(`${S.data.name}: ${MAPNAME[S.view].toLowerCase()}`, 10 * d, head / 2, c.width - 20 * d);
-  x.font = `${11 * d}px sans-serif`; x.fillText('Redistricting playground · people and outlines: U.S. Census Bureau, 2020', 10 * d, c.height - foot / 2, c.width - 20 * d);
+  x.font = `${11 * d}px sans-serif`; x.fillText('Imaginary Maps · people and outlines: U.S. Census Bureau, 2020', 10 * d, c.height - foot / 2, c.width - 20 * d);
   c.toBlob(blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `districts-${S.data.abbr.replace('+', '-region')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say('Picture saved.'); });
 }
 /* The tool folds are open beside the map on a wide screen and closed under it on a narrow one. */
