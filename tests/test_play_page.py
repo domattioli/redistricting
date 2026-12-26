@@ -58,7 +58,7 @@ def test_only_rules_with_data_are_offered(play):
     page = play()
     fields = json.loads((SITE / "data" / "play" / "us.json").read_text())
     need = [("state", "state"), ("county", "county"), ("city", "place"), ("water", "water"), ("ridge", "ridge"),
-            ("social", "sci"), ("flow", "flow")]
+            ("compact", "state"), ("social", "sci"), ("flow", "flow")]
     offered = page.eval_on_selector_all(".rules button", "all => all.map(b => b.dataset.rule)")
     assert offered == [rule for rule, field in need if field in fields]
 
