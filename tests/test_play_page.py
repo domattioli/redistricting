@@ -510,3 +510,10 @@ def test_the_sea_link_and_a_cut_town_are_said(play):
     page.fill("#find", "Washington, DC")
     page.press("#find", "Enter")
     assert "no voting House seat" in page.inner_text("#findOut")
+
+
+def test_every_script_is_fetched_by_the_version_of_the_page(play):
+    page = play()
+    scripts = [u.split("/play/")[1] for u in page.urls if u.split("?")[0].endswith(".js")]
+    assert {u.split("?")[0] for u in scripts} == {"engine.js", "view.js", "worker.js"}
+    assert len({u.partition("?")[2] for u in scripts}) == 1 and all("?v=" in u for u in scripts), scripts

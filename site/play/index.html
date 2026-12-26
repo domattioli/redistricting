@@ -201,8 +201,8 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     </details>
   </section>
 </main>
-<script src="engine.js"></script>
-<script src="view.js"></script>
+<script src="engine.js?v=aabd9713dd"></script>
+<script src="view.js?v=aabd9713dd"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1127,7 +1127,8 @@ async function start() {
     else shown = null;
     if (shown && mapKey() === storedKey) show(shown);
     else { running = true; busy(0); jobId++; }
-    worker = new Worker('worker.js');
+    // The worker and its engine.js get the version that is on this page's own scripts.
+    worker = new Worker('worker.js' + new URL(document.querySelector('script[src^="engine.js"]').src).search);
     worker.onmessage = onWorker;
     worker.onerror = e => { running = false; busy(0); $('mapSay').textContent = 'The solver did not start: ' + (e.message || 'worker error'); };
     worker.postMessage({ type: 'load', us: US });

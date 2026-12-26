@@ -93,6 +93,11 @@ districts and none crosses a state line. Best scores from before December 25, 20
 new ones under `play-best2-` and leaves the old ones alone. Links from before that date open with the same settings, but the
 solver draws a different map for them.
 
+## Script versions
+
+Browsers keep a script for hours. The page asks for `engine.js?v=...` so that nobody runs a new page with an old solver. After
+a change to `engine.js`, `view.js` or `worker.js` run `node scripts/stamp_play_files.js`; a test fails until you do.
+
 ## Rules
 
 No party, race or incumbent data in the solver. `votes_*` are read only by `stats`. No map is called fair.

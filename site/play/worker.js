@@ -2,7 +2,7 @@
  * Out: {type:'ready'} | {type:'step', id, labels, progress} | {type:'done', id, labels, stats, stopped} | {type:'error', id, message}.
  * The solver is a generator: it is stepped in short slices so that a stop or a new job gets in between. */
 'use strict';
-importScripts('engine.js');
+importScripts('engine.js' + self.location.search); // the version of the page, see scripts/stamp_play_files.js
 
 var graph = null, job = null;
 
