@@ -10,7 +10,7 @@ or the page says why it cannot.
 1. Build a coarse graph: about 25,000 units. A unit is a connected group of 2020 block groups that share a state, a
    county and a city or town. Constraints are weights on the edges between units, so one solver handles every mix.
 2. Solve in a Web Worker: seed (the chosen algorithm), balance people, keep every piece connected, move border units.
-3. Page: control panel, map on a canvas, score with a goal, comparison with today's map, share link.
+3. Page: control panel, map on a canvas, every rule compared with today's map, share link.
 4. Click a state: same controls, on that state's units (later its block groups).
 5. Tests: every single constraint and a pairwise cover of all mixes; link round trip; page on desktop and phone.
 
@@ -52,7 +52,7 @@ for (const s of run) { s.labels /* Int16Array(n) */; s.progress /* 0..1 */; s.st
 PlayEngine.stats(g, labels, k);
 ```
 
-`opt = { k, algorithm, weights: {state, county, city, water, ridge, social, flow, compact, today}, size, tolerance, seed, stateOnly }`
+`opt = { k, algorithm, weights: {state, county, city, water, ridge, social, flow, compact, today}, size, tolerance, seed, stateOnly, tries }`
 
 - `k`: number of pieces, 2..1000. `seed`: integer; the same `opt` gives the same map.
 - every weight 0..1; 0 = no effect. `state` = 1 means no piece crosses a state line (seats are shared out by
@@ -60,6 +60,8 @@ PlayEngine.stats(g, labels, k);
 - `size`: 0 = equal people, 1 = equal land area, between = blend of the two.
 - `tolerance`: largest allowed difference from the equal share, default 0.02.
 - `stateOnly`: state index, or -1 for the whole country.
+- `tries`: 1..20 maps from different seeds, the one that serves the rules best is kept. Only for one state; default 1.
+- `water`: a border on water costs little and a border off water costs more, so the pull is strong enough to see.
 - `algorithm`: `bisect` (recursive bisection), `power` (power diagram), `short` (short borders), `counties`
   (counties first), `straight` (straight cuts), `mesh` (from a mesh), `anneal` (state solver: join two neighbours and
   cut them again, many times).
@@ -85,13 +87,13 @@ The page used to choose all colors again for every half-made map, so the whole m
 when a neighbour has the better claim. Half-made maps are drawn at most every 0.4 seconds, and not at all with
 `prefers-reduced-motion`. `tests/test_play_view.js` counts the color changes during a run.
 
-## Games and scores
+## What the page shows
 
-Each game but Free play switches on its own rules (`CHALLENGES` in the page). The daily puzzle always starts from seed 0 with
-"Join and re-cut", so everyone sees the same map on a given day. "Equal" is measured inside each state when there are 435
-districts and none crosses a state line. Best scores from before December 25, 2026 came from another solver; the page keeps
-new ones under `play-best2-` and leaves the old ones alone. Links from before that date open with the same settings, but the
-solver draws a different map for them.
+A visitor picks a state (a tap on the map, the list, or a town) and that state is drawn alone, in about a second. Every rule has a
+switch and a bar that compares the map with the real one; the line under the map says what the last change gave and what it cost.
+The rule that was pressed last draws its lines on the map (`lens`), and dotted lines are the borders from before the change (`ghost`).
+There is no score, no game and no daily puzzle: they hid what the rules do. Old links still open; the game in them is ignored.
+"Equal" is measured inside each state when there are 435 districts and none crosses a state line.
 
 ## Script versions
 

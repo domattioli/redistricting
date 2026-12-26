@@ -26,7 +26,7 @@ Then open http://localhost:8000. The tools are the static pages in `site/` ([sit
 
 The landing page shows two: the whole-US playground and Draw your own. The other pages keep their addresses as older demos.
 
-**The whole US playground** ([`site/play/index.html`](site/play/index.html)). Switch rules on and off (state lines, counties, cities, water, ridges, commuting and friendship ties) and watch the map of the country answer. Data: `scripts/build_play_graph.py`; plan: [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
+**The whole US playground** ([`site/play/index.html`](site/play/index.html)). Switch rules on and off (state lines, counties, cities, water, ridges, commuting and friendship ties) and watch the map answer, for the country or one state at a time, next to the real map. Data: `scripts/build_play_graph.py`; plan: [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
 
 **1. One state, many maps** ([`site/state/index.html`](site/state/index.html)). The official map and five computed ones for each of the 44 states with two or more districts: State solver, Short borders, Counties first, Straight cuts and From a mesh. Run an algorithm live, compare the maps, and combine the ones you tick with STAPLE ([docs/STAPLE.md](docs/STAPLE.md)). Data: `scripts/build_state_maps.py`. The study behind the mesh map ([docs/mesh-size/result.md](docs/mesh-size/result.md)) found that a mesh as the start gives no better maps on average.
 

@@ -409,6 +409,7 @@
   function Problem(raw, k, o, rng) {
     var n = raw.n, i, e;
     this.n = n; this.k = k; this.o = o; this.rng = rng;
+    this.raw = raw;
     this.x = raw.x; this.y = raw.y; this.mass = raw.mass; this.area = raw.area;
     this.county = raw.county; this.state = raw.state; this.place = raw.place; this.today = raw.today;
     var c = csr(n, raw.a, raw.b);
@@ -421,7 +422,8 @@
       if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
       if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
       if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
-      if (W.water && raw.wat && !raw.wat[i]) t += 10 * W.water;
+      // Rivers: a border on water costs next to nothing, even where it cuts a county or a city; any other costs more.
+      if (W.water && raw.wat) { if (raw.wat[i]) t *= 1 - 0.9 * W.water; else t += 10 * W.water; }
       if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
       if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
       if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
@@ -454,6 +456,25 @@
     for (i = 0; i < this.n; i++) { pops[lab[i]] += this.mass[i]; cnt[lab[i]]++; }
   };
 
+  // What a finished map costs under the settings: its borders, and each county or city that is cut. Uneven maps come last.
+  Problem.prototype.cost = function () {
+    var sum = 0, u, e, W = this.o.weights, lab = this.lab, mean = this.meanW;
+    for (u = 0; u < this.n; u++) for (e = this.xadj[u]; e < this.xadj[u + 1]; e++) if (this.adj[e] > u && lab[u] !== lab[this.adj[e]]) sum += this.w[e];
+    // Rivers and ridges are shown as a share of the borders, so that share counts here too.
+    var raw = this.raw, all = 0, wet = 0, high = 0;
+    for (e = 0; e < raw.a.length; e++) if (lab[raw.a[e]] !== lab[raw.b[e]]) {
+      all += raw.len[e]; if (raw.wat && raw.wat[e]) wet += raw.len[e]; if (raw.rid && raw.rid[e]) high += raw.len[e];
+    }
+    if (all) sum *= 1 - Math.min(0.9, 2 * (W.water * wet + W.ridge * high) / all);
+    var cut = function (field) {
+      var first = new Map(), many = new Set();
+      for (var i = 0; i < field.length; i++) if (field[i] >= 0) { if (!first.has(field[i])) first.set(field[i], lab[i]); else if (first.get(field[i]) !== lab[i]) many.add(field[i]); }
+      return many.size;
+    };
+    if (W.county && this.county) sum += 8 * mean * W.county * cut(this.county);
+    if (W.city && this.place) sum += 8 * mean * W.city * cut(this.place);
+    return sum + 1e6 * mean * Math.max(0, this.dev() - this.o.tolerance);
+  };
   Problem.prototype.dev = function () {
     var d = 0;
     for (var q = 0; q < this.k; q++) d = Math.max(d, Math.abs(this.pops[q] / this.target - 1));
@@ -1351,6 +1372,7 @@
       weights: {}, size: clamp01(opt.size),
       tolerance: opt.tolerance > 0 ? +opt.tolerance : 0.02,
       seed: Math.round(+opt.seed || 0),
+      tries: Math.max(1, Math.min(20, Math.round(+opt.tries || 1))), // whole-area jobs only: keep the best of so many maps
       stateOnly: opt.stateOnly >= 0 ? Math.round(opt.stateOnly) : -1,
       notes: []
     };
@@ -1538,6 +1560,22 @@
     yield emit(progress, o.notes);
     for (j = 0; j < jobs.length; j++) {
       job = jobs[j];
+      // Several tries of one job: finish each, keep the one that serves the settings best (see cost()).
+      for (var t = 1, best = null; o.tries > 1 && jobs.length === 1 && t <= o.tries; t++) {
+        if (t > 1) {
+          job.p = new Problem(job.raw || extract(g, job.ids, mass), job.k, o, makeRng(job.seed * 31 + t * 7919));
+          var again = job.p.seed();
+          while (!again.next().done) { /* not yet valid */ }
+        }
+        var run = job.p.improve();
+        while (!run.next().done) { /* quiet: only whole tries are shown */ }
+        job.p.tally();
+        var price = job.p.cost();
+        if (!best || price < best.price) { best = { p: job.p, price: price }; write(job); }
+        progress = Math.max(progress, 0.2 + 0.79 * t / o.tries);
+        yield emit(progress, o.notes);
+      }
+      if (best) { job.p = best.p; write(job); continue; }
       var work = job.p.improve();
       var steps = 0;
       while (!work.next().done) {
