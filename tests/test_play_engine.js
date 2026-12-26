@@ -499,6 +499,11 @@ test('what the solver sees: width follows people, land and number; price follows
   const s = us.states.findIndex(x => x[0] === 'OH');
   assert.ok(see({ k: 15, stateOnly: s }).width.every((w, u) => (w > 0) === (us.state[u] === s)));
   assert.ok(now.price.every(p => p === 1), 'no rule, no difference');
+  // Only a metro with no more people than a district holds can be kept whole.
+  const target = us.pop.reduce((t, p) => t + p, 0) / 435, metros = new Map(), kept = new Set(Array.from(now.whole).filter(m => m >= 0));
+  g.metro.forEach((m, u) => { if (m >= 0) metros.set(m, (metros.get(m) || 0) + us.pop[u]); });
+  assert.ok(kept.size > 10 && kept.size < metros.size);
+  metros.forEach((people, m) => assert.strictEqual(kept.has(m), people <= target));
   const mean = (got, pick) => { let t = 0, m = 0; got.price.forEach((p, e) => { if (g.km[e] > 0 && pick(e)) { t += p; m++; } }); return t / m; };
   const line = e => us.county[g.a[e]] !== us.county[g.b[e]] && us.state[g.a[e]] === us.state[g.b[e]], whole2 = e => us.county[g.a[e]] === us.county[g.b[e]];
   const county = see({ weights: { county: 1 } }), river = see({ weights: { water: 1 } }), strict = see({ weights: { state: 1 } });

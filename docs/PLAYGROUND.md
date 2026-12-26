@@ -126,8 +126,21 @@ In the address, `own=city:50:0` is way, number and seed, and `only=1` shows the 
 
 `PlayEngine.sizes(g, opt)` gives, before any district is drawn, `width` (per unit: how wide a round district around it must be to
 hold one share, in km) and `price` (per edge: how many times more a border costs there under the rules). The button "Show what the
-solver sees" paints the first and draws the cheap borders of the second. It follows the number of districts, people or land, the
-state and every rule. With few districts the width is measured at some units and filled in from neighbours for the rest.
+solver sees" opens six layers, one for each thing that shapes a district. It follows the number of districts, people or land, the
+state and every rule.
+
+- **People**: the width.
+- **Rivers and ridges**: the major rivers and the mountain ridges. The data has only a yes or no for each border, so the solver counts
+  every major river the same and the layer draws them the same.
+- **Lines**: state lines, county lines, metros that fit in one district (`whole`), and metros that are too big for one.
+- **Ties**: commuting across county lines, or friendships when only that rule is on.
+- **All rules**: `price`, the borders that all rules together make cheap.
+- **Result**: the finished borders, colored by the first rule that is on and that the border keeps. A tap on a border gives the shares
+  for that pair of districts. The page compares the border with the lines; it does not know which rule decided in the solver.
+
+What belongs to a rule that is off is drawn faint, and the legend says so.
+
+With few districts the width is measured at some units and filled in from neighbours for the rest.
 
 The river rule is shown as the share of the river length that is a border, not as the share of the borders that is on a river: the data
 has only the larger rivers, in Ohio 2% of all possible borders, so the second figure stays near 0 whatever the solver does.

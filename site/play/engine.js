@@ -2358,7 +2358,8 @@
 
   /* What the solver has to work with before it draws, under the same `opt` as solve().
    * width: per unit, how wide (km) a round district around it must be to hold one share; 0 outside the area.
-   * price: per edge, how many times more a border costs there under the rules than without them (1 = no rule touches it). */
+   * price: per edge, how many times more a border costs there under the rules than without them (1 = no rule touches it).
+   * whole: per unit, its metro when that fits in one piece, so that the rule can keep it whole; else -1. */
   function sizes(g, opt) {
     var o = normalize(g, opt), W = o.weights, ids = [], u, e, P = 0, A = 0, n = g.n;
     for (u = 0; u < n; u++) if (o.stateOnly < 0 || g.state[u] === o.stateOnly) { ids.push(u); P += g.pop[u]; A += g.area[u]; }
@@ -2402,7 +2403,7 @@
     // Roundness counts for every border alike, and state lines that no piece may cross are borders already.
     var rules = Object.assign({}, W, { compact: 0, state: apart ? 0 : W.state });
     for (e = 0; e < g.m; e++) price[e] = apart && g.state[g.a[e]] !== g.state[g.b[e]] ? 0 : borderCost(raw, rules, county, e) / raw.base[e];
-    return { width: width, price: price };
+    return { width: width, price: price, whole: raw.place || new Int32Array(n).fill(-1) };
   }
 
   // House seats for each state of g when the House has `total` members.

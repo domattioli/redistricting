@@ -588,19 +588,80 @@ def test_the_view_of_what_the_solver_sees_follows_the_settings(play):
     picture = "document.getElementById('map').toDataURL()"
     page.select_option("#area", "PA")
     settle(page)
+    page.click("[data-layer=cost]")
     page.wait_for_timeout(500)
     before = page.evaluate(picture)
     page.click(".chip[data-rule=water]")
     settle(page)
     page.wait_for_timeout(500)
     assert page.evaluate(picture) != before
+    page.click("[data-layer=people]")
+    assert "How wide" in page.inner_text("#lens")
     page.click("#sizes")
     assert "How wide" not in page.inner_text("#lens")
     for rule in page.evaluate("Object.keys(S.w)"):
         page.click(f".chip[data-rule={rule}]")
         settle(page)
     page.click("#sizes")
+    page.click("[data-layer=cost]")
     assert "No rule makes one border cheaper" in page.inner_text("#lens")
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_every_layer_of_the_solver_view_shows_its_own_thing(play, size):
+    page = play("#k=17&w=state:100,county:100,compact:50&s=0&a=anneal&n=0&in=PA", **size)
+    page.click("#sizes")
+    picture = "document.getElementById('map').toDataURL()"
+    words = {"people": "How wide one district must be", "water": "mountain ridges", "lines": "metros that fit in one district", "ties": "Commuting across county lines", "cost": "borders your rules make cheap", "result": "Which of your rules each border keeps"}
+    seen = set()
+    for layer, text in words.items():
+        page.click(f"[data-layer={layer}]")
+        page.wait_for_timeout(400)
+        assert text in page.inner_text("#lens"), layer
+        assert page.get_attribute(f"[data-layer={layer}]", "aria-pressed") == "true"
+        seen.add(page.evaluate(picture))
+    assert len(seen) == len(words), "no two layers look the same"
+    # A rule that is off says so, and the words change when it is switched on.
+    page.click("[data-layer=water]")
+    assert "Rivers: rule off" in page.inner_text("#lens")
+    page.click(".chip[data-rule=water]")
+    settle(page)
+    assert "Rivers: rule on" in page.inner_text("#lens")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#sizes")
+    assert not page.is_visible("#layers")
+    assert page.problems == []
+
+
+def test_a_tapped_border_says_which_rules_it_keeps(play):
+    page = play("#k=17&w=state:100,county:100,compact:50&s=0&a=anneal&n=0&in=PA")
+    page.click("#sizes")
+    page.click("[data-layer=result]")
+    # The figures of the legend and of the card, counted a second time from the outlines.
+    spot = page.evaluate("""() => {
+      const L = shown.labels, sums = new Map();
+      for (const s of U.segs) if (s[3] >= 0 && L[s[2]] >= 0 && L[s[3]] >= 0 && L[s[2]] !== L[s[3]]) {
+        const key = [Math.min(L[s[2]], L[s[3]]), Math.max(L[s[2]], L[s[3]])].join(), o = sums.get(key) || { all: 0, county: 0, segs: [] };
+        o.all += s[4]; if (US.county[s[2]] !== US.county[s[3]]) o.county += s[4]; o.segs.push(s); sums.set(key, o);
+      }
+      const [key, o] = Array.from(sums).sort((a, b) => b[1].all - a[1].all)[0], s = o.segs.sort((a, b) => b[4] - a[4])[0];
+      const [x, y] = toScreen((U.px[s[0]] + U.px[s[1]]) / 2, (U.py[s[0]] + U.py[s[1]]) / 2);
+      return { key, x, y, county: Math.round(100 * o.county / o.all) };
+    }""")
+    page.locator("#map").click(position={"x": spot["x"], "y": spot["y"]})
+    a, b = (int(i) + 1 for i in spot["key"].split(","))
+    card = page.inner_text("#edge")
+    assert f"Border between districts {a} and {b}" in card
+    assert f"{spot['county']}% county line" in card and "Your rules asked for" in card
+    assert "Those rules are off" in card or "It also lies on" not in card
+    # Without the county rule the same kind of line is no longer a reason.
+    page.click(".chip[data-rule=county]")
+    settle(page)
+    assert not page.is_visible("#edge"), "a new map has other borders"
+    assert "county line" not in page.inner_text("#lens")
+    assert "people had to come out equal" in page.inner_text("#lens")
+    page.click("#sizes")
     assert page.problems == []
 
 
