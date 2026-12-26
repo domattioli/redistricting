@@ -1,7 +1,7 @@
 # Status
 
 ## Works
-- Whole-US playground (`site/play/`): switch rules on and off and the map redraws. It and Draw your own are the two demos on the landing page.
+- Whole-US playground (`site/play/`): pick a state, switch rules on and off, and see what each one gives and costs against the real map. It and Draw your own are the two demos on the landing page.
 - State solver for all 50 states (not DC, which has no voting House seat), 2020 block groups, contiguous plans, runs in about a minute for the whole country.
 - Least-change slider against the official 2026 maps.
 - Borderless 435-district US plan.
