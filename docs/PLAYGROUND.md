@@ -61,7 +61,8 @@ PlayEngine.stats(g, labels, k);
 - `tolerance`: largest allowed difference from the equal share, default 0.02.
 - `stateOnly`: state index, or -1 for the whole country.
 - `tries`: 1..20 maps from different seeds, the one that serves the rules best is kept. Only for one state; default 1.
-- `water`: a border on water costs little and a border off water costs more, so the pull is strong enough to see.
+- `water`: a border on water earns its length back, may bend, and a border off water costs more. The state solver also makes
+  three times as many cuts. Before, rivers were only cheaper: in Pennsylvania 32% of the river length was a border, now about 60%.
 - `algorithm`: `bisect` (recursive bisection), `power` (power diagram), `short` (short borders), `counties`
   (counties first), `straight` (straight cuts), `mesh` (from a mesh), `anneal` (state solver: join two neighbours and
   cut them again, many times).
@@ -103,6 +104,22 @@ least one each. With 1,178 districts some have only about 20 units, and the wors
 
 In the address, `own=city:50:0` is way, number and seed, and `only=1` shows the states without districts.
 
+## What the solver sees
+
+`PlayEngine.sizes(g, opt)` gives, before any district is drawn, `width` (per unit: how wide a round district around it must be to
+hold one share, in km) and `price` (per edge: how many times more a border costs there under the rules). The button "Show what the
+solver sees" paints the first and draws the cheap borders of the second. It follows the number of districts, people or land, the
+state and every rule. With few districts the width is measured at some units and filled in from neighbours for the rest.
+
+The river rule is shown as the share of the river length that is a border, not as the share of the borders that is on a river: the data
+has only the larger rivers, in Ohio 2% of all possible borders, so the second figure stays near 0 whatever the solver does.
+
+## DomI
+
+`domi.js` is the guide in the corner: a tour of five steps, four questions, and one text for every control, shown when a visitor uses
+it while the bubble is open. The texts are written by hand and read the figures on screen. There is no AI model behind it and nothing leaves the
+page. It greets once (`localStorage`, key `domi`). A new control needs a line in `TOPICS`; a test fails for a rule without one.
+
 ## Colors that stay
 
 The page used to choose all colors again for every half-made map, so the whole map flashed while the solver worked.
@@ -121,7 +138,7 @@ There is no score, no game and no daily puzzle: they hid what the rules do. Old 
 ## Script versions
 
 Browsers keep a script for hours. The page asks for `engine.js?v=...` so that nobody runs a new page with an old solver. After
-a change to `engine.js`, `view.js` or `worker.js` run `node scripts/stamp_play_files.js`; a test fails until you do.
+a change to `engine.js`, `view.js`, `worker.js` or `domi.js` run `node scripts/stamp_play_files.js`; a test fails until you do.
 
 ## Rules
 

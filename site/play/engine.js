@@ -406,6 +406,22 @@
   /* ---------------- one problem: a set of units cut into k pieces ---------------- */
 
   // raw = {n, a, b, base, len, wat, rid, sci, x, y, mass, area, county, state, place, today}
+  /* What it costs to put border i between two pieces, never below 0. */
+  function borderCost(raw, W, county, i) {
+    var u = raw.a[i], v = raw.b[i], t = 0, wet = W.water && raw.wat && raw.wat[i] ? W.water : 0;
+    if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
+    if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
+    if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
+    // Rivers: a border on water costs next to nothing, even where it cuts a county or a city; any other costs more.
+    if (wet) t *= 1 - 0.9 * wet; else if (W.water && raw.wat) t += 10 * W.water;
+    if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
+    if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
+    if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
+    if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
+    // Round shapes: a long border costs more, whatever it runs along. A river may bend.
+    return raw.base[i] * (1 + t) + raw.len[i] * (3 * W.compact * (1 - wet) + (W.water && raw.wat && !wet ? 10 * W.water : 0));
+  }
+
   function Problem(raw, k, o, rng) {
     var n = raw.n, i, e;
     this.n = n; this.k = k; this.o = o; this.rng = rng;
@@ -416,25 +432,17 @@
     this.xadj = c.xadj; this.adj = c.adj;
     var W = o.weights, county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county;
     this.countyW = county;
-    var ew = new Float64Array(raw.a.length), sum = 0;
+    var ew = new Float64Array(raw.a.length), pay = new Float64Array(raw.a.length), sum = 0;
     for (i = 0; i < raw.a.length; i++) {
-      var u = raw.a[i], v = raw.b[i], t = 0;
-      if (county && raw.county && raw.county[u] === raw.county[v]) t += 8 * county;
-      if (W.state && raw.state && raw.state[u] === raw.state[v]) t += 10 * W.state;
-      if (W.city && raw.place && raw.place[u] >= 0 && raw.place[u] === raw.place[v]) t += 10 * W.city;
-      // Rivers: a border on water costs next to nothing, even where it cuts a county or a city; any other costs more.
-      if (W.water && raw.wat) { if (raw.wat[i]) t *= 1 - 0.9 * W.water; else t += 10 * W.water; }
-      if (W.ridge && raw.rid && !raw.rid[i]) t += 10 * W.ridge;
-      if (W.social && raw.sci) t += 12 * W.social * raw.sci[i];
-      if (W.flow && raw.flow) t += 12 * W.flow * raw.flow[i];
-      if (W.today && raw.today && raw.today[u] === raw.today[v]) t += 8 * W.today;
-      // Round shapes: a long border costs more, whatever it runs along.
-      ew[i] = raw.base[i] * (1 + t) + 3 * W.compact * raw.len[i];
+      ew[i] = borderCost(raw, W, county, i);
+      // A stretch of border on a river earns its length back, so the solver looks for rivers and not only away from dry land.
+      pay[i] = ew[i] - (W.water && raw.wat && raw.wat[i] ? 30 * W.water * raw.len[i] : 0);
       sum += ew[i];
     }
     this.meanW = raw.a.length ? sum / raw.a.length : 1;
     this.w = new Float64Array(c.adj.length);
-    for (e = 0; e < c.adj.length; e++) this.w[e] = ew[c.eid[e]];
+    this.pay = new Float64Array(c.adj.length);
+    for (e = 0; e < c.adj.length; e++) { this.w[e] = ew[c.eid[e]]; this.pay[e] = pay[c.eid[e]]; }
     var total = 0, maxMass = 0;
     for (i = 0; i < n; i++) { total += raw.mass[i]; if (raw.mass[i] > maxMass) maxMass = raw.mass[i]; }
     this.total = total; this.target = total / k; this.meanMass = total / n || 1; this.maxMass = maxMass;
@@ -459,13 +467,13 @@
   // What a finished map costs under the settings: its borders, and each county or city that is cut. Uneven maps come last.
   Problem.prototype.cost = function () {
     var sum = 0, u, e, W = this.o.weights, lab = this.lab, mean = this.meanW;
-    for (u = 0; u < this.n; u++) for (e = this.xadj[u]; e < this.xadj[u + 1]; e++) if (this.adj[e] > u && lab[u] !== lab[this.adj[e]]) sum += this.w[e];
-    // Rivers and ridges are shown as a share of the borders, so that share counts here too.
-    var raw = this.raw, all = 0, wet = 0, high = 0;
+    for (u = 0; u < this.n; u++) for (e = this.xadj[u]; e < this.xadj[u + 1]; e++) if (this.adj[e] > u && lab[u] !== lab[this.adj[e]]) sum += this.pay[e];
+    // Ridges are shown as a share of the borders, so that share counts here too.
+    var raw = this.raw, all = 0, high = 0;
     for (e = 0; e < raw.a.length; e++) if (lab[raw.a[e]] !== lab[raw.b[e]]) {
-      all += raw.len[e]; if (raw.wat && raw.wat[e]) wet += raw.len[e]; if (raw.rid && raw.rid[e]) high += raw.len[e];
+      all += raw.len[e]; if (raw.rid && raw.rid[e]) high += raw.len[e];
     }
-    if (all) sum *= 1 - Math.min(0.9, 2 * (W.water * wet + W.ridge * high) / all);
+    if (all) sum *= 1 - Math.min(0.9, 2 * W.ridge * high / all);
     var cut = function (field) {
       var first = new Map(), many = new Set();
       for (var i = 0; i < field.length; i++) if (field[i] >= 0) { if (!first.has(field[i])) first.set(field[i], lab[i]); else if (first.get(field[i]) !== lab[i]) many.add(field[i]); }
@@ -609,7 +617,7 @@
 
   // Gain of moving u from its piece to piece B: less weighted border, fewer split groups, nearer today's map.
   Problem.prototype.gain = function (u, B) {
-    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, A = lab[u], g = 0, i;
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.pay, A = lab[u], g = 0, i;
     for (var e = xadj[u]; e < xadj[u + 1]; e++) {
       var l = lab[adj[e]];
       if (l === B) g += w[e]; else if (l === A) g -= w[e];
@@ -729,7 +737,7 @@
   // Join the two pieces on the edge (s, t) and cut them again along a random spanning tree.
   // mode 'balance' takes the most even cut; mode 'cost' takes a cut within tolerance with less border.
   Problem.prototype.recom = function (s, t, mode, temperature) {
-    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, mass = this.mass, rng = this.rng;
+    var lab = this.lab, xadj = this.xadj, adj = this.adj, w = this.w, pay = this.pay, mass = this.mass, rng = this.rng;
     var A = lab[s], B = lab[t], side = this.side, stamp = this.stamp, mark = ++this.tick * 2, i, e;
     var order = [], parent = [], heap = new Heap(), up = [];
     heap.push(0, [s, -1]);
@@ -764,7 +772,7 @@
         var u = order[j];
         for (var e = xadj[u]; e < xadj[u + 1]; e++) {
           var v = adj[e];
-          if (stamp[v] === mark && inSub[side[v]] !== inSub[j]) sum += w[e];
+          if (stamp[v] === mark && inSub[side[v]] !== inSub[j]) sum += pay[e];
         }
       }
       return sum / 2;
@@ -792,7 +800,7 @@
       var before = 0;
       for (i = 0; i < N; i++) {
         u = order[i];
-        for (e = xadj[u]; e < xadj[u + 1]; e++) if (stamp[adj[e]] === mark && lab[adj[e]] !== lab[u]) before += w[e];
+        for (e = xadj[u]; e < xadj[u + 1]; e++) if (stamp[adj[e]] === mark && lab[adj[e]] !== lab[u]) before += pay[e];
       }
       before /= 2;
       var low = Infinity;
@@ -1343,9 +1351,11 @@
     var steps = 0, per = alg === 'anneal' ? 60 : alg === 'short' ? 1.5 : 0;
     var extra = Math.max(W.state, W.county, W.city, W.water, W.ridge, W.social, W.flow, W.compact, W.today * 0.3, this.countyW);
     per += 5 * extra;
+    // Rivers bend, so it takes more tries to find a border that stays on one.
+    if (alg === 'anneal' && W.water) per *= 3;
     if (per > 0) {
       var size = 2 * this.n / k;
-      steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? 2e7 : 2e6) / size));
+      steps = Math.min(Math.round(per * k), Math.ceil((alg === 'anneal' ? (W.water ? 6e7 : 2e7) : 2e6) / size));
       steps = Math.max(steps, alg === 'anneal' ? 200 : 30);
       yield* this.recut(steps, alg === 'anneal' ? 6 * this.meanW : 0);
     }
@@ -1800,12 +1810,60 @@
     };
   }
 
+  /* What the solver has to work with before it draws, under the same `opt` as solve().
+   * width: per unit, how wide (km) a round district around it must be to hold one share; 0 outside the area.
+   * price: per edge, how many times more a border costs there under the rules than without them (1 = no rule touches it). */
+  function sizes(g, opt) {
+    var o = normalize(g, opt), W = o.weights, ids = [], u, e, P = 0, A = 0, n = g.n;
+    for (u = 0; u < n; u++) if (o.stateOnly < 0 || g.state[u] === o.stateOnly) { ids.push(u); P += g.pop[u]; A += g.area[u]; }
+    var mass = new Float64Array(n), width = new Float32Array(n), apart = o.stateOnly < 0 && W.state >= 1 && o.k >= g.byState.filter(Boolean).length;
+    ids.forEach(function (i) { mass[i] = (1 - o.size) * g.pop[i] + o.size * g.area[i] * (P / (A || 1)); });
+    var share = null, whole = new Float64Array(g.byState.length);
+    ids.forEach(function (i) { whole[g.state[i]] += mass[i]; });
+    if (apart) { var seats = apportion(Array.from(whole), g.byState.map(function (l) { return l ? l.length : 0; }), o.k); share = seats.map(function (s, i) { return whole[i] / s; }); }
+    var stamp = new Int32Array(n), queue = new Int32Array(n), step = Math.max(1, Math.round(ids.length / Math.max(400, 40 * o.k)));
+    var grow = function (from, goal) {
+      var head = 0, tail = 1, m = 0, land = 0;
+      queue[0] = from; stamp[from] = from + 1;
+      while (head < tail && m < goal) {
+        var i = queue[head++], part = mass[i] > goal - m ? (goal - m) / mass[i] : 1;
+        m += mass[i]; land += g.area[i] * part;
+        for (var e = g.xadj[i]; e < g.xadj[i + 1]; e++) {
+          var j = g.adj[e];
+          if (stamp[j] === from + 1 || (o.stateOnly >= 0 || apart) && g.state[j] !== g.state[i]) continue;
+          stamp[j] = from + 1; queue[tail++] = j;
+        }
+      }
+      return 2 * Math.sqrt(land / Math.PI);
+    };
+    ids.forEach(function (i, at) { if (at % step === 0) width[i] = grow(i, apart ? share[g.state[i]] : P / o.k); });
+    // With few districts not every unit is measured: the rest take the mean of the neighbours that have a figure.
+    for (var open = step > 1 ? ids.filter(function (i) { return !width[i]; }) : []; open.length;) {
+      var found = [];
+      open.forEach(function (i) {
+        var sum = 0, many = 0;
+        for (e = g.xadj[i]; e < g.xadj[i + 1]; e++) if (width[g.adj[e]] > 0) { sum += width[g.adj[e]]; many++; }
+        if (many) found.push([i, sum / many]);
+      });
+      if (!found.length) break;
+      found.forEach(function (f) { width[f[0]] = f[1]; });
+      open = open.filter(function (i) { return !width[i]; });
+    }
+    var all = [];
+    for (u = 0; u < n; u++) all.push(u);
+    var raw = extract(g, all, mass), county = o.algorithm === 'counties' ? 0.4 + 0.6 * W.county : W.county, price = new Float32Array(g.m);
+    // Roundness counts for every border alike, and state lines that no piece may cross are borders already.
+    var rules = Object.assign({}, W, { compact: 0, state: apart ? 0 : W.state });
+    for (e = 0; e < g.m; e++) price[e] = apart && g.state[g.a[e]] !== g.state[g.b[e]] ? 0 : borderCost(raw, rules, county, e) / raw.base[e];
+    return { width: width, price: price };
+  }
+
   // House seats for each state of g when the House has `total` members.
   function seatsOf(g, total) {
     return apportion(g.byState.map(function (l) { return l ? l.reduce(function (t, u) { return t + g.pop[u]; }, 0) : 0; }), g.byState.map(function (l) { return l ? l.length : 0; }), total);
   }
 
-  var api = { load: load, outlines: outlines, solve: solve, makeStates: makeStates, seatsOf: seatsOf, ways: WAYS.slice(), stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  var api = { load: load, outlines: outlines, solve: solve, makeStates: makeStates, seatsOf: seatsOf, sizes: sizes, ways: WAYS.slice(), stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
   root.PlayEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);

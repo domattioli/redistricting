@@ -540,3 +540,90 @@ def test_the_three_sizes_of_the_house(play):
     settle(page)
     assert checked(page, 573)["states_crossed"] > 0
     assert page.problems == []
+
+
+def test_the_view_of_what_the_solver_sees_follows_the_settings(play):
+    page = play()
+    assert page.inner_text("#sizes") == "Show what the solver sees"
+    page.click("#sizes")
+    assert "How wide one district must be" in page.inner_text("#lens")
+    assert page.get_attribute("#sizes", "aria-pressed") == "true"
+    middle = "(a => a[Math.floor(a.length / 2)])(Array.from(sizesNow().width).filter(w => w > 0).sort((a, b) => a - b))"
+    wide = page.evaluate(middle)
+    page.click("[data-house='1178']")
+    settle(page)
+    assert page.evaluate(middle) < 0.8 * wide
+    assert "How wide" in page.inner_text("#lens")
+    picture = "document.getElementById('map').toDataURL()"
+    page.select_option("#area", "PA")
+    settle(page)
+    page.wait_for_timeout(500)
+    before = page.evaluate(picture)
+    page.click(".chip[data-rule=water]")
+    settle(page)
+    page.wait_for_timeout(500)
+    assert page.evaluate(picture) != before
+    page.click("#sizes")
+    assert "How wide" not in page.inner_text("#lens")
+    for rule in page.evaluate("Object.keys(S.w)"):
+        page.click(f".chip[data-rule={rule}]")
+        settle(page)
+    page.click("#sizes")
+    assert "No rule makes one border cheaper" in page.inner_text("#lens")
+    assert page.problems == []
+
+
+def test_the_river_figure_is_a_share_of_the_river_length(play):
+    page = play("#k=17&w=county:100,compact:50&s=0&a=anneal&n=0&in=IL")
+    page.click(".chip[data-rule=water]")
+    settle(page)
+    text = page.inner_text(".chip[data-rule=water] .figure")
+    assert "of river length is a border (was" in text
+    now, was = page.evaluate("[shares(shown.labels).water, shares(ghost).water]")
+    assert now > 0.45 and now > 1.5 * was
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_domi_greets_shows_around_and_explains_what_is_used(play, size):
+    page = play(**size)
+    assert "New here?" in page.inner_text("#domiSay")
+    page.click("#domiSay >> text=Show me around")
+    steps = page.evaluate("DomI.tour")
+    for i, where in enumerate(steps):
+        assert f"{i + 1} of {len(steps)}" in page.inner_text("#domiSay")
+        assert page.locator(where).evaluate("e => e.classList.contains('domi-here')")
+        page.wait_for_timeout(700)
+        spot, bubble = page.locator(where).bounding_box(), page.locator("#domiSay").bounding_box()
+        assert spot["y"] < bubble["y"] or spot["x"] + spot["width"] <= bubble["x"], where
+        page.click("#domiSay button >> nth=0")
+    assert not page.is_visible("#domiSay") and page.locator(".domi-here").count() == 0
+    # Closed, it stays closed, also on the next visit.
+    page.click(".chip[data-rule=ridge]")
+    settle(page)
+    assert not page.is_visible("#domiSay")
+    page.reload()
+    page.wait_for_function("window.__ready && " + DONE)
+    assert not page.is_visible("#domiSay")
+    # Open, it speaks about the control that was used, with the figure of the finished map.
+    page.click("#domiFace")
+    page.click("#domiSay >> text=Is this map fair?")
+    assert "cannot tell" in page.inner_text("#domiSay")
+    page.locator(".chip[data-rule=water]").evaluate("e => e.click()")
+    settle(page)
+    page.wait_for_timeout(300)
+    said = page.inner_text("#domiSay")
+    figure = page.inner_text(".chip[data-rule=water] .figure strong")
+    assert "Follow rivers" in said and figure in said
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#domiSay")
+    assert page.problems == []
+
+
+def test_domi_knows_every_control(play):
+    page = play()
+    missing = page.evaluate("""() => Array.from(document.querySelectorAll('main button, main select, main input, main summary'))
+        .filter(e => !e.closest('.zoom, #pick, #sources, #more > summary') && !['back', 'reset', 'seeMap'].includes(e.id))
+        .filter(e => e.closest('.chip') ? !DomI.rules.includes(e.closest('.chip').dataset.rule) : !DomI.topics.some(t => e.closest(t)))
+        .map(e => e.id || e.textContent)""")
+    assert missing == []
+    assert page.evaluate("DomI.topics.concat(DomI.tour).filter(t => !document.querySelector(t))") == []

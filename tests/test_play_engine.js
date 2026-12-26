@@ -433,3 +433,36 @@ test('districts inside own states: none crosses a line, seats follow the people,
 test('the seat formula gives today\'s states the seats they have', () => {
   assert.deepStrictEqual(E.seatsOf(whole.g, 435), whole.us.states.map(s => s[2]));
 });
+
+const riverUsed = (g, labels) => { let all = 0, on = 0; for (let i = 0; i < g.m; i++) { const a = labels[g.a[i]], b = labels[g.b[i]]; if (!g.water[i] || a < 0 || b < 0) continue; all += g.km[i]; if (a !== b) on += g.km[i]; } return on / all; };
+test('rivers: with the rule on, a good part of the river length becomes a border', () => {
+  const { g, us } = whole;
+  for (const [abbr, least] of [['PA', .45], ['IL', .5], ['WA', .6], ['MO', .5], ['TX', .45], ['NY', .4]]) {
+    const stateOnly = us.states.findIndex(s => s[0] === abbr), k = us.states[stateOnly][2];
+    const draw = weights => solve(g, { k, algorithm: 'anneal', weights, size: 0, tolerance: .02, seed: 0, stateOnly, tries: 5 });
+    const off = riverUsed(g, draw({ county: 1, compact: .5 }).labels), map = draw({ county: 1, compact: .5, water: 1 }), on = riverUsed(g, map.labels);
+    checkPieces(g, map.labels, k, stateOnly);
+    assert.ok(map.stats.max_dev <= .0201, abbr + ' ' + map.stats.max_dev);
+    assert.ok(on >= least && on > 1.3 * off, abbr + ' ' + off + ' to ' + on);
+  }
+});
+
+test('what the solver sees: width follows people, land and number; price follows the rules', () => {
+  const { g, us } = whole, see = o => E.sizes(g, { k: 435, size: 0, algorithm: 'anneal', stateOnly: -1, weights: {}, ...o });
+  const at = name => { const p = us.places.indexOf(name); let best = -1; us.place.forEach((q, u) => { if (q === p && (best < 0 || us.pop[u] > us.pop[best])) best = u; }); return best; };
+  const city = at('New York'), plain = at('Billings'), few = see({ k: 50 }), now = see({}), land = see({ size: 1 });
+  assert.ok(now.width[city] < 25 && now.width[plain] > 300, now.width[city] + ' ' + now.width[plain]);
+  assert.ok(few.width[city] > now.width[city]);
+  assert.ok(Math.abs(land.width[city] / land.width[plain] - 1) < .1, 'equal land: the same width everywhere');
+  assert.ok(see({ k: 2 }).width.every(w => w > 0));
+  // Inside one state nothing outside it is measured.
+  const s = us.states.findIndex(x => x[0] === 'OH');
+  assert.ok(see({ k: 15, stateOnly: s }).width.every((w, u) => (w > 0) === (us.state[u] === s)));
+  assert.ok(now.price.every(p => p === 1), 'no rule, no difference');
+  const mean = (got, pick) => { let t = 0, m = 0; got.price.forEach((p, e) => { if (g.km[e] > 0 && pick(e)) { t += p; m++; } }); return t / m; };
+  const line = e => us.county[g.a[e]] !== us.county[g.b[e]] && us.state[g.a[e]] === us.state[g.b[e]], whole2 = e => us.county[g.a[e]] === us.county[g.b[e]];
+  const county = see({ weights: { county: 1 } }), river = see({ weights: { water: 1 } }), strict = see({ weights: { state: 1 } });
+  assert.ok(mean(county, line) < mean(county, whole2) / 5);
+  assert.ok(mean(river, e => g.water[e]) < mean(river, e => !g.water[e]) / 5);
+  assert.ok(mean(strict, e => us.state[g.a[e]] !== us.state[g.b[e]]) === 0);
+});

@@ -96,6 +96,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
 .scroll { max-height:300px; overflow:auto; }
 .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--ink-2); margin:6px 2px; align-items:center; }
 .legend i { display:inline-block; width:22px; vertical-align:middle; border-top:2px solid var(--ink); margin-right:5px; }
+.legend i.area { height:12px; border:0; }
 .legend i.st { border-top:2px dashed var(--ink-2); }
 @media (max-width:900px) {
   /* On a phone the map stays at the top while the rules scroll under it, so every press shows what it does. */
@@ -106,6 +107,14 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
   .stage { height:min(calc(66vw + 44px), 42vh); min-height:220px; }
   header { padding:0 8px; gap:0 6px; } header h1 { font-size:15px; text-align:center; } header .site-back { font-size:13px; margin:0; } #theme { padding-left:8px; padding-right:8px; }
 }
+/* DomI, the guide */
+#domi { position:fixed; right:12px; bottom:12px; z-index:6; display:flex; align-items:flex-end; gap:8px; pointer-events:none; }
+#domi > * { pointer-events:auto; }
+#domiFace { width:60px; height:60px; padding:0; border-radius:50%; overflow:hidden; background:var(--card, var(--bg)); box-shadow:0 2px 10px rgba(0,0,0,.35); flex:none; } #domiFace svg { width:100%; height:100%; display:block; }
+#domiSay { width:min(330px, calc(100vw - 92px)); max-height:46vh; overflow:auto; background:var(--bg); color:var(--ink); border:2px solid var(--ink); border-radius:14px; padding:10px 12px; box-shadow:0 4px 18px rgba(0,0,0,.3); font-size:15px; }
+#domiSay[hidden] { display:none; } #domiSay h2 { font-size:16px; margin:0 0 4px; } #domiSay p { margin:0 0 8px; } #domiSay .row button { font-size:14px; }
+.domi-here { outline:3px solid var(--accent); outline-offset:3px; border-radius:8px; }
+@media (prefers-reduced-motion: no-preference) { .dav-eye { transform-box:fill-box; transform-origin:center; animation:domi-blink 4.5s infinite; } @keyframes domi-blink { 0%, 94%, 100% { transform:scaleY(1); } 97% { transform:scaleY(.1); } } }
 </style>
 <link rel="stylesheet" href="../skin.css">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -158,6 +167,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
       <div class="ends" id="ends" aria-hidden="true"><span>worse</span><span>real map</span><span>better</span></div>
       <div class="rules" id="chips" role="group" aria-labelledby="wholeH"></div>
       <p class="soft" id="even"></p>
+      <button type="button" id="sizes" class="wide" aria-pressed="false" disabled>Show what the solver sees</button>
     </div>
     <div class="card" id="whose">
       <h2 id="whoseH">Whose states?</h2>
@@ -194,7 +204,7 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     <button id="seeMap" class="main" type="button" hidden>See the new map</button>
   </section>
 
-  <section id="below" aria-label="Explanations">
+  <section id="below" aria-label="Explanations" style="padding-bottom:70px">
     <p><b>There is no best map.</b> Each rule you keep makes another one harder to keep.</p>
     <details class="card" id="versus"><summary>All the figures</summary>
       <table><thead><tr><th scope="col">Measure</th><th scope="col">This map</th><th scope="col">Real map</th></tr></thead><tbody id="vsBody"></tbody></table>
@@ -219,8 +229,8 @@ th, td { padding:3px 5px; border-top:1px solid var(--rule); text-align:right; fo
     </details>
   </section>
 </main>
-<script src="engine.js?v=3813dd48c6"></script>
-<script src="view.js?v=3813dd48c6"></script>
+<script src="engine.js?v=e924e9d55d"></script>
+<script src="view.js?v=e924e9d55d"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -374,11 +384,11 @@ function fillStates() {
   $('area').replaceChildren(new Option(S.own ? 'All my states' : 'All 50 states', ''), ...US.states.map(s => new Option(s[1], s[0])), ...(S.own ? [] : [new Option('Make my own states…', 'own')]));
 }
 const meanOf = a => a.reduce((t, v) => t + v, 0) / a.length;
-/* Share of the borders between districts that run along water, and along a ridge. */
+/* Share of the length of rivers and lakes that districts use as a border, and share of the borders that run along a ridge. */
 function shares(labels) {
-  let all = 0, wet = 0, high = 0;
-  for (const s of U.segs) { if (s[3] < 0) continue; const a = labels[s[2]], b = labels[s[3]]; if (a === b || a < 0 || b < 0) continue; all += s[4]; if (s[6]) wet += s[4]; if (s[7]) high += s[4]; }
-  return { water: all ? wet / all : 0, ridge: all ? high / all : 0 };
+  let all = 0, wet = 0, high = 0, river = 0;
+  for (const s of U.segs) { if (s[3] < 0) continue; const a = labels[s[2]], b = labels[s[3]]; if (a < 0 || b < 0) continue; if (s[6]) river += s[4]; if (a === b) continue; all += s[4]; if (s[6]) wet += s[4]; if (s[7]) high += s[4]; }
+  return { water: river ? wet / river : 0, ridge: all ? high / all : 0 };
 }
 const smoothOf = (labels, k) => Math.round(100 * meanOf(PlayView.outline(U.segs, labels, U.size, k).smooth));
 
@@ -479,6 +489,27 @@ function lensOf(P, key) {
   }
   return o;
 }
+/* The map before any district is drawn: how wide a district must be at each place, and the borders the rules make cheap. */
+const WIDE = [[15, '#08306b', 'under 15 km'], [40, '#2b6cb0', '15 to 40'], [100, '#6aaed6', '40 to 100'], [250, '#b3d4ea', '100 to 250'], [Infinity, '#e9f2f9', 'over 250 km wide']];
+const CHEAP = '#d9480f';
+let sized = null;
+function sizesNow() {
+  const key = [S.k, S.algo, WKEYS.map(n => S.w[n] || 0).join(), S.size, S.area, ownNow].join('|');
+  if (sized && sized.key === key) return sized;
+  const got = PlayEngine.sizes(graph(), opt()), g = graph(), at = new Map(), pair = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
+  const areas = WIDE.map(() => new Path2D()), cheap = new Path2D(), less = new Path2D();
+  let sum = 0, many = 0, lined = false, second = false;
+  for (let e = 0; e < g.m; e++) if (inside(g.a[e]) && inside(g.b[e])) { at.set(pair(g.a[e], g.b[e]), got.price[e]); sum += got.price[e]; many++; }
+  for (let u = 0; u < U.n; u++) if (got.width[u] > 0) areas[WIDE.findIndex(w => got.width[u] < w[0])].addPath(U.paths[u]);
+  // Two strengths: a border at a third of the mean price or less, and one that is still clearly below the mean.
+  for (const s of U.segs) {
+    const price = s[3] >= 0 ? at.get(pair(s[2], s[3])) : undefined, path = price < sum / many / 3 ? cheap : price < .85 * sum / many ? less : null;
+    if (!path) continue;
+    if (path === cheap) lined = true; else second = true;
+    path.moveTo(U.px[s[0]], U.py[s[0]]); path.lineTo(U.px[s[1]], U.py[s[1]]);
+  }
+  return sized = { key, areas, cheap, less, lined, second, width: got.width };
+}
 const BLUE = '#1b8cff', BROWN = '#9a5a1e', CUT = '#e4572e';
 const LENS = {
   county: [[CUT, 'area', 'counties this map cuts'], ['#444', '', 'county lines']],
@@ -489,6 +520,13 @@ const LENS = {
 };
 function legend() {
   const parts = [];
+  $('sizes').setAttribute('aria-pressed', lens === 'sizes'); $('sizes').textContent = lens === 'sizes' ? 'Back to the districts' : 'Show what the solver sees';
+  if (US && lens === 'sizes') {
+    const now = sizesNow(), mark = (color, cls, text) => { const e = el('span', ''), i = el('i', '', cls); if (cls) i.style.background = color; else i.style.borderColor = color; e.append(i, text); return e; };
+    $('lens').replaceChildren(el('span', 'How wide one district must be here to hold its share:'), ...WIDE.map(w => mark(w[1], 'area', w[2])),
+      ...(now.lined || now.second ? [mark(CHEAP, '', 'borders your rules make cheap' + (now.lined && now.second ? ': thick is cheapest' : ''))] : [el('span', 'No rule makes one border cheaper than another.')]));
+    return;
+  }
   if (US && LENS[lens]) for (const [color, cls, text] of LENS[lens]) { const e = el('span', ''), i = el('i', '', cls); if (cls) i.style.background = color; else i.style.borderColor = color; e.append(i, text); parts.push(e); }
   if (ghost && !holding) { const e = el('span', ''), i = el('i', ''); i.style.borderTop = '2px dotted currentColor'; e.append(i, 'the border before your change'); parts.push(e); }
   if (US && LENS[lens]) { const b = el('button', 'Hide'); b.type = 'button'; b.onclick = () => { lens = ''; legend(); draw(); }; parts.push(b); }
@@ -526,6 +564,15 @@ function paintMap() {
   if (!labels) {
     ctx.strokeStyle = ink; ctx.lineWidth = .8 / s;
     for (const p of U.states) ctx.stroke(p);
+    return;
+  }
+  if (US && lens === 'sizes' && !holding) {
+    const now = sizesNow();
+    ctx.fillStyle = soft; ctx.fill(paintFor(labels, shown.k).rest, 'evenodd');
+    now.areas.forEach((path, i) => { ctx.fillStyle = WIDE[i][1]; ctx.fill(path, 'evenodd'); });
+    ctx.strokeStyle = CHEAP; ctx.globalAlpha = .55; ctx.lineWidth = (S.area ? .8 : .3) / s; ctx.stroke(now.less);
+    ctx.globalAlpha = 1; ctx.lineWidth = (S.area ? 2.4 : .7) / s; ctx.stroke(now.cheap);
+    ctx.strokeStyle = '#101418'; ctx.lineWidth = 1 / s; for (const p of U.states) ctx.stroke(p);
     return;
   }
   const k = holding ? seatsHere() : shown.k, P = paintFor(labels, k);
@@ -669,7 +716,7 @@ const MEASURES = {
   state: { low: true, text: v => num(v) + (v === 1 ? ' district crosses' : ' districts cross') + ' a line', short: v => num(v), name: 'state lines crossed' },
   county: { low: true, text: v => num(v) + ' cut', short: v => num(v), name: 'counties cut' },
   city: { low: true, text: v => num(v) + ' cut', short: v => num(v), name: 'cities cut' },
-  water: { text: v => Math.round(v) + '% of borders on water', short: v => Math.round(v) + '%', name: 'borders on water' },
+  water: { text: v => Math.round(v) + '% of river length is a border', short: v => Math.round(v) + '%', name: 'river length used as border' },
   ridge: { text: v => Math.round(v) + '% of borders on a ridge', short: v => Math.round(v) + '%', name: 'borders on a ridge' },
   compact: { text: v => 'smoothness ' + Math.round(v) + ' of 100', short: v => String(Math.round(v)), name: 'smoothness' },
 };
@@ -1175,6 +1222,7 @@ function wire() {
   };
   $('undo').onclick = () => history.back();
   $('hold').onclick = () => hold(!holding);
+  $('sizes').onclick = () => { hold(false); lens = lens === 'sizes' ? '' : 'sizes'; fadeFrom(); legend(); draw(); };
   $('back').onclick = () => enterState(-1);
   // The texts above the controls change length while a map is drawn. The control in use stays where it is until the next touch or key.
   for (const type of ['click', 'input']) $('panel').addEventListener(type, e => {
@@ -1210,7 +1258,7 @@ function chips() {
     const b = el('button', '', 'chip'), bar = el('span', '', 'meter');
     b.type = 'button'; b.dataset.rule = key; b.append(el('b', label), el('i', ''));
     if (MEASURES[key]) { bar.append(el('u', '')); bar.hidden = true; b.append(bar, el('span', '', 'figure')); }
-    b.onclick = () => { const on = !S.w[key]; if (LENS[key]) lens = key; change(() => { if (on) S.w[key] = key === 'compact' ? .5 : 1; else delete S.w[key]; }, label.replace(/ \(.*/, '') + (on ? ' on' : ' off')); };
+    b.onclick = () => { const on = !S.w[key]; if (LENS[key] && lens !== 'sizes') lens = key; change(() => { if (on) S.w[key] = key === 'compact' ? .5 : 1; else delete S.w[key]; }, label.replace(/ \(.*/, '') + (on ? ' on' : ' off')); };
     return b;
   };
   const ties = ['social', 'flow'];
@@ -1249,7 +1297,7 @@ async function start() {
     fillStates();
     if (!S.own && stateIndex() < 0) S.area = '';
     chips(); controls(); todayView(); home();
-    for (const id of ['find', 'area', 'share', 'save', 'reset']) $(id).disabled = false;
+    for (const id of ['find', 'area', 'share', 'save', 'reset', 'sizes']) $(id).disabled = false;
     // The visitor may have changed a setting while the data came: the stored map answers only its own settings.
     if (stored && pre.m === US.m) cache.set(storedKey, { labels: shown.labels, k: shown.k, stats: shown.stats });
     else shown = null;
@@ -1269,5 +1317,6 @@ async function start() {
 }
 start();
 </script>
+<script src="domi.js?v=e924e9d55d"></script>
 </body>
 </html>
