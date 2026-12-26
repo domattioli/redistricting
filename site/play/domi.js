@@ -21,7 +21,7 @@
   const TOPICS = [
     ['#go', 'Another map', () => 'Same rules, other starting point. There are countless maps that keep the same rules about equally well.'],
     ['#hold', 'The real map', () => 'This lays today’s districts over yours, so you can compare. Press it again to go back.'],
-    ['#sizes', 'What the solver sees', () => 'Every district needs the same number of people. In dark places a small area is enough; in light places a district must be very wide. The orange lines are the borders that your rules make cheap. Switch a rule and watch the lines change.'],
+    ['#sizes', 'What the solver sees', () => 'One layer for each thing that shapes a district: people, rivers and ridges, lines, ties, and all your rules together. Faint lines belong to a rule that is off. The last layer shows the borders that came out: tap one and it says which of your rules it keeps.'],
     ['[data-states=today]', 'Today’s states', () => 'Districts stay inside the 50 states, as the law asks.'],
     ['[data-states=none]', 'No states', () => 'State lines do not count at all. All districts in the country then hold almost the same number of people.'],
     ['[data-states=own], #ownBox', 'States of your own', () => 'First the country is cut into new states, then each new state is cut into districts. New states can grow around the biggest cities, around the capitals, or out of counties whose people know and work with each other.'],
