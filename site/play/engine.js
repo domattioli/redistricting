@@ -1378,8 +1378,8 @@
     };
     WEIGHTS.forEach(function (name) { o.weights[name] = clamp01(opt.weights && opt.weights[name]); });
     if (opt.algorithm && o.algorithm !== opt.algorithm) o.notes.push('There is no algorithm called "' + opt.algorithm + '", so recursive bisection was used.');
-    var k = Math.max(2, Math.min(1000, o.k));
-    if (k !== o.k) o.notes.push('The number of pieces must be from 2 to 1000, so ' + k + ' was used.');
+    var k = Math.max(2, Math.min(1200, o.k));
+    if (k !== o.k) o.notes.push('The number of pieces must be from 2 to 1200, so ' + k + ' was used.');
     o.k = k;
     if (o.stateOnly >= 0 && !g.byState[o.stateOnly]) {
       o.notes.push('That state has no units, so the whole country was used.');
@@ -1624,7 +1624,188 @@
     yield final;
   }
 
-  var api = { load: load, outlines: outlines, solve: solve, stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
+  /* ---------------- states of your own ---------------- */
+
+  var CAPITALS = 'Montgomery,Juneau,Phoenix,Little Rock,Sacramento,Denver,Hartford,Dover,Tallahassee,Atlanta,Honolulu,Boise,Springfield,Indianapolis,Des Moines,Topeka,Frankfort,Baton Rouge,Augusta,Annapolis,Boston,Lansing,St. Paul,Jackson,Jefferson City,Helena,Lincoln,Carson City,Concord,Trenton,Santa Fe,Albany,Raleigh,Bismarck,Columbus,Oklahoma City,Salem,Harrisburg,Providence,Columbia,Pierre,Nashville,Austin,Salt Lake City,Montpelier,Richmond,Olympia,Charleston,Madison,Cheyenne'.split(',');
+  var CAPITAL_OF = 'AL,AK,AZ,AR,CA,CO,CT,DE,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY'.split(',');
+  var WAYS = ['even', 'city', 'capital', 'ties'];
+
+  // "Nashville-Davidson metropolitan government (balance)" is Nashville to everybody.
+  function plainName(name) {
+    if (/ \(balance\)$/.test(name)) name = name.replace(/( city| metropolitan government| metro government| unified government| consolidated government)? \(balance\)$/, '').split(/[\/-]/)[0];
+    return name.replace(/^Urban /, '').replace(/^Boise City$/, 'Boise');
+  }
+
+  // Cities by people. A city in two states counts once in each.
+  function cities(g) {
+    var at = new Map(), list = [];
+    if (g.place) for (var u = 0; u < g.n; u++) if (g.place[u] >= 0) {
+      var key = g.place[u] * 1024 + g.state[u], c = at.get(key);
+      if (!c) { at.set(key, c = { name: plainName(String(g.places[g.place[u]])), state: g.state[u], people: 0, unit: u }); list.push(c); }
+      c.people += g.pop[u];
+      if (g.pop[u] > g.pop[c.unit]) c.unit = u;
+    }
+    return list.sort(function (a, b) { return b.people - a.people || a.unit - b.unit; });
+  }
+
+  /* The places that states grow around: the capitals, or the biggest city of each of today's states. For fewer states the
+   * ones whose state has more people come first; for more, the next biggest cities follow. No county gets two. */
+  function centers(g, way, many) {
+    var all = cities(g), people = g.byState.map(function (l) { return l ? l.reduce(function (t, u) { return t + g.pop[u]; }, 0) : 0; });
+    var first = [], had = new Set();
+    all.forEach(function (c) {
+      var s = c.state, code = g.states[s] && g.states[s][0], cap = CAPITALS[CAPITAL_OF.indexOf(code)];
+      if (had.has(s) || (way === 'capital' && cap && c.name !== cap)) return;
+      had.add(s); first.push(c);
+    });
+    first.sort(function (a, b) { return way === 'capital' ? people[b.state] - people[a.state] : b.people - a.people; });
+    var out = [], counties = new Set();
+    first.concat(all).forEach(function (c) {
+      var county = g.county ? g.county[c.unit] : c.unit;
+      if (out.length >= many || counties.has(county)) return;
+      counties.add(county); out.push(c);
+    });
+    return out;
+  }
+
+  // Counties as places that cannot be cut, with the roads between them: [neighbour, distance, tie].
+  function countyMap(g) {
+    var of = g.county || Int32Array.from({ length: g.n }, function (_, u) { return u; }), at = new Map(), node = new Int32Array(g.n), u, list = [];
+    for (u = 0; u < g.n; u++) {
+      if (!at.has(of[u])) { at.set(of[u], list.length); list.push({ units: [], people: 0, x: 0, y: 0, near: new Map() }); }
+      var c = list[node[u] = at.get(of[u])], w = g.pop[u] + 1;
+      c.units.push(u); c.people += g.pop[u]; c.x += w * g.x[u]; c.y += w * g.y[u];
+    }
+    list.forEach(function (c) { var w = c.people + c.units.length; c.x /= w; c.y /= w; });
+    for (var e = 0; e < g.m; e++) {
+      var p = node[g.a[e]], q = node[g.b[e]];
+      if (p === q) continue;
+      var road = list[p].near.get(q);
+      if (!road) {
+        road = { far: Math.hypot(list[p].x - list[q].x, list[p].y - list[q].y) + 1, tie: 0 };
+        list[p].near.set(q, road); list[q].near.set(p, road);
+      }
+      road.tie = Math.max(road.tie, (g.sci ? g.sci[e] : 0) + (g.flow && g.tieSource === 'sci' ? g.flow[e] : 0));
+    }
+    return { list: list, node: node };
+  }
+
+  // Every county joins the center that is nearest by land. The seed shifts the distances a little.
+  function around(map, starts, rng, jitter) {
+    var n = map.list.length, best = new Float64Array(n).fill(Infinity), lab = new Int32Array(n).fill(-1), done = new Uint8Array(n), heap = new Heap();
+    var pull = starts.map(function () { return 1 + jitter * (rng() - 0.5); });
+    starts.forEach(function (u, i) { var c = map.node[u]; best[c] = 0; lab[c] = i; heap.push(0, c); });
+    while (heap.k.length) {
+      var c = heap.pop();
+      if (done[c]) continue;
+      done[c] = 1;
+      map.list[c].near.forEach(function (road, d) {
+        var far = best[c] + road.far * pull[lab[c]];
+        if (far < best[d]) { best[d] = far; lab[d] = lab[c]; heap.push(far, d); }
+      });
+    }
+    return lab;
+  }
+
+  /* Communities: the smallest group joins the neighbour it is tied to most, until `many` are left. */
+  function communities(map, many, rng, jitter) {
+    var group = map.list.map(function (c, i) { return { id: i, people: c.people, near: new Map() }; }), into = Int32Array.from(group, function (_, i) { return i; });
+    map.list.forEach(function (c, i) { c.near.forEach(function (road, j) { if (i < j) { var t = (road.tie + 1e-6) * (1 + jitter * (rng() - 0.5)); group[i].near.set(j, t); group[j].near.set(i, t); } }); });
+    var heap = new Heap(), left = group.length;
+    group.forEach(function (c) { heap.push(c.people, c.id); });
+    while (left > many && heap.k.length) {
+      var c = group[heap.pop()], best = -1, most = -1;
+      if (!c || c.gone) continue;
+      if (c.stale) { c.stale = false; heap.push(c.people, c.id); continue; }
+      c.near.forEach(function (t, j) { if (t > most) { most = t; best = j; } });
+      if (best < 0) continue;
+      var d = group[best];
+      c.gone = true; into[c.id] = best; left--;
+      d.people += c.people; d.stale = true;
+      // The ties of the joined group: the stronger of the two, and a little more where both have one.
+      c.near.forEach(function (t, j) {
+        group[j].near.delete(c.id);
+        if (j === best) return;
+        var both = Math.max(t, d.near.get(j) || 0) + 0.25 * Math.min(t, d.near.get(j) || 0);
+        d.near.set(j, both); group[j].near.set(best, both);
+      });
+    }
+    var number = new Map();
+    return Int32Array.from(into, function (_, i) {
+      while (into[i] !== i) i = into[i];
+      if (!number.has(i)) number.set(i, number.size);
+      return number.get(i);
+    });
+  }
+
+  // Loose parts of a state join the neighbour they touch most, so that every state hangs together.
+  function tidy(g, labels, k) {
+    for (var round = 0; round < 6; round++) {
+      var seen = new Int32Array(g.n).fill(-1), parts = [], u, main = new Array(k).fill(-1), moved = 0;
+      for (u = 0; u < g.n; u++) if (seen[u] < 0) {
+        var part = { l: labels[u], units: [u], people: 0 }; seen[u] = parts.length;
+        for (var i = 0; i < part.units.length; i++) {
+          var v = part.units[i]; part.people += g.pop[v] + 1;
+          for (var e = g.xadj[v]; e < g.xadj[v + 1]; e++) if (seen[g.adj[e]] < 0 && labels[g.adj[e]] === part.l) { seen[g.adj[e]] = parts.length; part.units.push(g.adj[e]); }
+        }
+        if (main[part.l] < 0 || parts[main[part.l]].people < part.people) main[part.l] = parts.length;
+        parts.push(part);
+      }
+      parts.forEach(function (part, p) {
+        if (main[part.l] === p) return;
+        var touch = new Map(), best = -1;
+        part.units.forEach(function (v) { for (var e = g.xadj[v]; e < g.xadj[v + 1]; e++) { var l = labels[g.adj[e]]; if (l !== part.l) touch.set(l, (touch.get(l) || 0) + 1); } });
+        touch.forEach(function (t, l) { if (best < 0 || t > touch.get(best)) best = l; });
+        if (best >= 0) { part.units.forEach(function (v) { labels[v] = best; }); moved++; }
+      });
+      if (!moved) break;
+    }
+    return labels;
+  }
+
+  /* New states for the whole country. opt = {way: 'even' | 'city' | 'capital' | 'ties', n, seed}. Yields {labels, progress},
+   * at last also `states`: [code, name, House seats of 435] for each, the form of data.states. */
+  function* makeStates(g, opt) {
+    var way = WAYS.indexOf(opt.way) >= 0 ? opt.way : 'even', many = Math.max(2, Math.min(100, Math.round(+opt.n || 50))), seed = Math.max(0, Math.round(+opt.seed || 0));
+    var rng = makeRng(seed + 17), jitter = seed ? 0.5 : 0, labels = null, title = null, u;
+    if (way === 'even') {
+      for (var s of solve(g, { k: many, algorithm: 'anneal', weights: { county: 1, compact: 0.5 }, tolerance: 0.02, seed: seed })) { labels = s.labels; yield { labels: labels, progress: s.progress * 0.98 }; }
+    } else {
+      var map = countyMap(g), lab;
+      if (way === 'ties') lab = communities(map, many, rng, jitter);
+      else { title = centers(g, way, many); many = title.length; lab = around(map, title.map(function (c) { return c.unit; }), rng, jitter); }
+      labels = new Int16Array(g.n);
+      for (u = 0; u < g.n; u++) labels[u] = lab[map.node[u]];
+      tidy(g, labels, many);
+    }
+    // A state goes by its center, or else by its biggest city that no other state is named after.
+    var top = new Array(many).fill(null), taken = new Set();
+    var call = function (i, name, unit) {
+      if (top[i]) return;
+      var old = g.states[g.state[unit]];
+      if (taken.has(name) && title && old) name += ' (' + old[1] + ')';
+      if (!taken.has(name)) { taken.add(name); top[i] = name; }
+    };
+    if (title) title.forEach(function (c, i) { call(i, c.name, c.unit); });
+    cities(Object.assign({}, g, { state: labels })).forEach(function (c) { call(c.state, c.name, c.unit); });
+    var pops = new Array(many).fill(0), units = new Array(many).fill(0), first = new Array(many).fill(-1);
+    for (u = 0; u < g.n; u++) { var l = labels[u]; pops[l] += g.pop[u]; units[l]++; if (first[l] < 0 || g.pop[u] > g.pop[first[l]]) first[l] = u; }
+    var seats = apportion(pops, units, Math.max(many, 435));
+    yield {
+      labels: labels, progress: 1,
+      states: pops.map(function (p, i) {
+        var c = g.county && g.counties[g.county[first[i]]], county = c ? (Array.isArray(c) ? c[1] : c) + ' County' : '';
+        return [String(i + 1), top[i] || (county && !taken.has(county) ? (taken.add(county), county) : 'State ' + (i + 1)), seats[i]];
+      })
+    };
+  }
+
+  // House seats for each state of g when the House has `total` members.
+  function seatsOf(g, total) {
+    return apportion(g.byState.map(function (l) { return l ? l.reduce(function (t, u) { return t + g.pop[u]; }, 0) : 0; }), g.byState.map(function (l) { return l ? l.length : 0; }), total);
+  }
+
+  var api = { load: load, outlines: outlines, solve: solve, makeStates: makeStates, seatsOf: seatsOf, ways: WAYS.slice(), stats: stats, pieceStats: pieceStats, algorithms: ALGORITHMS.slice(), weights: WEIGHTS.slice() };
   root.PlayEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);

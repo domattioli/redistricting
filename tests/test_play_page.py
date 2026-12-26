@@ -437,3 +437,106 @@ def test_every_script_is_fetched_by_the_version_of_the_page(play):
     scripts = [u.split("/play/")[1] for u in page.urls if u.split("?")[0].endswith(".js")]
     assert {u.split("?")[0] for u in scripts} == {"engine.js", "view.js", "worker.js"}
     assert len({u.partition("?")[2] for u in scripts}) == 1 and all("?v=" in u for u in scripts), scripts
+
+
+OWN = "ownKey(S.own) === ownNow && " + DONE
+
+
+def own_settled(page):
+    page.wait_for_function(OWN, timeout=90_000)
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_states_of_your_own_and_districts_inside_them(play, size):
+    page = play(**size)
+    page.click("[data-states=own]")
+    own_settled(page)
+    checked(page, 50)
+    assert "50 states of your own" in page.inner_text("#goal")
+    assert "million people" in page.inner_text("#even")
+    names = page.evaluate("US.states.map(s => s[1])")
+    assert "Chicago" in names and len(set(names)) == 50
+    assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
+    states = labels(page)
+    page.click("#ownDraw")
+    own_settled(page)
+    stats = checked(page, 435)
+    assert stats["states_crossed"] == 0 and stats["state_dev"] < 0.021
+    # No district lies in two of the new states.
+    where = {}
+    for district, state in zip(labels(page), states):
+        assert where.setdefault(district, state) == state
+    # One of the new states alone, and back to all of them.
+    page.select_option("#area", label="Chicago")
+    settle(page)
+    assert page.inner_text("#goal").startswith("Chicago: 17 districts")
+    assert page.is_disabled("#hold") and not page.is_visible("#whose")
+    assert "no real map" in page.inner_text("#board")
+    page.click("#back")
+    settle(page)
+    assert "435 districts in 50 states of your own" in page.inner_text("#goal")
+    page.click("[data-states=today]")
+    own_settled(page)
+    assert page.evaluate("US.states[0][1]") == "Alabama"
+    assert not page.is_disabled("#hold")
+    assert page.problems == []
+
+
+def test_every_start_for_own_states_works_and_undo_goes_back(play):
+    page = play()
+    page.click("[data-states=own]")
+    own_settled(page)
+    seen = {}
+    for way in ["capital", "ties", "even", "city"]:
+        if way != page.evaluate("S.own.way"):
+            page.select_option("#ownWay", way)
+        own_settled(page)
+        seen[way] = labels(page)
+        checked(page, 50)
+    assert len({str(v) for v in seen.values()}) == 4
+    page.click("#undo")
+    own_settled(page)
+    assert labels(page) == seen["even"]
+    page.evaluate("$('ownN').value = 12; $('ownN').dispatchEvent(new Event('change'))")
+    own_settled(page)
+    checked(page, 12)
+    page.click("#go")
+    own_settled(page)
+    assert page.evaluate("S.own.seed") == 1
+    assert page.problems == []
+
+
+def test_a_link_opens_own_states_and_one_of_them(play):
+    page = play("#k=573&w=state:100,county:100,compact:50&s=0&a=anneal&n=0&own=ties:50:0")
+    own_settled(page)
+    checked(page, 573)
+    one = page.evaluate("[US.states[2][0], US.states[2][1]]")
+    page = play(f"#k=9&w=county:100,compact:50&s=0&a=anneal&n=0&own=ties:50:0&in={one[0]}")
+    own_settled(page)
+    assert page.evaluate("S.area") == one[0]
+    assert page.inner_text("#goal").startswith(one[1] + ": 9 districts")
+    checked(page, 9)
+    # Nonsense in the address falls back to today's states.
+    page = play("#k=435&own=moon:50:0&only=1&in=77")
+    assert page.evaluate("[S.own, S.only, S.area]") == [None, False, ""]
+    assert page.problems == []
+
+
+def test_the_three_sizes_of_the_house(play):
+    page = play()
+    assert page.evaluate("Array.from($('house').children, b => +b.dataset.house)") == [435, 573, 1178]
+    page.click("[data-house='573']")
+    settle(page)
+    assert checked(page, 573)["states_crossed"] == 0
+    # Wyoming sets the size of a district, so it has one; California's share grows with the House.
+    seats = page.evaluate("Object.fromEntries(US.states.map((s, i) => [s[0], seatsIn(i, S.k)]))")
+    assert seats["WY"] == 1 and sum(seats.values()) == 573 and seats["CA"] > 60
+    page.select_option("#area", "CA")
+    settle(page)
+    checked(page, seats["CA"])
+    page.click("#back")
+    settle(page)
+    page.click("[data-states=none]")
+    settle(page)
+    assert checked(page, 573)["states_crossed"] > 0
+    assert page.problems == []

@@ -376,3 +376,60 @@ test('several tries: the same choice each time, and never a worse one than a sin
   assert.deepStrictEqual(many.labels, again.labels);
   assert.ok(many.stats.max_dev <= .0201 && many.stats.counties_split <= one.stats.counties_split + 1);
 });
+
+const drain = run => { let s; for (s of run); return s; };
+const peopleOf = (g, labels, k) => { const p = new Array(k).fill(0); labels.forEach((l, u) => p[l] += g.pop[u]); return p; };
+
+test('own states: each way gives the asked number, each in one piece, with a name of its own and a seat', () => {
+  const { g } = whole;
+  for (const way of E.ways) for (const n of way === 'even' ? [50] : [2, 12, 50, 100]) {
+    const s = drain(E.makeStates(g, { way, n, seed: 0 })), said = way + ' ' + n;
+    assert.strictEqual(s.states.length, n, said);
+    const st = E.stats(g, s.labels, n, {});
+    assert.ok(st.pieces_ok && s.labels.every(l => l >= 0 && l < n), said);
+    assert.strictEqual(new Set(s.states.map(x => x[1])).size, n, said + ': two states share a name');
+    assert.strictEqual(s.states.reduce((t, x) => t + x[2], 0), 435, said);
+    assert.ok(s.states.every(x => x[2] >= 1), said);
+    assert.deepStrictEqual(s.labels, drain(E.makeStates(g, { way, n, seed: 0 })).labels, said + ': not the same twice');
+  }
+});
+
+test('own states: the centers are the capitals or the biggest cities, and another seed moves the lines', () => {
+  const { g, us } = whole, make = (way, seed) => drain(E.makeStates(g, { way, n: 50, seed }));
+  const names = way => make(way, 0).states.map(s => s[1]);
+  for (const c of ['Sacramento', 'Juneau', 'Honolulu', 'St. Paul', 'Boise', 'Nashville', 'Montpelier', 'Indianapolis']) assert.ok(names('capital').includes(c), c);
+  for (const c of ['New York', 'Anchorage', 'Portland', 'Portland (Maine)', 'Burlington', 'Cheyenne']) assert.ok(names('city').includes(c), c);
+  // With 50 states each one of today's states gives exactly one center, and that center is inside the new state of its name.
+  for (const way of ['city', 'capital']) {
+    const s = make(way, 0), from = new Set();
+    s.states.forEach(([, name], i) => {
+      const plain = name.replace(/ \(.*/, '');
+      const at = us.place.findIndex((p, u) => p >= 0 && s.labels[u] === i && us.places[p].includes(plain));
+      assert.ok(at >= 0, name + ' is not in its own state');
+      from.add(us.state[at]);
+    });
+    assert.ok(from.size >= 48, way + ' ' + from.size);
+  }
+  for (const way of ['city', 'capital', 'ties']) assert.ok(make(way, 0).labels.some((l, u) => l !== make(way, 1).labels[u]), way);
+  const even = peopleOf(g, make('even', 0).labels, 50);
+  assert.ok(Math.max(...even) / Math.min(...even) < 1.05);
+});
+
+test('districts inside own states: none crosses a line, seats follow the people, equal inside each state', () => {
+  const { g, us } = whole, made = drain(E.makeStates(g, { way: 'city', n: 50, seed: 0 }));
+  const own = E.load({ ...us, state: made.labels, states: made.states });
+  assert.deepStrictEqual(E.seatsOf(own, 435), made.states.map(s => s[2]));
+  for (const [k, off] of [[435, .021], [573, .021], [1178, .03]]) {
+    const s = solve(own, { k, algorithm: 'anneal', weights: { state: 1, county: 1, compact: .5 }, size: 0, tolerance: .02, seed: 0 });
+    checkPieces(own, s.labels, k);
+    assert.strictEqual(s.stats.states_crossed, 0);
+    assert.ok(s.stats.state_dev <= off, k + ': ' + s.stats.state_dev);
+    const many = made.states.map(() => new Set());
+    s.labels.forEach((l, u) => many[made.labels[u]].add(l));
+    assert.deepStrictEqual(many.map(m => m.size), E.seatsOf(own, k));
+  }
+});
+
+test('the seat formula gives today\'s states the seats they have', () => {
+  assert.deepStrictEqual(E.seatsOf(whole.g, 435), whole.us.states.map(s => s[2]));
+});
