@@ -516,6 +516,10 @@ test('names of new states: from today\'s states under them, none twice, and the 
     const labels = Int16Array.from(us.state, s => { s = s === j ? i : s; if (!no.has(s)) no.set(s, next++); return no.get(s); });
     return drain(E.makeStates(g, { way: 'mine', n: 49, seed: 0, labels })).states[no.get(i)][1]; };
   assert.deepStrictEqual([join('KS', 'MO'), join('OR', 'WA'), join('ND', 'SD'), join('MT', 'WY')], ['Missosas', 'Cascadia', 'Dakota', 'Absaroka']);
+  // Nearly half of the people in one metro: the city names the state. Today's Illinois, Georgia and New York keep their names.
+  const even = drain(E.makeStates(g, { way: 'even', n: 50, seed: 0 })).states.map(s => s[1]);
+  for (const c of ['Los Angeles', 'San Diego', 'Houston', 'Dallas', 'Philadelphia']) assert.ok(even.includes(c), c + ' in ' + even.join(', '));
+  for (const c of ['Suffolk', 'Naperville', 'Port St. Lucie', 'Washington D.C.']) assert.ok(!even.includes(c), c);
   // A map drawn with rules is made again from the same rules.
   const o = { way: 'mine', n: 50, seed: 3, w: { city: 1, water: 1, ridge: 1 }, size: 0, algo: 'anneal' }, made = drain(E.makeStates(g, o));
   const drawn = solve(g, { k: 50, algorithm: 'anneal', weights: o.w, size: 0, tolerance: .02, seed: 3 });

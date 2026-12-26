@@ -1860,7 +1860,8 @@
   var ENGLAND = ['CT', 'MA', 'ME', 'NH', 'RI', 'VT'];
 
   /* A name for each new state, from today's states under it. Mostly one of them: its name for the piece with most of its people, else
-   * "Northern ...", or "Greater ..." around a big city. Two or more: a known name, else a blend. No name is used twice. */
+   * its big city, or "Northern ...". Two or more: a known name, else a blend. But a new state with nearly half of its people in one
+   * metro takes the name of the city: Chicago, Kansas City. No name is used twice. */
   function nameStates(g, labels, many) {
     var old = g.states, m = old.length, i, s, u;
     var spot = function () { return { people: 0, area: 0, x: 0, y: 0, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, from: new Map() }; };
@@ -1877,6 +1878,22 @@
     }
     var town = new Array(many).fill(null);
     cities(Object.assign({}, g, { state: labels })).forEach(function (c) { if (!town[c.state]) town[c.state] = c; });
+    // The biggest metro in each new state, by its people there, and the biggest city of that part.
+    var urban = new Array(many).fill(null);
+    if (g.metro && g.place) {
+      var parts = new Map();
+      for (u = 0; u < g.n; u++) if (g.metro[u] >= 0) {
+        var key = g.metro[u] * 1024 + labels[u], part = parts.get(key);
+        if (!part) parts.set(key, part = { i: labels[u], people: 0, towns: new Map() });
+        part.people += g.pop[u];
+        if (g.place[u] >= 0) part.towns.set(g.place[u], (part.towns.get(g.place[u]) || 0) + g.pop[u]);
+      }
+      parts.forEach(function (part) {
+        if (urban[part.i] && urban[part.i].people >= part.people || !part.towns.size) return;
+        var most = Array.from(part.towns).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; })[0];
+        urban[part.i] = { name: plainName(String(g.places[most[0]])), people: part.people, city: most[1] };
+      });
+    }
     var side = function (o, s) {
       var a = was[s], dx = (o.x / o.area - a.x / a.area) / (a.x1 - a.x0 || 1), dy = (o.y / o.area - a.y / a.area) / (a.y1 - a.y0 || 1);
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.1) return ['Central'];
@@ -1892,8 +1909,11 @@
     };
     var wishes = now.map(function (o, i) {
       var top = Array.from(o.from).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; }), s = top[0][0], code = old[s][0], name = old[s][1], list = [], c = town[i];
-      var greater = c ? ['Greater ' + c.name] : [], kept = top[0][1] / (was[s].people || 1), one = top.length < 2 || top[0][1] >= 0.8 * o.people;
+      var greater = c ? [c.name, 'Greater ' + c.name] : [], kept = top[0][1] / (was[s].people || 1), one = top.length < 2 || top[0][1] >= 0.8 * o.people;
       var sides = side(o, s).map(function (d) { return d + ' ' + name; });
+      // A suburb does not name a state: the city itself needs a tenth of the people. Washington would read as the state.
+      var m = urban[i], metro = m && m.people >= 0.45 * o.people && m.city >= 0.1 * o.people && !(one && kept >= 0.5);
+      if (metro) list.push(m.name === 'Washington' ? 'Greater Washington' : m.name);
       if (one) {
         if (kept >= 0.5) list.push(name);
         if (c && c.people >= 0.2 * o.people && o.area < 0.25 * was[s].area) list = list.concat(greater);

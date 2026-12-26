@@ -1,6 +1,6 @@
 """Browser checks of the pages in site/ (Playwright for Python with Chromium).
 
-The site is served under /projects/redistricting/, as on the public host, and
+The site is served under /projects/imaginary-maps/, as on the public host, and
 every request outside that path is a 404.  Any console error, page error or
 failed request fails the test that saw it.  Maps read from a page are checked
 again here in Python against the shipped data files.
@@ -25,7 +25,7 @@ from recount import read, recount
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
-MOUNT = "/projects/redistricting/"
+MOUNT = "/projects/imaginary-maps/"
 FONT_HOSTS = ("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")
 DESKTOP = {"viewport": {"width": 1280, "height": 900}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
@@ -201,7 +201,7 @@ def test_landing_page_links_and_pictures_resolve(visit, site_url):
         assert page.request.get(url).ok, url
     # The other footer links lead to files of this repository.
     footer = page.eval_on_selector_all("footer nav a", "links => links.map(a => a.href)")
-    repository = "https://github.com/domattioli/redistricting"
+    repository = "https://github.com/domattioli/ImaginaryMaps"
     assert footer[0] == repository + "#readme" and (ROOT / "README.md").is_file()
     for url in footer[1:]:
         assert (ROOT / url.removeprefix(repository + "/blob/main/")).is_file(), url

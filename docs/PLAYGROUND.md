@@ -98,7 +98,7 @@ per set of states. `n` is 2..100.
   also holds the rules, land or people, and the way of drawing that made it.
 
 A new state is named after today's states under it. If four in five of its people come from one of them, it gets that name when it
-holds at least half of that state's people, else "Northern ..." or "Greater ..." with its city. Otherwise it gets a name in use or once proposed
+holds at least half of that state's people, else "Northern ..." or its city. With at least 45% of its people in one metro it takes the name of that city (Chicago, Houston). Otherwise it gets a name in use or once proposed
 (Texarkana, Delmarva, Jefferson, Deseret, Absaroka), or a blend: Kansas and Missouri make Kansouri. No name is used twice.
 
 Only `even` makes states of equal size. The others are as unequal as the country is. No votes are read.
